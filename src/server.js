@@ -31,6 +31,8 @@ import { iniciarCronAcumularSaldos } from "./shared/jobs/acumularSaldos.job.js";
 import distributivoposicionalRoutes from "./modules/distributivo/distributivo-posicional.routes.js";
 import cronogramaVacacionesRoutes from "./modules/cronogramaVacaciones/cronogramaVacaciones.routes.js";
 import onboardingRoutes from "./modules/onboarding/onboarding.routes.js";
+import biometricosRoutes from "./modules/biometricos/biometricos.routes.js";
+import admsRoutes from "./modules/biometricos/adms.routes.js";
 import "./shared/jobs/purgarFirmasIntermedias.job.js";
 
 const app = express();
@@ -113,6 +115,11 @@ app.use("/api/permisos", permisosRoutes);
 app.use("/api/distributivo", distributivoposicionalRoutes);
 app.use("/api/cronograma-vacaciones", cronogramaVacacionesRoutes);
 app.use("/api/onboarding", onboardingRoutes);
+app.use("/api/biometricos", biometricosRoutes);
+
+// Receptor ADMS de los biométricos ZKTeco: el firmware exige el path
+// /iclock (fuera de /api) y no manda JWT — ver adms.routes.js.
+app.use("/iclock", admsRoutes);
 
 
 const port = process.env.PORT || 3001;
