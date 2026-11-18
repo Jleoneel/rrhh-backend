@@ -8,6 +8,11 @@ import {
   CARGO_IDS,
   cargoPuedeActuarComo,
 } from "../../shared/constants/cargos.js";
+import {
+  ALMUERZO_INICIO,
+  ALMUERZO_FIN,
+} from "../../shared/constants/horario.js";
+import { cteAsistencia, FILTRO_ESTADO } from "./asistencia.query.js";
 
 // API de consulta/gestión del módulo Biométricos (pantalla de UATH). La
 // recepción desde los equipos vive aparte, en adms.routes.js (/iclock).
@@ -55,7 +60,7 @@ const FROM_MARCACIONES = `
   LEFT JOIN core.unidad_organica u ON u.id = p.unidad_organica_id
 `;
 
-// Filtros de la vista de marcaciones (lista y resumen diario).
+// Filtros de la vista de marcaciones crudas.
 function filtrosMarcaciones(req) {
   const cond = [];
   const values = [];
@@ -125,54 +130,269 @@ router.get("/marcaciones", async (req, res) => {
   }
 });
 
-// GET /api/biometricos/marcaciones/diario — una fila por persona y día con
-// primera y última marcación. Entrada/salida se infiere por orden (primera
-// = entrada, última = salida) porque el equipo no la define (estado 255)
-// y aún no hay horarios. Un PIN sin mapear se agrupa por equipo + PIN.
-router.get("/marcaciones/diario", async (req, res) => {
+// Columnas de salida de una fila de asistencia (sobre la CTE "asis").
+const COLUMNAS_ASISTENCIA = `
+  to_char(fecha, 'YYYY-MM-DD') AS fecha, servidor_id, nombres, cedula,
+  unidad_organica_id, unidad_organica,
+  to_char(entrada, 'HH24:MI') AS entrada, to_char(salida, 'HH24:MI') AS salida,
+  marcaciones, dispositivos, laborable, estado,
+  atraso_min, salida_anticipada_min, minutos_trabajados, minutos_despues_salida`;
+
+// Totales sobre todas las filas de "asis" (no solo una página).
+const RESUMEN_ASISTENCIA = `
+  SELECT COUNT(*)::int AS registros,
+         COUNT(DISTINCT servidor_id)::int AS personas,
+         COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.puntual})::int AS puntuales,
+         COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.atraso})::int AS atrasos,
+         COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.salida_anticipada})::int AS salidas_anticipadas,
+         COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.incompleta})::int AS incompletas,
+         COALESCE(SUM(atraso_min), 0)::int AS minutos_atraso
+  FROM asis`;
+
+// GET /api/biometricos/asistencia — una fila por servidor (LOSEP) y día,
+// calculada contra el horario temporal. Ver asistencia.query.js.
+router.get("/asistencia", async (req, res) => {
   const { page, limit, offset } = paginacion(req);
-  const f = filtrosMarcaciones(req);
-  const agrupado = `
-    SELECT m.fecha_hora::date AS fecha,
-           bu.servidor_id,
-           CASE WHEN bu.servidor_id IS NULL THEN m.dispositivo_id END AS disp_sin_mapear,
-           CASE WHEN bu.servidor_id IS NULL THEN m.pin END AS pin_sin_mapear,
-           MAX(s.nombres) AS nombres,
-           MAX(s.numero_identificacion) AS cedula,
-           MAX(u.nombre) AS unidad_organica,
-           MAX(bu.nombre_en_dispositivo) AS nombre_en_dispositivo,
-           to_char(MIN(m.fecha_hora), 'HH24:MI:SS') AS primera,
-           to_char(MAX(m.fecha_hora), 'HH24:MI:SS') AS ultima,
-           COUNT(*)::int AS cantidad,
-           string_agg(DISTINCT COALESCE(d.nombre, d.numero_serie), ', ') AS dispositivos
-    ${FROM_MARCACIONES} ${f.where}
-    GROUP BY 1, 2, 3, 4`;
+  const { cte, values, desde, hasta } = cteAsistencia(req.query);
+  const filtroEstado = FILTRO_ESTADO[req.query.estado];
+  const where = filtroEstado ? `WHERE ${filtroEstado}` : "";
   try {
+    const resumen = await pool.query(`${cte} ${RESUMEN_ASISTENCIA}`, values);
     const countR = await pool.query(
-      `SELECT COUNT(*)::int AS total FROM (${agrupado}) g`,
-      f.values,
+      `${cte} SELECT COUNT(*)::int AS total FROM asis ${where}`,
+      values,
     );
-    const n = f.values.length;
+    const n = values.length;
     const { rows } = await pool.query(
-      `SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha, servidor_id, pin_sin_mapear,
-              nombres, cedula, unidad_organica, nombre_en_dispositivo,
-              primera, ultima, cantidad, dispositivos
-       FROM (${agrupado}) g
-       ORDER BY fecha DESC, nombres ASC NULLS LAST, pin_sin_mapear
+      `${cte} SELECT ${COLUMNAS_ASISTENCIA} FROM asis ${where}
+       ORDER BY fecha DESC, nombres ASC
        LIMIT $${n + 1} OFFSET $${n + 2}`,
-      [...f.values, limit, offset],
+      [...values, limit, offset],
     );
     const total = countR.rows[0].total;
     return res.json({
+      desde,
+      hasta,
       data: rows,
+      resumen: resumen.rows[0],
       total,
       page,
       limit,
       totalPages: Math.max(1, Math.ceil(total / limit)),
     });
   } catch (err) {
-    console.error("Error en resumen diario de marcaciones:", err);
-    return res.status(500).json({ message: "Error en resumen diario" });
+    console.error("Error calculando asistencia:", err);
+    return res.status(500).json({ message: "Error calculando asistencia" });
+  }
+});
+
+// Tope de filas por exportación — evita que un rango enorme tumbe el
+// servidor o el navegador; si se supera se pide acotar el filtro.
+const LIMITE_EXPORTACION = 100000;
+
+// GET /api/biometricos/asistencia/exportar — mismas filas que la pantalla
+// (sin paginar) + resumen por servidor del período. El resumen ignora el
+// filtro de estado: siempre es el panorama completo de cada persona.
+router.get("/asistencia/exportar", async (req, res) => {
+  const { cte, values, desde, hasta } = cteAsistencia(req.query);
+  const filtroEstado = FILTRO_ESTADO[req.query.estado];
+  const where = filtroEstado ? `WHERE ${filtroEstado}` : "";
+  try {
+    const { rows } = await pool.query(
+      `${cte} SELECT ${COLUMNAS_ASISTENCIA} FROM asis ${where}
+       ORDER BY fecha ASC, nombres ASC
+       LIMIT ${LIMITE_EXPORTACION + 1}`,
+      values,
+    );
+    if (rows.length > LIMITE_EXPORTACION) {
+      return res.status(400).json({
+        message: `Demasiados registros (más de ${LIMITE_EXPORTACION}). Acota el rango de fechas o la unidad.`,
+      });
+    }
+    const resumen = await pool.query(
+      `${cte}
+       SELECT servidor_id, nombres, cedula, unidad_organica,
+              COUNT(*) FILTER (WHERE laborable)::int AS dias_laborables,
+              COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.puntual})::int AS dias_puntuales,
+              COUNT(*) FILTER (WHERE atraso_min > 0)::int AS dias_atraso,
+              COALESCE(SUM(atraso_min), 0)::int AS minutos_atraso,
+              COUNT(*) FILTER (WHERE salida_anticipada_min > 0)::int AS dias_salida_anticipada,
+              COALESCE(SUM(salida_anticipada_min), 0)::int AS minutos_salida_anticipada,
+              COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.incompleta})::int AS dias_incompletos,
+              COUNT(*) FILTER (WHERE NOT laborable)::int AS dias_no_laborables,
+              COALESCE(SUM(minutos_trabajados), 0)::int AS minutos_trabajados
+       FROM asis
+       GROUP BY servidor_id, nombres, cedula, unidad_organica
+       ORDER BY nombres ASC`,
+      values,
+    );
+    return res.json({ desde, hasta, data: rows, resumen_servidores: resumen.rows });
+  } catch (err) {
+    console.error("Error exportando asistencia:", err);
+    return res.status(500).json({ message: "Error exportando asistencia" });
+  }
+});
+
+// GET /api/biometricos/marcaciones/exportar — marcaciones crudas filtradas,
+// sin paginar, en orden cronológico.
+router.get("/marcaciones/exportar", async (req, res) => {
+  const f = filtrosMarcaciones(req);
+  try {
+    const { rows } = await pool.query(
+      `SELECT to_char(m.fecha_hora, 'YYYY-MM-DD') AS fecha,
+              to_char(m.fecha_hora, 'HH24:MI:SS') AS hora,
+              m.pin, bu.nombre_en_dispositivo,
+              s.numero_identificacion AS cedula, s.nombres,
+              u.nombre AS unidad_organica,
+              COALESCE(d.nombre, d.numero_serie) AS dispositivo, d.numero_serie, d.ubicacion,
+              m.verificacion, m.estado_crudo,
+              to_char(m.recibido_en, 'YYYY-MM-DD HH24:MI:SS') AS recibido_en
+       ${FROM_MARCACIONES} ${f.where}
+       ORDER BY m.fecha_hora ASC, m.id ASC
+       LIMIT ${LIMITE_EXPORTACION + 1}`,
+      f.values,
+    );
+    if (rows.length > LIMITE_EXPORTACION) {
+      return res.status(400).json({
+        message: `Demasiadas marcaciones (más de ${LIMITE_EXPORTACION}). Acota el rango de fechas o los filtros.`,
+      });
+    }
+    return res.json({ data: rows });
+  } catch (err) {
+    console.error("Error exportando marcaciones:", err);
+    return res.status(500).json({ message: "Error exportando marcaciones" });
+  }
+});
+
+// GET /api/biometricos/panel?desde&hasta&unidad_organica_id — datos del
+// Panel: totales del período y series para gráficos.
+router.get("/panel", async (req, res) => {
+  const periodo = cteAsistencia(req.query);
+  const q = (sql) => pool.query(`${periodo.cte} ${sql}`, periodo.values);
+  try {
+    const [resumenR, porDiaR, entradasR, unidadesR, personasR] =
+      await Promise.all([
+        q(RESUMEN_ASISTENCIA),
+        // Categorías EXCLUYENTES (para barras apiladas): incompleta manda,
+        // luego atraso, luego solo salida anticipada; el resto es puntual.
+        q(`SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha,
+                  COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.puntual})::int AS puntuales,
+                  COUNT(*) FILTER (WHERE NOT (${FILTRO_ESTADO.incompleta})
+                                     AND ${FILTRO_ESTADO.atraso})::int AS atrasos,
+                  COUNT(*) FILTER (WHERE NOT (${FILTRO_ESTADO.incompleta})
+                                     AND atraso_min = 0
+                                     AND ${FILTRO_ESTADO.salida_anticipada})::int AS salidas_anticipadas,
+                  COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.incompleta})::int AS incompletas
+           FROM asis WHERE laborable
+           GROUP BY fecha ORDER BY fecha`),
+        // Entradas agrupadas en tramos de 15 minutos, separando a tiempo /
+        // con atraso según la tolerancia real (no según el tramo).
+        q(`SELECT to_char(make_interval(secs => floor(extract(epoch FROM entrada) / 900) * 900),
+                          'HH24:MI') AS tramo,
+                  COUNT(*) FILTER (WHERE atraso_min = 0)::int AS a_tiempo,
+                  COUNT(*) FILTER (WHERE atraso_min > 0)::int AS con_atraso
+           FROM asis WHERE laborable AND entrada IS NOT NULL
+           GROUP BY 1 ORDER BY 1`),
+        q(`SELECT unidad_organica,
+                  COUNT(*) FILTER (WHERE atraso_min > 0)::int AS atrasos,
+                  COALESCE(SUM(atraso_min), 0)::int AS minutos
+           FROM asis WHERE laborable
+           GROUP BY unidad_organica
+           HAVING COUNT(*) FILTER (WHERE atraso_min > 0) > 0
+           ORDER BY atrasos DESC, minutos DESC LIMIT 10`),
+        q(`SELECT servidor_id, nombres, cedula, unidad_organica,
+                  COUNT(*)::int AS atrasos, SUM(atraso_min)::int AS minutos
+           FROM asis WHERE atraso_min > 0
+           GROUP BY servidor_id, nombres, cedula, unidad_organica
+           ORDER BY atrasos DESC, minutos DESC LIMIT 10`),
+      ]);
+    return res.json({
+      desde: periodo.desde,
+      hasta: periodo.hasta,
+      resumen: resumenR.rows[0],
+      por_dia: porDiaR.rows,
+      distribucion_entradas: entradasR.rows,
+      unidades: unidadesR.rows,
+      personas: personasR.rows,
+    });
+  } catch (err) {
+    console.error("Error en panel de biométricos:", err);
+    return res.status(500).json({ message: "Error cargando el panel" });
+  }
+});
+
+// GET /api/biometricos/horario — horario temporal vigente.
+router.get("/horario", async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT to_char(h.hora_entrada, 'HH24:MI') AS hora_entrada,
+              to_char(h.hora_salida, 'HH24:MI') AS hora_salida,
+              h.tolerancia_min, h.margen_duplicado_min, h.dias_laborables,
+              h.regimen_laboral_id, r.nombre AS regimen_laboral, h.updated_at,
+              f.nombre AS actualizado_por
+       FROM core.biometrico_horario_config h
+       LEFT JOIN core.regimen_laboral r ON r.id = h.regimen_laboral_id
+       LEFT JOIN core.firmante f ON f.id = h.updated_by
+       WHERE h.id = 1`,
+    );
+    if (!rows.length) {
+      return res.status(404).json({ message: "Horario temporal no configurado" });
+    }
+    return res.json({
+      ...rows[0],
+      almuerzo_inicio: ALMUERZO_INICIO,
+      almuerzo_fin: ALMUERZO_FIN,
+    });
+  } catch (err) {
+    console.error("Error leyendo horario temporal:", err);
+    return res.status(500).json({ message: "Error leyendo el horario" });
+  }
+});
+
+// PUT /api/biometricos/horario
+router.put("/horario", async (req, res) => {
+  const b = req.body || {};
+  const RE_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const entero = (v) => (Number.isInteger(v) && v >= 0 && v <= 240 ? v : null);
+  const dias = Array.isArray(b.dias_laborables)
+    ? [...new Set(b.dias_laborables)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort()
+    : [];
+  if (!RE_HORA.test(b.hora_entrada || "") || !RE_HORA.test(b.hora_salida || "")) {
+    return res.status(400).json({ message: "Horas inválidas (formato HH:MM)" });
+  }
+  if (b.hora_salida <= b.hora_entrada) {
+    return res.status(400).json({ message: "La salida debe ser posterior a la entrada" });
+  }
+  if (entero(b.tolerancia_min) === null || entero(b.margen_duplicado_min) === null) {
+    return res.status(400).json({ message: "Minutos inválidos (0 a 240)" });
+  }
+  if (!dias.length) {
+    return res.status(400).json({ message: "Selecciona al menos un día laborable" });
+  }
+  if (!b.regimen_laboral_id) {
+    return res.status(400).json({ message: "Selecciona el régimen laboral" });
+  }
+  try {
+    await pool.query(
+      `UPDATE core.biometrico_horario_config
+       SET hora_entrada = $1, hora_salida = $2, tolerancia_min = $3,
+           margen_duplicado_min = $4, dias_laborables = $5, regimen_laboral_id = $6,
+           updated_by = $7, updated_at = now()
+       WHERE id = 1`,
+      [
+        b.hora_entrada,
+        b.hora_salida,
+        b.tolerancia_min,
+        b.margen_duplicado_min,
+        dias,
+        b.regimen_laboral_id,
+        req.user.firmante_id,
+      ],
+    );
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("Error guardando horario temporal:", err);
+    return res.status(500).json({ message: "Error guardando el horario" });
   }
 });
 
