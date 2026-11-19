@@ -270,7 +270,7 @@ router.get("/panel", async (req, res) => {
   const periodo = cteAsistencia(req.query);
   const q = (sql) => pool.query(`${periodo.cte} ${sql}`, periodo.values);
   try {
-    const [resumenR, porDiaR, entradasR, unidadesR, personasR] =
+    const [resumenR, porDiaR, unidadesR, personasR] =
       await Promise.all([
         q(RESUMEN_ASISTENCIA),
         // Categorías EXCLUYENTES (para barras apiladas): incompleta manda,
@@ -285,14 +285,6 @@ router.get("/panel", async (req, res) => {
                   COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.incompleta})::int AS incompletas
            FROM asis WHERE laborable
            GROUP BY fecha ORDER BY fecha`),
-        // Entradas agrupadas en tramos de 15 minutos, separando a tiempo /
-        // con atraso según la tolerancia real (no según el tramo).
-        q(`SELECT to_char(make_interval(secs => floor(extract(epoch FROM entrada) / 900) * 900),
-                          'HH24:MI') AS tramo,
-                  COUNT(*) FILTER (WHERE atraso_min = 0)::int AS a_tiempo,
-                  COUNT(*) FILTER (WHERE atraso_min > 0)::int AS con_atraso
-           FROM asis WHERE laborable AND entrada IS NOT NULL
-           GROUP BY 1 ORDER BY 1`),
         q(`SELECT unidad_organica,
                   COUNT(*) FILTER (WHERE atraso_min > 0)::int AS atrasos,
                   COALESCE(SUM(atraso_min), 0)::int AS minutos
@@ -311,7 +303,6 @@ router.get("/panel", async (req, res) => {
       hasta: periodo.hasta,
       resumen: resumenR.rows[0],
       por_dia: porDiaR.rows,
-      distribucion_entradas: entradasR.rows,
       unidades: unidadesR.rows,
       personas: personasR.rows,
     });
