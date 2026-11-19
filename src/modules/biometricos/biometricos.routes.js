@@ -135,8 +135,12 @@ const COLUMNAS_ASISTENCIA = `
   to_char(fecha, 'YYYY-MM-DD') AS fecha, servidor_id, nombres, cedula,
   unidad_organica_id, unidad_organica,
   to_char(entrada, 'HH24:MI') AS entrada, to_char(salida, 'HH24:MI') AS salida,
-  marcaciones, dispositivos, laborable, estado,
-  atraso_min, salida_anticipada_min, minutos_trabajados, minutos_despues_salida`;
+  marcaciones, dispositivos, dia_habil, laborable, estado,
+  atraso_min, salida_anticipada_min, minutos_trabajados, minutos_despues_salida,
+  to_char(entrada_esperada, 'HH24:MI') AS entrada_esperada,
+  to_char(salida_esperada, 'HH24:MI') AS salida_esperada,
+  permisos, minutos_permiso, permiso_no_utilizado,
+  vacacion_tipo, vacacion_pendiente_tipo`;
 
 // Totales sobre todas las filas de "asis" (no solo una página).
 const RESUMEN_ASISTENCIA = `
@@ -219,7 +223,10 @@ router.get("/asistencia/exportar", async (req, res) => {
               COUNT(*) FILTER (WHERE salida_anticipada_min > 0)::int AS dias_salida_anticipada,
               COALESCE(SUM(salida_anticipada_min), 0)::int AS minutos_salida_anticipada,
               COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.incompleta})::int AS dias_incompletos,
-              COUNT(*) FILTER (WHERE NOT laborable)::int AS dias_no_laborables,
+              COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.justificado})::int AS dias_justificados,
+              COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.no_laborable})::int AS dias_no_laborables,
+              COALESCE(SUM(minutos_permiso), 0)::int AS minutos_permiso,
+              COUNT(*) FILTER (WHERE permiso_no_utilizado)::int AS permisos_no_utilizados,
               COALESCE(SUM(minutos_trabajados), 0)::int AS minutos_trabajados
        FROM asis
        GROUP BY servidor_id, nombres, cedula, unidad_organica
