@@ -15,6 +15,10 @@ const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 // - Si todas las marcaciones del día caen dentro de margen_duplicado_min
 //   se toman como UNA sola: antes de la mitad de la jornada cuenta como
 //   entrada (falta salida), desde la mitad como salida (falta entrada).
+// - Jornada en curso (el día de HOY antes de hora_salida): la primera
+//   marcación es la entrada y todavía no hay salida — una marcación a media
+//   mañana no es la salida del día. Pasada hora_salida aplican las reglas
+//   normales.
 // - atraso: entrada después de hora_entrada + tolerancia; los minutos se
 //   cuentan desde hora_entrada.
 // - salida anticipada: salida antes de hora_salida.
@@ -74,7 +78,8 @@ export function cteAsistencia(filtros = {}) {
            u.id AS unidad_organica_id, u.nombre AS unidad_organica,
            cfg.hora_entrada, cfg.hora_salida, cfg.tolerancia_min, cfg.mitad,
            EXTRACT(ISODOW FROM dia.fecha)::int = ANY (cfg.dias_laborables) AS laborable,
-           (dia.ultima - dia.primera) < make_interval(mins => cfg.margen_duplicado_min) AS unica
+           (dia.ultima - dia.primera) < make_interval(mins => cfg.margen_duplicado_min) AS unica,
+           (dia.fecha = CURRENT_DATE AND LOCALTIME < cfg.hora_salida) AS en_curso
     FROM dia
     CROSS JOIN cfg
     JOIN core.servidor s ON s.id = dia.servidor_id
@@ -85,9 +90,11 @@ export function cteAsistencia(filtros = {}) {
   ),
   es AS (
     SELECT base.*,
-           CASE WHEN unica AND primera::time >= mitad THEN NULL
+           CASE WHEN en_curso THEN primera::time
+                WHEN unica AND primera::time >= mitad THEN NULL
                 ELSE primera::time END AS entrada,
-           CASE WHEN NOT unica THEN ultima::time
+           CASE WHEN en_curso THEN NULL
+                WHEN NOT unica THEN ultima::time
                 WHEN primera::time >= mitad THEN primera::time END AS salida
     FROM base
   ),
