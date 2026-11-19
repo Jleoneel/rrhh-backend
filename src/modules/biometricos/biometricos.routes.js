@@ -285,13 +285,21 @@ router.get("/panel", async (req, res) => {
                   COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.incompleta})::int AS incompletas
            FROM asis WHERE laborable
            GROUP BY fecha ORDER BY fecha`),
+        // Puntualidad por unidad: % de días puntuales sobre los días
+        // laborables con marcación (mismo criterio que la puntualidad
+        // general) — compara unidades de distinto tamaño de forma justa,
+        // a diferencia de un conteo de atrasos. Peor primero.
         q(`SELECT unidad_organica,
+                  COUNT(*)::int AS registros,
+                  COUNT(DISTINCT servidor_id)::int AS personas,
+                  COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.puntual})::int AS puntuales,
                   COUNT(*) FILTER (WHERE atraso_min > 0)::int AS atrasos,
-                  COALESCE(SUM(atraso_min), 0)::int AS minutos
+                  COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.incompleta})::int AS incompletas,
+                  round(100.0 * COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.puntual}) / COUNT(*))::int
+                    AS porcentaje_puntual
            FROM asis WHERE laborable
            GROUP BY unidad_organica
-           HAVING COUNT(*) FILTER (WHERE atraso_min > 0) > 0
-           ORDER BY atrasos DESC, minutos DESC LIMIT 10`),
+           ORDER BY porcentaje_puntual ASC, registros DESC`),
         q(`SELECT servidor_id, nombres, cedula, unidad_organica,
                   COUNT(*)::int AS atrasos, SUM(atraso_min)::int AS minutos
            FROM asis WHERE atraso_min > 0
