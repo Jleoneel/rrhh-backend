@@ -112,12 +112,15 @@ export function cteAsistencia(filtros = {}) {
     WHERE mc.gap IS NULL OR mc.gap >= make_interval(mins => cfg.margen_duplicado_min)
     WINDOW w AS (PARTITION BY mc.servidor_id, mc.fecha ORDER BY mc.t, mc.id)
   ),
+  -- primera / ultima salen de las NO repetidas (16:00 y 16:01 → salida
+  -- 16:00, igual que en el detalle); el conteo y dispositivos, de todas.
   dia AS (
-    SELECT fecha, servidor_id,
-           MIN(t) AS primera, MAX(t) AS ultima,
+    SELECT mc.fecha, mc.servidor_id,
+           MIN(mn.t) AS primera, MAX(mn.t) AS ultima,
            COUNT(*)::int AS marcaciones,
-           string_agg(DISTINCT dispositivo, ', ') AS dispositivos
-    FROM marc
+           string_agg(DISTINCT mc.dispositivo, ', ') AS dispositivos
+    FROM marc mc
+    LEFT JOIN marc_n mn ON mn.id = mc.id
     GROUP BY 1, 2
   ),
   -- Permisos por horas del rango (aprobados y pendientes; solo los
