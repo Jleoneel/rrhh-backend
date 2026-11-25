@@ -139,7 +139,7 @@ const COLUMNAS_ASISTENCIA = `
   atraso_min, salida_anticipada_min, minutos_trabajados, minutos_despues_salida,
   to_char(entrada_esperada, 'HH24:MI') AS entrada_esperada,
   to_char(salida_esperada, 'HH24:MI') AS salida_esperada,
-  permisos, minutos_permiso, permiso_no_utilizado,
+  permisos, minutos_permiso, permiso_no_utilizado, marco_en_vacaciones,
   vacacion_tipo, vacacion_pendiente_tipo`;
 
 // Totales sobre todas las filas de "asis" (no solo una página).
@@ -227,6 +227,7 @@ router.get("/asistencia/exportar", async (req, res) => {
               COUNT(*) FILTER (WHERE ${FILTRO_ESTADO.no_laborable})::int AS dias_no_laborables,
               COALESCE(SUM(minutos_permiso), 0)::int AS minutos_permiso,
               COUNT(*) FILTER (WHERE permiso_no_utilizado)::int AS permisos_no_utilizados,
+              COUNT(*) FILTER (WHERE marco_en_vacaciones)::int AS dias_marco_en_vacaciones,
               COALESCE(SUM(minutos_trabajados), 0)::int AS minutos_trabajados
        FROM asis
        GROUP BY servidor_id, nombres, cedula, unidad_organica

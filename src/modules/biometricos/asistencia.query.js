@@ -40,6 +40,8 @@ const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 //   cualquiera de esos estados.
 // - permiso_no_utilizado: tenía permiso al inicio (o al final) de la
 //   jornada pero marcó a la hora normal — informativo para UATH.
+// - marco_en_vacaciones: día hábil con vacaciones (o permiso con cargo)
+//   APROBADAS y con marcación — informativo para UATH.
 //
 // filtros: { desde, hasta, unidad_organica_id, search, servidor_id }
 // Devuelve { cte, values } — values ya incluye los parámetros de la CTE;
@@ -213,7 +215,8 @@ export function cteAsistencia(filtros = {}) {
               (entrada_esperada > hora_entrada AND entrada IS NOT NULL
                AND entrada <= hora_entrada + make_interval(mins => tolerancia_min))
               OR (salida_esperada < hora_salida AND salida IS NOT NULL AND salida >= hora_salida)
-           )) AS permiso_no_utilizado
+           )) AS permiso_no_utilizado,
+           (dia_habil AND vacacion_tipo IS NOT NULL) AS marco_en_vacaciones
     FROM es
     -- Minutos de permiso aprobado A MITAD de jornada dentro de [entrada,
     -- salida], sin el almuerzo (que ya se descuenta aparte). Los bloques
@@ -268,6 +271,7 @@ export const FILTRO_ESTADO = {
   incompleta: "estado IN ('SIN_ENTRADA', 'SIN_SALIDA')",
   no_laborable: "estado = 'NO_LABORABLE'",
   justificado: "estado IN ('VACACIONES', 'PERMISO_JORNADA')",
+  marco_en_vacaciones: "marco_en_vacaciones",
   con_permiso:
     "(permisos IS NOT NULL OR vacacion_tipo IS NOT NULL OR vacacion_pendiente_tipo IS NOT NULL)",
 };
