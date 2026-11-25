@@ -8,10 +8,6 @@ import {
   CARGO_IDS,
   cargoPuedeActuarComo,
 } from "../../shared/constants/cargos.js";
-import {
-  ALMUERZO_INICIO,
-  ALMUERZO_FIN,
-} from "../../shared/constants/horario.js";
 import { cteAsistencia, FILTRO_ESTADO } from "./asistencia.query.js";
 
 // API de consulta/gestión del módulo Biométricos (pantalla de UATH). La
@@ -140,6 +136,9 @@ const COLUMNAS_ASISTENCIA = `
   to_char(entrada_esperada, 'HH24:MI') AS entrada_esperada,
   to_char(salida_esperada, 'HH24:MI') AS salida_esperada,
   permisos, minutos_permiso, permiso_no_utilizado, marco_en_vacaciones,
+  to_char(alm_ini, 'HH24:MI') AS almuerzo_salida, to_char(alm_fin, 'HH24:MI') AS almuerzo_regreso,
+  almuerzo_minutos, almuerzo_excedido_min, alm_al_final AS salida_no_marcada_tras_almuerzo,
+  marcaciones_dia,
   vacacion_tipo, vacacion_pendiente_tipo`;
 
 // Totales sobre todas las filas de "asis" (no solo una página).
@@ -335,6 +334,9 @@ router.get("/horario", async (req, res) => {
       `SELECT to_char(h.hora_entrada, 'HH24:MI') AS hora_entrada,
               to_char(h.hora_salida, 'HH24:MI') AS hora_salida,
               h.tolerancia_min, h.margen_duplicado_min, h.dias_laborables,
+              h.almuerzo_min, h.almuerzo_max_min,
+              to_char(h.almuerzo_desde, 'HH24:MI') AS almuerzo_desde,
+              to_char(h.almuerzo_hasta, 'HH24:MI') AS almuerzo_hasta,
               h.regimen_laboral_id, r.nombre AS regimen_laboral, h.updated_at,
               f.nombre AS actualizado_por
        FROM core.biometrico_horario_config h
@@ -345,11 +347,7 @@ router.get("/horario", async (req, res) => {
     if (!rows.length) {
       return res.status(404).json({ message: "Horario temporal no configurado" });
     }
-    return res.json({
-      ...rows[0],
-      almuerzo_inicio: ALMUERZO_INICIO,
-      almuerzo_fin: ALMUERZO_FIN,
-    });
+    return res.json(rows[0]);
   } catch (err) {
     console.error("Error leyendo horario temporal:", err);
     return res.status(500).json({ message: "Error leyendo el horario" });
@@ -370,8 +368,20 @@ router.put("/horario", async (req, res) => {
   if (b.hora_salida <= b.hora_entrada) {
     return res.status(400).json({ message: "La salida debe ser posterior a la entrada" });
   }
-  if (entero(b.tolerancia_min) === null || entero(b.margen_duplicado_min) === null) {
+  if (
+    [b.tolerancia_min, b.margen_duplicado_min, b.almuerzo_min, b.almuerzo_max_min]
+      .some((v) => entero(v) === null)
+  ) {
     return res.status(400).json({ message: "Minutos inválidos (0 a 240)" });
+  }
+  if (b.almuerzo_max_min < 1) {
+    return res.status(400).json({ message: "La separación máxima del almuerzo debe ser mayor a 0" });
+  }
+  if (!RE_HORA.test(b.almuerzo_desde || "") || !RE_HORA.test(b.almuerzo_hasta || "")) {
+    return res.status(400).json({ message: "Franja de almuerzo inválida (formato HH:MM)" });
+  }
+  if (b.almuerzo_hasta <= b.almuerzo_desde) {
+    return res.status(400).json({ message: "La franja de almuerzo debe terminar después de empezar" });
   }
   if (!dias.length) {
     return res.status(400).json({ message: "Selecciona al menos un día laborable" });
@@ -384,7 +394,8 @@ router.put("/horario", async (req, res) => {
       `UPDATE core.biometrico_horario_config
        SET hora_entrada = $1, hora_salida = $2, tolerancia_min = $3,
            margen_duplicado_min = $4, dias_laborables = $5, regimen_laboral_id = $6,
-           updated_by = $7, updated_at = now()
+           updated_by = $7, almuerzo_min = $8, almuerzo_max_min = $9,
+           almuerzo_desde = $10, almuerzo_hasta = $11, updated_at = now()
        WHERE id = 1`,
       [
         b.hora_entrada,
@@ -394,6 +405,10 @@ router.put("/horario", async (req, res) => {
         dias,
         b.regimen_laboral_id,
         req.user.firmante_id,
+        b.almuerzo_min,
+        b.almuerzo_max_min,
+        b.almuerzo_desde,
+        b.almuerzo_hasta,
       ],
     );
     return res.json({ ok: true });

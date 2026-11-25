@@ -27,9 +27,22 @@ const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 // - atraso: entrada después de entrada_esperada + tolerancia; los minutos
 //   se cuentan desde entrada_esperada.
 // - salida anticipada: salida antes de salida_esperada.
-// - minutos trabajados: salida − entrada, descontando el almuerzo
-//   institucional (mismas constantes que usan los permisos) y el tiempo
-//   de permiso aprobado dentro de ese lapso.
+// - Almuerzo (no obligatorio marcarlo; cada uno almuerza a su hora): dos
+//   marcaciones SEGUIDAS entre la entrada y la salida (sin contar
+//   duplicadas), separadas como máximo almuerzo_max_min y ambas dentro de
+//   [almuerzo_desde, almuerzo_hasta], son salida y regreso de almuerzo. Si
+//   hay varios pares cuenta el primero. Si el regreso es la ÚLTIMA
+//   marcación y es antes de salida_esperada, no es la salida del día:
+//   olvidó marcar al irse (SIN_SALIDA), no salió anticipadamente.
+// - minutos trabajados: salida − entrada, descontando el almuerzo (lo
+//   marcado, mínimo almuerzo_min; sin marcar, almuerzo_min proporcional a
+//   la parte de la franja de almuerzo que cubre su jornada) y el tiempo de permiso
+//   aprobado a mitad de jornada (que, como en el módulo de permisos, no
+//   cuenta el almuerzo institucional ALMUERZO_INICIO–FIN).
+// - almuerzo_excedido_min: lo marcado por encima de almuerzo_min —
+//   informativo, no es atraso.
+// - marcaciones_dia: todas las marcaciones del día con su clasificación
+//   (ENTRADA, SALIDA_ALMUERZO, REGRESO_ALMUERZO, SALIDA, OTRA, DUPLICADA).
 // - Vacaciones / permiso con cargo APROBADOS (core.vacacion_solicitud) o
 //   un permiso que cubre toda la jornada: día justificado — no cuenta
 //   como laborable para puntualidad, atrasos ni incompletos.
@@ -70,21 +83,41 @@ export function cteAsistencia(filtros = {}) {
   WITH cfg AS (
     SELECT hora_entrada, hora_salida, tolerancia_min, margen_duplicado_min,
            dias_laborables, regimen_laboral_id,
+           almuerzo_min, almuerzo_max_min, almuerzo_desde, almuerzo_hasta,
            hora_entrada + (hora_salida - hora_entrada) / 2 AS mitad
     FROM core.biometrico_horario_config
     WHERE id = 1
   ),
-  dia AS (
-    SELECT m.fecha_hora::date AS fecha, bu.servidor_id,
-           MIN(m.fecha_hora) AS primera, MAX(m.fecha_hora) AS ultima,
-           COUNT(*)::int AS marcaciones,
-           string_agg(DISTINCT COALESCE(d.nombre, d.numero_serie), ', ') AS dispositivos
+  -- Marcaciones crudas del rango; gap = tiempo desde la anterior del día.
+  marc AS (
+    SELECT m.id, m.fecha_hora::date AS fecha, bu.servidor_id, m.fecha_hora AS t,
+           COALESCE(d.nombre, d.numero_serie) AS dispositivo,
+           m.fecha_hora - LAG(m.fecha_hora) OVER (
+             PARTITION BY bu.servidor_id, m.fecha_hora::date ORDER BY m.fecha_hora, m.id) AS gap
     FROM core.biometrico_marcacion m
     JOIN core.biometrico_dispositivo d ON d.id = m.dispositivo_id
     JOIN core.biometrico_usuario bu
       ON bu.dispositivo_id = m.dispositivo_id AND bu.pin = m.pin
     WHERE bu.servidor_id IS NOT NULL
       AND m.fecha_hora >= $1::date AND m.fecha_hora < ($2::date + 1)
+  ),
+  -- Sin duplicadas (menos de margen_duplicado_min desde la anterior),
+  -- numeradas en el día, con la siguiente (sig) para detectar el almuerzo.
+  marc_n AS (
+    SELECT mc.id, mc.fecha, mc.servidor_id, mc.t,
+           ROW_NUMBER() OVER w AS idx,
+           COUNT(*) OVER (PARTITION BY mc.servidor_id, mc.fecha) AS n,
+           LEAD(mc.t) OVER w AS sig
+    FROM marc mc CROSS JOIN cfg
+    WHERE mc.gap IS NULL OR mc.gap >= make_interval(mins => cfg.margen_duplicado_min)
+    WINDOW w AS (PARTITION BY mc.servidor_id, mc.fecha ORDER BY mc.t, mc.id)
+  ),
+  dia AS (
+    SELECT fecha, servidor_id,
+           MIN(t) AS primera, MAX(t) AS ultima,
+           COUNT(*)::int AS marcaciones,
+           string_agg(DISTINCT dispositivo, ', ') AS dispositivos
+    FROM marc
     GROUP BY 1, 2
   ),
   -- Permisos por horas del rango (aprobados y pendientes; solo los
@@ -125,6 +158,7 @@ export function cteAsistencia(filtros = {}) {
     SELECT dia.*, s.nombres, s.numero_identificacion AS cedula,
            u.id AS unidad_organica_id, u.nombre AS unidad_organica,
            cfg.hora_entrada, cfg.hora_salida, cfg.tolerancia_min,
+           cfg.almuerzo_min, cfg.almuerzo_max_min, cfg.almuerzo_desde, cfg.almuerzo_hasta,
            EXTRACT(ISODOW FROM dia.fecha)::int = ANY (cfg.dias_laborables) AS dia_habil,
            (dia.ultima - dia.primera) < make_interval(mins => cfg.margen_duplicado_min) AS unica,
            COALESCE(pe.fin, cfg.hora_entrada) AS entrada_esperada,
@@ -180,15 +214,29 @@ export function cteAsistencia(filtros = {}) {
            -- incompletos: día hábil sin vacaciones ni permiso de jornada.
            dia_habil AND vacacion_tipo IS NULL AND entrada_esperada < salida_esperada AS laborable,
            entrada_esperada + (salida_esperada - entrada_esperada) / 2 AS mitad,
-           (fecha = CURRENT_DATE AND LOCALTIME < salida_esperada) AS en_curso
+           (base0.fecha = CURRENT_DATE AND LOCALTIME < salida_esperada) AS en_curso,
+           alm.idx AS alm_idx, alm.ini AS alm_ini, alm.fin AS alm_fin,
+           COALESCE(alm.al_final, false) AS alm_al_final
     FROM base0
+    -- Primer par de marcaciones seguidas que califica como almuerzo.
+    LEFT JOIN LATERAL (
+      SELECT mn.idx, mn.t AS ini, mn.sig AS fin, (mn.idx + 1 = mn.n) AS al_final
+      FROM marc_n mn
+      WHERE mn.servidor_id = base0.servidor_id AND mn.fecha = base0.fecha
+        AND mn.idx >= 2 AND mn.sig IS NOT NULL
+        AND mn.sig - mn.t <= make_interval(mins => base0.almuerzo_max_min)
+        AND mn.t::time >= base0.almuerzo_desde AND mn.sig::time <= base0.almuerzo_hasta
+        AND (mn.idx + 1 < mn.n OR mn.sig::time < base0.salida_esperada)
+      ORDER BY mn.idx
+      LIMIT 1
+    ) alm ON true
   ),
   es AS (
     SELECT base.*,
            CASE WHEN en_curso THEN primera::time
                 WHEN unica AND primera::time >= mitad THEN NULL
                 ELSE primera::time END AS entrada,
-           CASE WHEN en_curso THEN NULL
+           CASE WHEN en_curso OR alm_al_final THEN NULL
                 WHEN NOT unica THEN ultima::time
                 WHEN primera::time >= mitad THEN primera::time END AS salida
     FROM base
@@ -203,10 +251,20 @@ export function cteAsistencia(filtros = {}) {
                 ELSE 0 END AS salida_anticipada_min,
            CASE WHEN entrada IS NOT NULL AND salida IS NOT NULL
                 THEN round(extract(epoch FROM salida - entrada) / 60
-                     - GREATEST(0, extract(epoch FROM LEAST(salida, $4::time)
-                                                    - GREATEST(entrada, $3::time)) / 60)
+                     - CASE WHEN alm_ini IS NOT NULL
+                            THEN GREATEST(extract(epoch FROM alm_fin - alm_ini) / 60, almuerzo_min)
+                            ELSE almuerzo_min * GREATEST(0,
+                                   extract(epoch FROM LEAST(salida, almuerzo_hasta)
+                                                    - GREATEST(entrada, almuerzo_desde)))
+                                 / extract(epoch FROM almuerzo_hasta - almuerzo_desde)
+                       END
                      - COALESCE(pt.min_en_presencia, 0))::int
                 END AS minutos_trabajados,
+           CASE WHEN alm_ini IS NOT NULL
+                THEN round(extract(epoch FROM alm_fin - alm_ini) / 60)::int END AS almuerzo_minutos,
+           CASE WHEN alm_ini IS NOT NULL
+                THEN GREATEST(0, round(extract(epoch FROM alm_fin - alm_ini) / 60)::int - almuerzo_min)
+                ELSE 0 END AS almuerzo_excedido_min,
            COALESCE(pjor.min_en_jornada, 0)::int AS minutos_permiso,
            CASE WHEN salida > hora_salida
                 THEN floor(extract(epoch FROM salida - hora_salida) / 60)::int
@@ -255,8 +313,24 @@ export function cteAsistencia(filtros = {}) {
                 WHEN entrada IS NULL THEN 'SIN_ENTRADA'
                 WHEN salida IS NULL AND fecha = CURRENT_DATE THEN 'EN_JORNADA'
                 WHEN salida IS NULL THEN 'SIN_SALIDA'
-                ELSE 'COMPLETA' END AS estado
+                ELSE 'COMPLETA' END AS estado,
+           det.marcaciones_dia
     FROM calc
+    LEFT JOIN LATERAL (
+      SELECT json_agg(json_build_object(
+               'hora', to_char(mc.t, 'HH24:MI:SS'),
+               'dispositivo', mc.dispositivo,
+               'tipo', CASE WHEN mn.idx IS NULL THEN 'DUPLICADA'
+                            WHEN mn.idx = calc.alm_idx THEN 'SALIDA_ALMUERZO'
+                            WHEN mn.idx = calc.alm_idx + 1 THEN 'REGRESO_ALMUERZO'
+                            WHEN mn.idx = 1 AND calc.entrada IS NOT NULL THEN 'ENTRADA'
+                            WHEN mn.idx = mn.n AND calc.salida IS NOT NULL THEN 'SALIDA'
+                            ELSE 'OTRA' END)
+             ORDER BY mc.t, mc.id) AS marcaciones_dia
+      FROM marc mc
+      LEFT JOIN marc_n mn ON mn.id = mc.id
+      WHERE mc.servidor_id = calc.servidor_id AND mc.fecha = calc.fecha
+    ) det ON true
   )`;
 
   return { cte, values, desde, hasta };
