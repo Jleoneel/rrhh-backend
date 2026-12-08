@@ -1,0 +1,9 @@
+.git
+node_modules
+.env
+.env.*
+uploads
+src/uploads
+*.log
+sql
+public
