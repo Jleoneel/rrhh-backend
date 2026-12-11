@@ -17,6 +17,7 @@ import {
   cargoPuedeActuarComo,
   CARGO_IDS,
 } from "../../../shared/constants/cargos.js";
+import { resolverServidorPropio } from "../../../shared/utils/resolverServidorPropio.js";
 import { registrarAuditoria } from "../../../shared/utils/auditoria.service.js";
 import { ACCION_AUDITORIA } from "../../../shared/constants/auditoria.js";
 
@@ -785,10 +786,18 @@ router.get(
           cargoPuedeActuarComo(req.user.cargo_id, CARGO_IDS.ASISTENTE_UATH) ||
           req.user.cargo_id === CARGO_IDS.RESPONSABLE_UATH;
         if (!accesoTotal) {
+          // Un jefe/gerente también es servidor (misma cédula) y pide sus
+          // propias vacaciones desde su cuenta de firmante: el login
+          // siempre entra como FIRMANTE, así que además de participar en
+          // la cadena debe poder descargar las solicitudes que son suyas.
+          const { servidorId: servidorPropioId } =
+            await resolverServidorPropio(req);
           const participa = await pool.query(
             `SELECT 1 FROM core.vacacion_solicitud
-             WHERE id = $1 AND (jefe_firmante_id = $2 OR gerente_id = $2 OR uath_id = $2)`,
-            [id, req.user.firmante_id],
+             WHERE id = $1
+               AND (jefe_firmante_id = $2 OR gerente_id = $2 OR uath_id = $2
+                    OR servidor_id = $3)`,
+            [id, req.user.firmante_id, servidorPropioId],
           );
           if (!participa.rows.length) {
             return res.status(403).json({ message: "No autorizado" });
