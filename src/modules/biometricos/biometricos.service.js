@@ -24,3 +24,25 @@ export async function upsertUsuarioDispositivo(client, dispositivoId, pin, nombr
     [dispositivoId, pin, nombre],
   );
 }
+
+// Encola, para CADA dispositivo donde el servidor tenga un PIN mapeado,
+// un comando de borrado de usuario (huella/rostro incluidos). El equipo
+// lo recibe en su próximo polling a /iclock/getrequest — no es
+// inmediato, puede tardar hasta ~10-15s (el intervalo normal del
+// equipo). DATA DELETE USERINFO PIN=<pin> sigue la documentación
+// pública del protocolo PUSH/ADMS de ZKTeco; no se ha confirmado contra
+// el firmware real (pendiente: probar con el equipo físico de pruebas).
+export async function encolarBorradoServidor(client, servidorId, motivo) {
+  const { rows } = await client.query(
+    `SELECT dispositivo_id, pin FROM core.biometrico_usuario WHERE servidor_id = $1`,
+    [servidorId],
+  );
+  for (const { dispositivo_id, pin } of rows) {
+    await client.query(
+      `INSERT INTO core.biometrico_comando (dispositivo_id, pin, comando, motivo)
+       VALUES ($1, $2, $3, $4)`,
+      [dispositivo_id, pin, `DATA DELETE USERINFO PIN=${pin}`, motivo],
+    );
+  }
+  return rows.length;
+}

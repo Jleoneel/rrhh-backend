@@ -206,19 +206,74 @@ router.post("/cdata", async (req, res) => {
   }
 });
 
+// Entrega los comandos PENDIENTES de este equipo (ver
+// core.biometrico_comando / encolarBorradoServidor en biometricos.service.js)
+// con el formato "C:<id>:<comando>" que espera el protocolo ADMS/PUSH, uno
+// por línea. Se marcan ENVIADO aquí mismo (no esperan la confirmación de
+// /devicecmd para no reenviarlos en cada polling si el equipo tarda en
+// responder) — si el equipo nunca confirma, queda en ENVIADO para
+// revisar manualmente, no se reintenta solo.
 router.get("/getrequest", async (req, res) => {
   const sn = String(req.query.SN || "").trim();
-  if (sn) {
-    try {
-      await tocarDispositivo(sn, ipCliente(req));
-    } catch (err) {
-      console.error("[ADMS] error en getrequest:", err);
-    }
+  if (!sn) return responderTexto(res, "OK");
+  try {
+    const disp = await tocarDispositivo(sn, ipCliente(req));
+
+    const { rows: pendientes } = await pool.query(
+      `SELECT id, comando FROM core.biometrico_comando
+       WHERE dispositivo_id = $1 AND estado = 'PENDIENTE'
+       ORDER BY creado_en ASC`,
+      [disp.id],
+    );
+
+    if (!pendientes.length) return responderTexto(res, "OK");
+
+    await pool.query(
+      `UPDATE core.biometrico_comando SET estado = 'ENVIADO', enviado_en = now()
+       WHERE id = ANY($1)`,
+      [pendientes.map((p) => p.id)],
+    );
+
+    const cuerpo = pendientes.map((p) => `C:${p.id}:${p.comando}`).join("\r\n");
+    console.log(`[ADMS] ${sn}: entregando ${pendientes.length} comando(s) pendiente(s)`);
+    return responderTexto(res, cuerpo);
+  } catch (err) {
+    console.error("[ADMS] error en getrequest:", err);
+    return responderTexto(res, "OK");
   }
-  // Sin cola de comandos todavía (ej. pedir el histórico): siempre "OK".
-  return responderTexto(res, "OK");
 });
 
-router.post("/devicecmd", (req, res) => responderTexto(res, "OK"));
+// Confirmación del equipo tras ejecutar un comando. El formato exacto
+// varía por firmware (no verificado todavía con el SenseFace 2A real) —
+// se intenta extraer ID y Return de cualquiera de las dos formas
+// documentadas (query-string "ID=1&Return=0" o línea con tabs), y si no
+// se reconoce ninguna, igual se guarda el cuerpo crudo para poder
+// revisarlo a mano.
+router.post("/devicecmd", async (req, res) => {
+  const sn = String(req.query.SN || "").trim();
+  const cuerpo = String(req.body || "");
+  try {
+    if (sn) await tocarDispositivo(sn, ipCliente(req));
+
+    const matchId = cuerpo.match(/(?:^|[&\t])ID=(\d+)/);
+    const matchReturn = cuerpo.match(/(?:^|[&\t])Return=(-?\d+)/);
+    if (matchId) {
+      const comandoId = parseInt(matchId[1], 10);
+      const ok = matchReturn ? matchReturn[1] === "0" : null;
+      await pool.query(
+        `UPDATE core.biometrico_comando
+         SET estado = $2, confirmado_en = now(), respuesta_cruda = $3
+         WHERE id = $1`,
+        [comandoId, ok === false ? "ERROR" : "CONFIRMADO", cuerpo],
+      );
+      console.log(`[ADMS] ${sn}: comando ${comandoId} confirmado (Return=${matchReturn?.[1] ?? "?"})`);
+    } else if (cuerpo.trim()) {
+      console.log(`[ADMS] ${sn}: devicecmd sin ID reconocible, cuerpo crudo:`, cuerpo);
+    }
+  } catch (err) {
+    console.error("[ADMS] error procesando devicecmd:", err);
+  }
+  return responderTexto(res, "OK");
+});
 
 export default router;

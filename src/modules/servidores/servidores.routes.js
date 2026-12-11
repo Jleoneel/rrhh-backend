@@ -7,6 +7,7 @@ import {
 } from "../../shared/middleware/auth.middleware.js";
 import { requireCargo } from "../../shared/middleware/requireCargo.middleware.js";
 import { CARGO_IDS } from "../../shared/constants/cargos.js";
+import { encolarBorradoServidor } from "../biometricos/biometricos.service.js";
 
 const router = Router();
 // GET /api/servidores/:cedula/situacion-actual
@@ -642,12 +643,32 @@ router.patch(
 
     try {
       const { rows } = await pool.query(
-        `UPDATE core.servidor SET activo = $1 WHERE id = $2 RETURNING id, activo`,
+        `UPDATE core.servidor SET activo = $1 WHERE id = $2 RETURNING id, activo, nombres`,
         [activo, id],
       );
       if (!rows.length) {
         return res.status(404).json({ message: "Servidor no encontrado" });
       }
+
+      // Al dar de baja (no al reactivar): borrar su huella/rostro de todo
+      // equipo biométrico donde tenga un PIN mapeado — los equipos tienen
+      // un máximo de usuarios y nadie los borra ahí manualmente. No
+      // bloquea la respuesta si falla (ver nota en encolarBorradoServidor
+      // sobre que el comando real todavía no está confirmado con el
+      // firmware).
+      if (!activo) {
+        try {
+          const n = await encolarBorradoServidor(
+            pool,
+            id,
+            `Servidor dado de baja: ${rows[0].nombres}`,
+          );
+          if (n) console.log(`[BIOMETRICOS] ${n} comando(s) de borrado encolado(s) para servidor ${id}`);
+        } catch (err) {
+          console.error("Error encolando borrado biométrico:", err);
+        }
+      }
+
       return res.json({
         message: activo
           ? "Servidor reactivado"

@@ -562,4 +562,25 @@ router.get("/servidores", async (req, res) => {
   }
 });
 
+// GET /api/biometricos/comandos — últimos comandos encolados hacia los
+// equipos (borrado de usuario al dar de baja un servidor), para poder
+// verificar en pantalla si el equipo real los recibe y confirma.
+router.get("/comandos", async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT c.id, c.pin, c.comando, c.motivo, c.estado,
+              c.creado_en, c.enviado_en, c.confirmado_en, c.respuesta_cruda,
+              COALESCE(d.nombre, d.numero_serie) AS dispositivo
+       FROM core.biometrico_comando c
+       JOIN core.biometrico_dispositivo d ON d.id = c.dispositivo_id
+       ORDER BY c.creado_en DESC
+       LIMIT 100`,
+    );
+    return res.json(rows);
+  } catch (err) {
+    console.error("Error listando comandos biométricos:", err);
+    return res.status(500).json({ message: "Error listando comandos" });
+  }
+});
+
 export default router;
