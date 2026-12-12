@@ -12,8 +12,7 @@ import path from "path";
 // desactualizado aunque .env esté correcto.
 dotenv.config({ override: true });
 
-import { requireAuth } from "./shared/middleware/auth.middleware.js";
-import { requireAccesoUploads } from "./shared/middleware/requireAccesoUploads.middleware.js";
+import { uploadsProtegidos } from "./shared/middleware/uploadsProtegidos.js";
 import accionesRoutes from "./modules/acciones/acciones.routes.js";
 import servidoresRoutes from "./modules/servidores/servidores.routes.js";
 import authRoutes from "./modules/auth/auth.routes.js";
@@ -93,8 +92,9 @@ if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 // que agregan ?token= al construir la URL. requireAccesoUploads además
 // limita /uploads/acciones/* a UATH/jefes o al servidor dueño de esa
 // Acción — sin esto, cualquier empleado logueado podía ver documentos de
-// cualquier otro.
-app.use("/uploads", requireAuth, requireAccesoUploads, express.static(uploadsDir));
+// cualquier otro. Antes de ambas, denegarCertificadosHttp impide entregar
+// certificados .p12 a nadie (SEC-01). Cadena completa en uploadsProtegidos.js.
+app.use("/uploads", ...uploadsProtegidos(uploadsDir));
 
 app.get("/health", (req, res) => res.json({ ok: true }));
 

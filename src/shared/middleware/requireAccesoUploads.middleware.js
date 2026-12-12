@@ -4,10 +4,11 @@ import { pool } from "../../db.js";
 // anexos de una Acción de Personal): solo personal UATH/jefes (FIRMANTE) o
 // el servidor dueño de esa Acción pueden verla — antes de esto, cualquier
 // empleado con sesión podía descargar los documentos de cualquier otro
-// (requireAuth a secas no distingue de quién es el archivo). El resto de
-// /uploads (certificados, etc.) sigue cubierto solo por requireAuth: ningún
-// flujo del sistema los sirve de vuelta por HTTP, así que no hace falta
-// este nivel de detalle ahí.
+// (requireAuth a secas no distingue de quién es el archivo). Los
+// certificados (.p12/.pfx, carpeta certificados/) nunca llegan aquí: los
+// niega antes denegarCertificadosHttp (SEC-01), para cualquier identidad.
+// El resto de /uploads fuera de acciones/ sigue cubierto solo por
+// requireAuth (pendiente: CODEX-SEC-004).
 export async function requireAccesoUploads(req, res, next) {
   const match = req.path.match(/^\/acciones\/([^/]+)\//);
   if (!match) return next();
