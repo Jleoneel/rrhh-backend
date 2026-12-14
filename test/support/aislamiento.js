@@ -24,6 +24,77 @@ function abortar(motivo) {
   process.exit(70);
 }
 
+/** El socket existe, es un socket real (no enlace) y pertenece a este usuario. */
+function socketPropio(ruta) {
+  try {
+    // `bigint: true` a propósito: en Node 22.23, un fs.lstatSync() normal
+    // sobre un socket Unix durante la precarga (--import) deja vacías las
+    // exportaciones de módulos CommonJS importados después desde `-e`
+    // (reproducido con node-cron; no ocurre en Node 24 ni con bigint).
+    const st = fs.lstatSync(ruta, { bigint: true });
+    return st.isSocket() && st.uid === BigInt(process.getuid());
+  } catch {
+    return false;
+  }
+}
+
+function dirPropio0700(ruta) {
+  try {
+    const st = fs.lstatSync(ruta);
+    return st.isDirectory() && !st.isSymbolicLink() && st.uid === process.getuid() && (st.mode & 0o777) === 0o700;
+  } catch {
+    return false;
+  }
+}
+
+const CLAVES_PG = ["SITH_PG_DIR", "SITH_PG_INSTANCIA", "SITH_PG_USUARIO", "SITH_PG_CLAVE", "SITH_PG_BD"];
+
+function validarPgEfimero() {
+  const presentes = CLAVES_PG.filter((k) => process.env[k] !== undefined);
+  if (presentes.length === 0) return null;
+  if (presentes.length !== CLAVES_PG.length) abortar("configuración de PostgreSQL efímero incompleta.");
+  const [dir, instancia, usuario, clave, bd] = CLAVES_PG.map((k) => process.env[k]);
+  if (!/^[a-f0-9]{16}$/.test(instancia)) abortar("SITH_PG_INSTANCIA inválida.");
+  if (!/^[a-z][a-z0-9_]{0,31}$/.test(usuario) || !/^[a-z][a-z0-9_]{0,31}$/.test(bd)) abortar("usuario o base PG inválidos.");
+  if (!/^[a-f0-9]{32,128}$/.test(clave)) abortar("SITH_PG_CLAVE inválida.");
+  // Bases admitidas: el TMPDIR de la ejecución o, si su ruta es tan larga que
+  // el socket no cabría en sun_path (107 bytes, O-01), /tmp.
+  const bases = new Set();
+  for (const b of [os.tmpdir(), "/tmp"]) {
+    try {
+      bases.add(fs.realpathSync(b));
+    } catch {
+      /* base inexistente: no se admite */
+    }
+  }
+  // Directorio exacto: <base>/sithpg-<instancia>, propio, 0700, sin enlaces.
+  if (!path.isAbsolute(dir) || path.basename(dir) !== `sithpg-${instancia}` || !bases.has(path.dirname(dir))) {
+    abortar("SITH_PG_DIR no es el directorio esperado.");
+  }
+  if (!dirPropio0700(dir)) abortar("SITH_PG_DIR no es un directorio propio con permisos 0700.");
+  const dirSocket = path.join(dir, "run");
+  let stRun;
+  try {
+    stRun = fs.lstatSync(dirSocket);
+  } catch {
+    abortar("falta el directorio del socket PG.");
+  }
+  if (!stRun.isDirectory() || stRun.isSymbolicLink() || stRun.uid !== process.getuid()) abortar("directorio del socket PG inválido.");
+  const socket = path.join(dirSocket, ".s.PGSQL.5432");
+  if (Buffer.byteLength(socket) > 107) abortar("la ruta del socket PG excede el límite de sun_path (107 bytes).");
+  if (!socketPropio(socket)) abortar("el socket PG no existe, no es un socket o no pertenece a este usuario.");
+  return Object.freeze({
+    instancia,
+    cluster: `sith-test-${instancia}`,
+    socket,
+    dirSocket,
+    usuario,
+    bd,
+    /** URL de la base administrativa de la instancia efímera. */
+    url: (base = bd) => `postgresql://${usuario}:${clave}@/${base}?host=${encodeURIComponent(dirSocket)}&port=5432`,
+  });
+}
+
 if (!globalThis.__sithAislamiento) {
   // 1. Configuración real presente → no continuar. dotenv (db.js, server.js
   //    y el job de purga) cargaría ese archivo con override: true.
@@ -35,6 +106,13 @@ if (!globalThis.__sithAislamiento) {
   if (process.env.NODE_ENV === "production") {
     abortar("NODE_ENV=production.");
   }
+
+  // 1b. PostgreSQL efímero (Fase 02B, ADR-003 §4). Solo si el ejecutor
+  //     aislado lo declaró con SITH_PG_*; ante cualquier incoherencia aborta.
+  //     Se valida ANTES de crear recursos (un aborto no deja temporales).
+  //     DATABASE_URL sigue siendo la ficticia: las pruebas que usan la BD
+  //     efímera obtienen su URL de `aislamiento.pg` de forma explícita.
+  const pgEfimero = validarPgEfimero();
 
   // 2. Entorno ficticio. Se sobrescribe lo heredado del shell: nada de la
   //    configuración del desarrollador llega a la aplicación.
@@ -84,6 +162,7 @@ if (!globalThis.__sithAislamiento) {
 
   // 3. Red: solo loopback, y nunca a puertos de servicios conocidos
   //    (una BD o un SMTP locales podrían contener datos reales).
+  //    Única excepción IPC: el socket exacto de la instancia efímera validada.
   const HOSTS_LOOPBACK = new Set(["127.0.0.1", "::1", "localhost", "::ffff:127.0.0.1"]);
   const PUERTOS_SERVICIO = new Set([25, 465, 587, 2525, 389, 636, 1433, 1521, 3306, 5432, 5433, 6379, 27017]);
   const violaciones = [];
@@ -102,7 +181,9 @@ if (!globalThis.__sithAislamiento) {
   const connectOriginal = net.Socket.prototype.connect;
   net.Socket.prototype.connect = function (...args) {
     const d = destinoDe(args);
-    const permitido = !d.ipc && HOSTS_LOOPBACK.has(String(d.host).toLowerCase()) && !PUERTOS_SERVICIO.has(d.port);
+    const permitido = d.ipc
+      ? pgEfimero !== null && d.ipc === pgEfimero.socket && socketPropio(pgEfimero.socket)
+      : HOSTS_LOOPBACK.has(String(d.host).toLowerCase()) && !PUERTOS_SERVICIO.has(d.port);
     if (permitido) return connectOriginal.apply(this, args);
 
     const destino = d.ipc ? `socket local ${d.ipc}` : `${d.host}:${d.port}`;
@@ -124,6 +205,8 @@ if (!globalThis.__sithAislamiento) {
 
   globalThis.__sithAislamiento = Object.freeze({
     violaciones,
+    /** Instancia PostgreSQL efímera validada, o null si no hay (npm test simple). */
+    pg: pgEfimero,
     /** Devuelve y limpia las violaciones (solo para la prueba del propio guardián). */
     consumirViolaciones: () => violaciones.splice(0),
   });

@@ -1,0 +1,4901 @@
+{
+  "esquemas": [
+    {
+      "nombre": "core"
+    },
+    {
+      "nombre": "public"
+    },
+    {
+      "nombre": "staging"
+    }
+  ],
+  "extensiones": [
+    {
+      "nombre": "pg_trgm",
+      "esquema": "core",
+      "version": "1.6"
+    },
+    {
+      "nombre": "pgcrypto",
+      "esquema": "public",
+      "version": "1.4"
+    }
+  ],
+  "restricciones": [
+    {
+      "tabla": "core.accion_correlativo_anual",
+      "nombre": "accion_correlativo_anual_anio_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL anio"
+    },
+    {
+      "tabla": "core.accion_correlativo_anual",
+      "nombre": "accion_correlativo_anual_last_value_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL last_value"
+    },
+    {
+      "tabla": "core.accion_correlativo_anual",
+      "nombre": "accion_correlativo_anual_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (anio)"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_accion_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (accion_id) REFERENCES core.accion_personal(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_accion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL accion_id"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_cargo_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (cargo_id) REFERENCES core.cargo(id)"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_estado_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL estado"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_firmante_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (firmante_id) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_orden_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL orden"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_rol_firma_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL rol_firma"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "accion_firma_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "ck_estado_firma",
+      "tipo": "c",
+      "definicion": "CHECK ((estado = ANY (ARRAY['PENDIENTE'::text, 'FIRMADO'::text, 'RECHAZADO'::text])))"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "ck_firma_actor",
+      "tipo": "c",
+      "definicion": "CHECK ((((cargo_id IS NOT NULL) AND (servidor_id IS NULL)) OR ((cargo_id IS NULL) AND (servidor_id IS NOT NULL))))"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "ck_orden_pos2",
+      "tipo": "c",
+      "definicion": "CHECK ((orden > 0))"
+    },
+    {
+      "tabla": "core.accion_firma",
+      "nombre": "ck_rol_firma_inst",
+      "tipo": "c",
+      "definicion": "CHECK ((rol_firma = ANY (ARRAY['ELABORA'::text, 'REVISA'::text, 'REGISTRA_CONTROLA'::text, 'APRUEBA_TH'::text, 'APRUEBA_AUTORIDAD'::text, 'RECIBIDO'::text])))"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_estado_check",
+      "tipo": "c",
+      "definicion": "CHECK ((estado = ANY (ARRAY['BORRADOR'::text, 'EN_FIRMA'::text, 'APROBADO'::text, 'INSUBSISTENTE'::text])))"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_estado_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL estado"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_fecha_elaboracion_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL fecha_elaboracion"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_nivel_gestion_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (nivel_gestion_id) REFERENCES core.nivel_gestion(id)"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_proceso_institucional_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (proceso_institucional_id) REFERENCES core.proceso_institucional(id)"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_puesto_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (puesto_id) REFERENCES core.puesto(id)"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_puesto_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL puesto_id"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_tipo_accion_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (tipo_accion_id) REFERENCES core.tipo_accion(id)"
+    },
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "accion_personal_tipo_accion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tipo_accion_id"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_accion_personal_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (accion_personal_id) REFERENCES core.accion_personal(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_accion_personal_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL accion_personal_id"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_mime_type_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL mime_type"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_nombre_archivo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre_archivo"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_nombre_original_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre_original"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_ruta_relativa_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL ruta_relativa"
+    },
+    {
+      "tabla": "core.accion_personal_anexo",
+      "nombre": "accion_personal_anexo_tamano_bytes_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tamano_bytes"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_accion_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (accion_id) REFERENCES core.accion_personal(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_accion_id_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (accion_id)"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_accion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL accion_id"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_denominacion_puesto_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (denominacion_puesto_id) REFERENCES core.denominacion_puesto(id)"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_escala_ocupacional_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (escala_ocupacional_id) REFERENCES core.escala_ocupacional(id)"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_unidad_organica_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (unidad_organica_id) REFERENCES core.unidad_organica(id)"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "accion_situacion_propuesta_updated_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL updated_at"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "fk_propuesta_nivel",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (nivel_gestion_id) REFERENCES core.nivel_gestion(id)"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "fk_propuesta_proceso",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (proceso_institucional_id) REFERENCES core.proceso_institucional(id)"
+    },
+    {
+      "tabla": "core.asignacion_puesto",
+      "nombre": "asignacion_puesto_estado_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL estado"
+    },
+    {
+      "tabla": "core.asignacion_puesto",
+      "nombre": "asignacion_puesto_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.asignacion_puesto",
+      "nombre": "asignacion_puesto_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.asignacion_puesto",
+      "nombre": "asignacion_puesto_puesto_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (puesto_id) REFERENCES core.puesto(id)"
+    },
+    {
+      "tabla": "core.asignacion_puesto",
+      "nombre": "asignacion_puesto_puesto_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL puesto_id"
+    },
+    {
+      "tabla": "core.asignacion_puesto",
+      "nombre": "asignacion_puesto_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.asignacion_puesto",
+      "nombre": "asignacion_puesto_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.asignacion_puesto",
+      "nombre": "ck_estado_asignacion",
+      "tipo": "c",
+      "definicion": "CHECK ((estado = ANY (ARRAY['ACTIVA'::text, 'CERRADA'::text])))"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "auditoria_accion_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL accion"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "auditoria_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "auditoria_descripcion_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL descripcion"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "auditoria_firmante_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (firmante_id) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "auditoria_firmante_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL firmante_id"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "auditoria_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "auditoria_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "auditoria_servidor_afectado_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_afectado_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "ck_auditoria_accion",
+      "tipo": "c",
+      "definicion": "CHECK ((accion = ANY (ARRAY['SALDO_ASIGNADO'::text, 'SALDO_CORREGIDO'::text, 'VACACION_APROBADA_JEFE'::text, 'VACACION_APROBADA_SUPERIOR'::text, 'VACACION_APROBADA_UATH'::text, 'VACACION_NEGADA'::text, 'PERMISO_APROBADO'::text, 'PERMISO_RECHAZADO'::text])))"
+    },
+    {
+      "tabla": "core.biometrico_comando",
+      "nombre": "biometrico_comando_comando_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL comando"
+    },
+    {
+      "tabla": "core.biometrico_comando",
+      "nombre": "biometrico_comando_creado_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL creado_en"
+    },
+    {
+      "tabla": "core.biometrico_comando",
+      "nombre": "biometrico_comando_dispositivo_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (dispositivo_id) REFERENCES core.biometrico_dispositivo(id)"
+    },
+    {
+      "tabla": "core.biometrico_comando",
+      "nombre": "biometrico_comando_dispositivo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL dispositivo_id"
+    },
+    {
+      "tabla": "core.biometrico_comando",
+      "nombre": "biometrico_comando_estado_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL estado"
+    },
+    {
+      "tabla": "core.biometrico_comando",
+      "nombre": "biometrico_comando_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.biometrico_comando",
+      "nombre": "biometrico_comando_pin_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL pin"
+    },
+    {
+      "tabla": "core.biometrico_comando",
+      "nombre": "biometrico_comando_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.biometrico_comando",
+      "nombre": "ck_biometrico_comando_estado",
+      "tipo": "c",
+      "definicion": "CHECK ((estado = ANY (ARRAY['PENDIENTE'::text, 'ENVIADO'::text, 'CONFIRMADO'::text, 'ERROR'::text])))"
+    },
+    {
+      "tabla": "core.biometrico_dispositivo",
+      "nombre": "biometrico_dispositivo_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.biometrico_dispositivo",
+      "nombre": "biometrico_dispositivo_autorizado_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL autorizado"
+    },
+    {
+      "tabla": "core.biometrico_dispositivo",
+      "nombre": "biometrico_dispositivo_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.biometrico_dispositivo",
+      "nombre": "biometrico_dispositivo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.biometrico_dispositivo",
+      "nombre": "biometrico_dispositivo_numero_serie_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (numero_serie)"
+    },
+    {
+      "tabla": "core.biometrico_dispositivo",
+      "nombre": "biometrico_dispositivo_numero_serie_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL numero_serie"
+    },
+    {
+      "tabla": "core.biometrico_dispositivo",
+      "nombre": "biometrico_dispositivo_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.biometrico_dispositivo",
+      "nombre": "biometrico_dispositivo_unidad_organica_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (unidad_organica_id) REFERENCES core.unidad_organica(id)"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_almuerzo_desde_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL almuerzo_desde"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_almuerzo_hasta_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL almuerzo_hasta"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_almuerzo_max_min_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL almuerzo_max_min"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_almuerzo_min_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL almuerzo_min"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_dias_laborables_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL dias_laborables"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_hora_entrada_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL hora_entrada"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_hora_salida_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL hora_salida"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_margen_duplicado_min_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL margen_duplicado_min"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_regimen_laboral_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (regimen_laboral_id) REFERENCES core.regimen_laboral(id)"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_tolerancia_min_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tolerancia_min"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_updated_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL updated_at"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "biometrico_horario_config_updated_by_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (updated_by) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "ck_biometrico_horario_almuerzo",
+      "tipo": "c",
+      "definicion": "CHECK (((almuerzo_hasta > almuerzo_desde) AND (almuerzo_min >= 0) AND (almuerzo_max_min > 0)))"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "ck_biometrico_horario_minutos",
+      "tipo": "c",
+      "definicion": "CHECK (((tolerancia_min >= 0) AND (margen_duplicado_min >= 0)))"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "ck_biometrico_horario_orden",
+      "tipo": "c",
+      "definicion": "CHECK ((hora_salida > hora_entrada))"
+    },
+    {
+      "tabla": "core.biometrico_horario_config",
+      "nombre": "ck_biometrico_horario_unica_fila",
+      "tipo": "c",
+      "definicion": "CHECK ((id = 1))"
+    },
+    {
+      "tabla": "core.biometrico_marcacion",
+      "nombre": "biometrico_marcacion_dispositivo_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (dispositivo_id) REFERENCES core.biometrico_dispositivo(id)"
+    },
+    {
+      "tabla": "core.biometrico_marcacion",
+      "nombre": "biometrico_marcacion_dispositivo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL dispositivo_id"
+    },
+    {
+      "tabla": "core.biometrico_marcacion",
+      "nombre": "biometrico_marcacion_fecha_hora_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL fecha_hora"
+    },
+    {
+      "tabla": "core.biometrico_marcacion",
+      "nombre": "biometrico_marcacion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.biometrico_marcacion",
+      "nombre": "biometrico_marcacion_pin_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL pin"
+    },
+    {
+      "tabla": "core.biometrico_marcacion",
+      "nombre": "biometrico_marcacion_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.biometrico_marcacion",
+      "nombre": "biometrico_marcacion_recibido_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL recibido_en"
+    },
+    {
+      "tabla": "core.biometrico_marcacion",
+      "nombre": "biometrico_marcacion_unica",
+      "tipo": "u",
+      "definicion": "UNIQUE (dispositivo_id, pin, fecha_hora)"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_dispositivo_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (dispositivo_id) REFERENCES core.biometrico_dispositivo(id)"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_dispositivo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL dispositivo_id"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_mapeado_por_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (mapeado_por) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_pin_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL pin"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_pin_unico",
+      "tipo": "u",
+      "definicion": "UNIQUE (dispositivo_id, pin)"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "biometrico_usuario_updated_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL updated_at"
+    },
+    {
+      "tabla": "core.biometrico_usuario",
+      "nombre": "ck_biometrico_mapeo_origen",
+      "tipo": "c",
+      "definicion": "CHECK (((mapeo_origen IS NULL) OR (mapeo_origen = ANY (ARRAY['AUTO_CEDULA'::text, 'MANUAL'::text]))))"
+    },
+    {
+      "tabla": "core.cargo",
+      "nombre": "cargo_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.cargo",
+      "nombre": "cargo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.cargo",
+      "nombre": "cargo_nombre_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (nombre)"
+    },
+    {
+      "tabla": "core.cargo",
+      "nombre": "cargo_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "core.cargo",
+      "nombre": "cargo_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.configuracion_notificaciones",
+      "nombre": "configuracion_notificaciones_id_check",
+      "tipo": "c",
+      "definicion": "CHECK ((id = 1))"
+    },
+    {
+      "tabla": "core.configuracion_notificaciones",
+      "nombre": "configuracion_notificaciones_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.configuracion_notificaciones",
+      "nombre": "configuracion_notificaciones_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.configuracion_notificaciones",
+      "nombre": "configuracion_notificaciones_updated_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL updated_at"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_dias_positivos",
+      "tipo": "c",
+      "definicion": "CHECK ((dias > 0))"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_fechas_validas",
+      "tipo": "c",
+      "definicion": "CHECK ((fecha_hasta >= fecha_desde))"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_anio_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL anio"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_created_by_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (created_by) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_dias_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL dias"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_fecha_desde_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL fecha_desde"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_fecha_hasta_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL fecha_hasta"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.cronograma_vacaciones_bloque",
+      "nombre": "cronograma_vacaciones_bloque_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.denominacion_puesto",
+      "nombre": "denominacion_puesto_codigo_legacy_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (codigo_legacy)"
+    },
+    {
+      "tabla": "core.denominacion_puesto",
+      "nombre": "denominacion_puesto_codigo_legacy_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL codigo_legacy"
+    },
+    {
+      "tabla": "core.denominacion_puesto",
+      "nombre": "denominacion_puesto_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.denominacion_puesto",
+      "nombre": "denominacion_puesto_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "core.denominacion_puesto",
+      "nombre": "denominacion_puesto_origen_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL origen"
+    },
+    {
+      "tabla": "core.denominacion_puesto",
+      "nombre": "denominacion_puesto_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.denominacion_puesto",
+      "nombre": "ux_den_puesto_codigo_legacy",
+      "tipo": "u",
+      "definicion": "UNIQUE (codigo_legacy)"
+    },
+    {
+      "tabla": "core.escala_ocupacional",
+      "nombre": "escala_ocupacional_codigo_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (codigo)"
+    },
+    {
+      "tabla": "core.escala_ocupacional",
+      "nombre": "escala_ocupacional_codigo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL codigo"
+    },
+    {
+      "tabla": "core.escala_ocupacional",
+      "nombre": "escala_ocupacional_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.escala_ocupacional",
+      "nombre": "escala_ocupacional_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "core.escala_ocupacional",
+      "nombre": "escala_ocupacional_origen_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL origen"
+    },
+    {
+      "tabla": "core.escala_ocupacional",
+      "nombre": "escala_ocupacional_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.firmante",
+      "nombre": "firmante_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.firmante",
+      "nombre": "firmante_debe_cambiar_password_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL debe_cambiar_password"
+    },
+    {
+      "tabla": "core.firmante",
+      "nombre": "firmante_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.firmante",
+      "nombre": "firmante_nombre_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (nombre)"
+    },
+    {
+      "tabla": "core.firmante",
+      "nombre": "firmante_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "core.firmante",
+      "nombre": "firmante_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.firmante",
+      "nombre": "fk_firmante_cargo",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (cargo_id) REFERENCES core.cargo(id)"
+    },
+    {
+      "tabla": "core.nivel_gestion",
+      "nombre": "nivel_gestion_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.nivel_gestion",
+      "nombre": "nivel_gestion_codigo_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (codigo)"
+    },
+    {
+      "tabla": "core.nivel_gestion",
+      "nombre": "nivel_gestion_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.nivel_gestion",
+      "nombre": "nivel_gestion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.nivel_gestion",
+      "nombre": "nivel_gestion_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "core.nivel_gestion",
+      "nombre": "nivel_gestion_origen_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL origen"
+    },
+    {
+      "tabla": "core.nivel_gestion",
+      "nombre": "nivel_gestion_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_accion_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (accion_id) REFERENCES core.accion_personal(id)"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_accion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL accion_id"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_cargo_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (cargo_id) REFERENCES core.cargo(id)"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_cargo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL cargo_id"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_creada_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL creada_en"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_leida_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL leida"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_orden_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL orden"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.notificacion_firma",
+      "nombre": "notificacion_firma_rol_firma_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL rol_firma"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "chk_notif_destinatario",
+      "tipo": "c",
+      "definicion": "CHECK ((((firmante_id IS NOT NULL) AND (servidor_id IS NULL)) OR ((firmante_id IS NULL) AND (servidor_id IS NOT NULL))))"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_creada_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL creada_en"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_cronograma_bloque_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (cronograma_bloque_id) REFERENCES core.cronograma_vacaciones_bloque(id)"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_firmante_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (firmante_id) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_leida_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL leida"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_solicitud_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (solicitud_id) REFERENCES core.permiso_solicitud(id)"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_tipo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tipo"
+    },
+    {
+      "tabla": "core.notificacion_permiso",
+      "nombre": "notificacion_permiso_vacacion_solicitud_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (vacacion_solicitud_id) REFERENCES core.vacacion_solicitud(id)"
+    },
+    {
+      "tabla": "core.notificacion_recibido_servidor",
+      "nombre": "notificacion_recibido_servidor_accion_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (accion_id) REFERENCES core.accion_personal(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.notificacion_recibido_servidor",
+      "nombre": "notificacion_recibido_servidor_accion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL accion_id"
+    },
+    {
+      "tabla": "core.notificacion_recibido_servidor",
+      "nombre": "notificacion_recibido_servidor_creada_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL creada_en"
+    },
+    {
+      "tabla": "core.notificacion_recibido_servidor",
+      "nombre": "notificacion_recibido_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.notificacion_recibido_servidor",
+      "nombre": "notificacion_recibido_servidor_leida_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL leida"
+    },
+    {
+      "tabla": "core.notificacion_recibido_servidor",
+      "nombre": "notificacion_recibido_servidor_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.notificacion_recibido_servidor",
+      "nombre": "notificacion_recibido_servidor_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.notificacion_recibido_servidor",
+      "nombre": "notificacion_recibido_servidor_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.onboarding_visto",
+      "nombre": "onboarding_visto_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.onboarding_visto",
+      "nombre": "onboarding_visto_modulo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL modulo"
+    },
+    {
+      "tabla": "core.onboarding_visto",
+      "nombre": "onboarding_visto_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.onboarding_visto",
+      "nombre": "onboarding_visto_tipo_usuario_check",
+      "tipo": "c",
+      "definicion": "CHECK ((tipo_usuario = ANY (ARRAY['FIRMANTE'::text, 'SERVIDOR'::text])))"
+    },
+    {
+      "tabla": "core.onboarding_visto",
+      "nombre": "onboarding_visto_tipo_usuario_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tipo_usuario"
+    },
+    {
+      "tabla": "core.onboarding_visto",
+      "nombre": "onboarding_visto_tipo_usuario_usuario_id_modulo_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (tipo_usuario, usuario_id, modulo)"
+    },
+    {
+      "tabla": "core.onboarding_visto",
+      "nombre": "onboarding_visto_usuario_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL usuario_id"
+    },
+    {
+      "tabla": "core.onboarding_visto",
+      "nombre": "onboarding_visto_version_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL version"
+    },
+    {
+      "tabla": "core.onboarding_visto",
+      "nombre": "onboarding_visto_visto_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL visto_en"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "chk_movimiento_tipo",
+      "tipo": "c",
+      "definicion": "CHECK ((tipo = ANY (ARRAY['DESCUENTO'::text, 'AJUSTE'::text, 'INICIALIZACION'::text])))"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "permiso_movimiento_creado_por_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (creado_por) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "permiso_movimiento_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "permiso_movimiento_horas_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL horas"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "permiso_movimiento_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "permiso_movimiento_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "permiso_movimiento_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "permiso_movimiento_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "permiso_movimiento_solicitud_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (solicitud_id) REFERENCES core.permiso_solicitud(id)"
+    },
+    {
+      "tabla": "core.permiso_movimiento",
+      "nombre": "permiso_movimiento_tipo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tipo"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "chk_permiso_estado",
+      "tipo": "c",
+      "definicion": "CHECK ((estado = ANY (ARRAY['PENDIENTE'::text, 'APROBADO'::text, 'RECHAZADO'::text, 'CANCELADO'::text])))"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_estado_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL estado"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_fecha_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL fecha"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_hora_regreso_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL hora_regreso"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_hora_salida_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL hora_salida"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_horas_solicitadas_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL horas_solicitadas"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_jefe_firmante_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (jefe_firmante_id) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_permiso_tipo_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (permiso_tipo_id) REFERENCES core.permiso_tipo(id)"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_permiso_tipo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL permiso_tipo_id"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_unidad_organica_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (unidad_organica_id) REFERENCES core.unidad_organica(id)"
+    },
+    {
+      "tabla": "core.permiso_solicitud",
+      "nombre": "permiso_solicitud_unidad_organica_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL unidad_organica_id"
+    },
+    {
+      "tabla": "core.permiso_tipo",
+      "nombre": "permiso_tipo_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.permiso_tipo",
+      "nombre": "permiso_tipo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.permiso_tipo",
+      "nombre": "permiso_tipo_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "core.permiso_tipo",
+      "nombre": "permiso_tipo_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.proceso_institucional",
+      "nombre": "proceso_institucional_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.proceso_institucional",
+      "nombre": "proceso_institucional_codigo_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (codigo)"
+    },
+    {
+      "tabla": "core.proceso_institucional",
+      "nombre": "proceso_institucional_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.proceso_institucional",
+      "nombre": "proceso_institucional_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.proceso_institucional",
+      "nombre": "proceso_institucional_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "core.proceso_institucional",
+      "nombre": "proceso_institucional_origen_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL origen"
+    },
+    {
+      "tabla": "core.proceso_institucional",
+      "nombre": "proceso_institucional_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "fk_puesto_escala",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (escala_ocupacional_id) REFERENCES core.escala_ocupacional(id)"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_denominacion_puesto_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (denominacion_puesto_id) REFERENCES core.denominacion_puesto(id)"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_denominacion_puesto_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL denominacion_puesto_id"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_origen_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL origen"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_partida_individual_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL partida_individual"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_regimen_laboral_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (regimen_laboral_id) REFERENCES core.regimen_laboral(id)"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_regimen_laboral_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL regimen_laboral_id"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_unidad_organica_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (unidad_organica_id) REFERENCES core.unidad_organica(id)"
+    },
+    {
+      "tabla": "core.puesto",
+      "nombre": "puesto_unidad_organica_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL unidad_organica_id"
+    },
+    {
+      "tabla": "core.regimen_laboral",
+      "nombre": "regimen_laboral_codigo_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (codigo)"
+    },
+    {
+      "tabla": "core.regimen_laboral",
+      "nombre": "regimen_laboral_codigo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL codigo"
+    },
+    {
+      "tabla": "core.regimen_laboral",
+      "nombre": "regimen_laboral_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.regimen_laboral",
+      "nombre": "regimen_laboral_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "core.regimen_laboral",
+      "nombre": "regimen_laboral_origen_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL origen"
+    },
+    {
+      "tabla": "core.regimen_laboral",
+      "nombre": "regimen_laboral_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "saldo_permiso_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "saldo_permiso_horas_totales_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL horas_totales"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "saldo_permiso_horas_usadas_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL horas_usadas"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "saldo_permiso_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "saldo_permiso_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "saldo_permiso_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "saldo_permiso_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "saldo_permiso_updated_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL updated_at"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "uq_saldo_servidor",
+      "tipo": "u",
+      "definicion": "UNIQUE (servidor_id)"
+    },
+    {
+      "tabla": "core.servidor",
+      "nombre": "servidor_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.servidor",
+      "nombre": "servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.servidor",
+      "nombre": "servidor_nombres_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombres"
+    },
+    {
+      "tabla": "core.servidor",
+      "nombre": "servidor_numero_identificacion_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (numero_identificacion)"
+    },
+    {
+      "tabla": "core.servidor",
+      "nombre": "servidor_p12_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL p12_activo"
+    },
+    {
+      "tabla": "core.servidor",
+      "nombre": "servidor_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.servidor",
+      "nombre": "servidor_tipo_identificacion_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tipo_identificacion"
+    },
+    {
+      "tabla": "core.servidor",
+      "nombre": "ux_servidor_numero_identificacion",
+      "tipo": "u",
+      "definicion": "UNIQUE (numero_identificacion)"
+    },
+    {
+      "tabla": "core.tipo_accion",
+      "nombre": "tipo_accion_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.tipo_accion",
+      "nombre": "tipo_accion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.tipo_accion",
+      "nombre": "tipo_accion_nombre_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (nombre)"
+    },
+    {
+      "tabla": "core.tipo_accion",
+      "nombre": "tipo_accion_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "core.tipo_accion",
+      "nombre": "tipo_accion_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.tipo_accion",
+      "nombre": "tipo_accion_requiere_propuesta_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL requiere_propuesta"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "ck_orden_pos",
+      "tipo": "c",
+      "definicion": "CHECK ((orden > 0))"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "ck_rol_firma",
+      "tipo": "c",
+      "definicion": "CHECK ((rol_firma = ANY (ARRAY['ELABORA'::text, 'REVISA'::text, 'REGISTRA_CONTROLA'::text, 'APRUEBA_TH'::text, 'APRUEBA_AUTORIDAD'::text])))"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_cargo_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (cargo_id) REFERENCES core.cargo(id)"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_cargo_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL cargo_id"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_orden_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL orden"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_requerido_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL requerido"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_rol_firma_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL rol_firma"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_tipo_accion_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (tipo_accion_id) REFERENCES core.tipo_accion(id)"
+    },
+    {
+      "tabla": "core.tipo_accion_firma",
+      "nombre": "tipo_accion_firma_tipo_accion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tipo_accion_id"
+    },
+    {
+      "tabla": "core.unidad_duplicado_descartado",
+      "nombre": "unidad_duplicado_descartado_descartado_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL descartado_en"
+    },
+    {
+      "tabla": "core.unidad_duplicado_descartado",
+      "nombre": "unidad_duplicado_descartado_descartado_por_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (descartado_por) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.unidad_duplicado_descartado",
+      "nombre": "unidad_duplicado_descartado_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.unidad_duplicado_descartado",
+      "nombre": "unidad_duplicado_descartado_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.unidad_duplicado_descartado",
+      "nombre": "unidad_duplicado_descartado_unidad_excel_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (unidad_excel_id) REFERENCES core.unidad_organica(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.unidad_duplicado_descartado",
+      "nombre": "unidad_duplicado_descartado_unidad_excel_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL unidad_excel_id"
+    },
+    {
+      "tabla": "core.unidad_duplicado_descartado",
+      "nombre": "unidad_duplicado_descartado_unidad_manual_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (unidad_manual_id) REFERENCES core.unidad_organica(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.unidad_duplicado_descartado",
+      "nombre": "unidad_duplicado_descartado_unidad_manual_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL unidad_manual_id"
+    },
+    {
+      "tabla": "core.unidad_duplicado_descartado",
+      "nombre": "unidad_duplicado_descartado_unidad_manual_id_unidad_excel_i_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (unidad_manual_id, unidad_excel_id)"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "ck_unidad_padre_no_self",
+      "tipo": "c",
+      "definicion": "CHECK (((unidad_padre_id IS NULL) OR (unidad_padre_id <> id)))"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_codigo_legacy_key",
+      "tipo": "u",
+      "definicion": "UNIQUE (codigo_legacy)"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_codigo_legacy_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL codigo_legacy"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_jefe_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (jefe_id) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_jefe_superior_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (jefe_superior_id) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_omitir_jefe_superior_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL omitir_jefe_superior"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_origen_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL origen"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_unidad_padre_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (unidad_padre_id) REFERENCES core.unidad_organica(id) ON DELETE SET NULL"
+    },
+    {
+      "tabla": "core.unidad_organica",
+      "nombre": "ux_uo_codigo_legacy",
+      "tipo": "u",
+      "definicion": "UNIQUE (codigo_legacy)"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "uq_usuario_servidor",
+      "tipo": "u",
+      "definicion": "UNIQUE (servidor_id)"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "usuario_servidor_activo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL activo"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "usuario_servidor_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "usuario_servidor_debe_cambiar_password_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL debe_cambiar_password"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "usuario_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "usuario_servidor_password_hash_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL password_hash"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "usuario_servidor_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "usuario_servidor_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "usuario_servidor_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "chk_vacacion_estado",
+      "tipo": "c",
+      "definicion": "CHECK ((estado = ANY (ARRAY['PENDIENTE_JEFE'::text, 'PENDIENTE_GERENTE'::text, 'PENDIENTE_UATH'::text, 'APROBADO'::text, 'NEGADO'::text])))"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "chk_vacacion_tipo",
+      "tipo": "c",
+      "definicion": "CHECK ((tipo = ANY (ARRAY['VACACION_PROGRAMADA'::text, 'PERMISO_CON_CARGO'::text])))"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_dias_solicitados_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL dias_solicitados"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_estado_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL estado"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_fecha_fin_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL fecha_fin"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_fecha_inicio_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL fecha_inicio"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_fecha_solicitud_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL fecha_solicitud"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_gerente_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (gerente_id) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_jefe_firmante_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (jefe_firmante_id) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_tipo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tipo"
+    },
+    {
+      "tabla": "core.vacacion_solicitud",
+      "nombre": "vacacion_solicitud_uath_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (uath_id) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "public.sith_schema_migrations",
+      "nombre": "sith_schema_migrations_aplicada_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL aplicada_en"
+    },
+    {
+      "tabla": "public.sith_schema_migrations",
+      "nombre": "sith_schema_migrations_checksum_sha256_check",
+      "tipo": "c",
+      "definicion": "CHECK ((checksum_sha256 ~ '^[0-9a-f]{64}$'::text))"
+    },
+    {
+      "tabla": "public.sith_schema_migrations",
+      "nombre": "sith_schema_migrations_checksum_sha256_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL checksum_sha256"
+    },
+    {
+      "tabla": "public.sith_schema_migrations",
+      "nombre": "sith_schema_migrations_nombre_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL nombre"
+    },
+    {
+      "tabla": "public.sith_schema_migrations",
+      "nombre": "sith_schema_migrations_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (version)"
+    },
+    {
+      "tabla": "public.sith_schema_migrations",
+      "nombre": "sith_schema_migrations_version_check",
+      "tipo": "c",
+      "definicion": "CHECK ((version ~ '^[0-9]{4}$'::text))"
+    },
+    {
+      "tabla": "public.sith_schema_migrations",
+      "nombre": "sith_schema_migrations_version_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL version"
+    }
+  ],
+  "indices": [
+    {
+      "nombre": "core.accion_correlativo_anual_pkey",
+      "definicion": "CREATE UNIQUE INDEX accion_correlativo_anual_pkey ON core.accion_correlativo_anual USING btree (anio)"
+    },
+    {
+      "nombre": "core.accion_firma_pkey",
+      "definicion": "CREATE UNIQUE INDEX accion_firma_pkey ON core.accion_firma USING btree (id)"
+    },
+    {
+      "nombre": "core.accion_personal_anexo_pkey",
+      "definicion": "CREATE UNIQUE INDEX accion_personal_anexo_pkey ON core.accion_personal_anexo USING btree (id)"
+    },
+    {
+      "nombre": "core.accion_personal_pkey",
+      "definicion": "CREATE UNIQUE INDEX accion_personal_pkey ON core.accion_personal USING btree (id)"
+    },
+    {
+      "nombre": "core.accion_situacion_propuesta_accion_id_key",
+      "definicion": "CREATE UNIQUE INDEX accion_situacion_propuesta_accion_id_key ON core.accion_situacion_propuesta USING btree (accion_id)"
+    },
+    {
+      "nombre": "core.accion_situacion_propuesta_pkey",
+      "definicion": "CREATE UNIQUE INDEX accion_situacion_propuesta_pkey ON core.accion_situacion_propuesta USING btree (id)"
+    },
+    {
+      "nombre": "core.asignacion_puesto_pkey",
+      "definicion": "CREATE UNIQUE INDEX asignacion_puesto_pkey ON core.asignacion_puesto USING btree (id)"
+    },
+    {
+      "nombre": "core.auditoria_pkey",
+      "definicion": "CREATE UNIQUE INDEX auditoria_pkey ON core.auditoria USING btree (id)"
+    },
+    {
+      "nombre": "core.biometrico_comando_pkey",
+      "definicion": "CREATE UNIQUE INDEX biometrico_comando_pkey ON core.biometrico_comando USING btree (id)"
+    },
+    {
+      "nombre": "core.biometrico_dispositivo_numero_serie_key",
+      "definicion": "CREATE UNIQUE INDEX biometrico_dispositivo_numero_serie_key ON core.biometrico_dispositivo USING btree (numero_serie)"
+    },
+    {
+      "nombre": "core.biometrico_dispositivo_pkey",
+      "definicion": "CREATE UNIQUE INDEX biometrico_dispositivo_pkey ON core.biometrico_dispositivo USING btree (id)"
+    },
+    {
+      "nombre": "core.biometrico_horario_config_pkey",
+      "definicion": "CREATE UNIQUE INDEX biometrico_horario_config_pkey ON core.biometrico_horario_config USING btree (id)"
+    },
+    {
+      "nombre": "core.biometrico_marcacion_pkey",
+      "definicion": "CREATE UNIQUE INDEX biometrico_marcacion_pkey ON core.biometrico_marcacion USING btree (id)"
+    },
+    {
+      "nombre": "core.biometrico_marcacion_unica",
+      "definicion": "CREATE UNIQUE INDEX biometrico_marcacion_unica ON core.biometrico_marcacion USING btree (dispositivo_id, pin, fecha_hora)"
+    },
+    {
+      "nombre": "core.biometrico_usuario_pin_unico",
+      "definicion": "CREATE UNIQUE INDEX biometrico_usuario_pin_unico ON core.biometrico_usuario USING btree (dispositivo_id, pin)"
+    },
+    {
+      "nombre": "core.biometrico_usuario_pkey",
+      "definicion": "CREATE UNIQUE INDEX biometrico_usuario_pkey ON core.biometrico_usuario USING btree (id)"
+    },
+    {
+      "nombre": "core.cargo_nombre_key",
+      "definicion": "CREATE UNIQUE INDEX cargo_nombre_key ON core.cargo USING btree (nombre)"
+    },
+    {
+      "nombre": "core.cargo_pkey",
+      "definicion": "CREATE UNIQUE INDEX cargo_pkey ON core.cargo USING btree (id)"
+    },
+    {
+      "nombre": "core.configuracion_notificaciones_pkey",
+      "definicion": "CREATE UNIQUE INDEX configuracion_notificaciones_pkey ON core.configuracion_notificaciones USING btree (id)"
+    },
+    {
+      "nombre": "core.cronograma_vacaciones_bloque_pkey",
+      "definicion": "CREATE UNIQUE INDEX cronograma_vacaciones_bloque_pkey ON core.cronograma_vacaciones_bloque USING btree (id)"
+    },
+    {
+      "nombre": "core.denominacion_puesto_codigo_legacy_key",
+      "definicion": "CREATE UNIQUE INDEX denominacion_puesto_codigo_legacy_key ON core.denominacion_puesto USING btree (codigo_legacy)"
+    },
+    {
+      "nombre": "core.denominacion_puesto_pkey",
+      "definicion": "CREATE UNIQUE INDEX denominacion_puesto_pkey ON core.denominacion_puesto USING btree (id)"
+    },
+    {
+      "nombre": "core.escala_ocupacional_codigo_key",
+      "definicion": "CREATE UNIQUE INDEX escala_ocupacional_codigo_key ON core.escala_ocupacional USING btree (codigo)"
+    },
+    {
+      "nombre": "core.escala_ocupacional_pkey",
+      "definicion": "CREATE UNIQUE INDEX escala_ocupacional_pkey ON core.escala_ocupacional USING btree (id)"
+    },
+    {
+      "nombre": "core.firmante_nombre_key",
+      "definicion": "CREATE UNIQUE INDEX firmante_nombre_key ON core.firmante USING btree (nombre)"
+    },
+    {
+      "nombre": "core.firmante_pkey",
+      "definicion": "CREATE UNIQUE INDEX firmante_pkey ON core.firmante USING btree (id)"
+    },
+    {
+      "nombre": "core.idx_accion_personal_anexo_accion_id",
+      "definicion": "CREATE INDEX idx_accion_personal_anexo_accion_id ON core.accion_personal_anexo USING btree (accion_personal_id)"
+    },
+    {
+      "nombre": "core.idx_auditoria_accion",
+      "definicion": "CREATE INDEX idx_auditoria_accion ON core.auditoria USING btree (accion)"
+    },
+    {
+      "nombre": "core.idx_auditoria_created_at",
+      "definicion": "CREATE INDEX idx_auditoria_created_at ON core.auditoria USING btree (created_at DESC)"
+    },
+    {
+      "nombre": "core.idx_auditoria_firmante",
+      "definicion": "CREATE INDEX idx_auditoria_firmante ON core.auditoria USING btree (firmante_id)"
+    },
+    {
+      "nombre": "core.idx_auditoria_servidor_afectado",
+      "definicion": "CREATE INDEX idx_auditoria_servidor_afectado ON core.auditoria USING btree (servidor_afectado_id)"
+    },
+    {
+      "nombre": "core.idx_biometrico_comando_pendientes",
+      "definicion": "CREATE INDEX idx_biometrico_comando_pendientes ON core.biometrico_comando USING btree (dispositivo_id) WHERE (estado = 'PENDIENTE'::text)"
+    },
+    {
+      "nombre": "core.idx_biometrico_marcacion_fecha",
+      "definicion": "CREATE INDEX idx_biometrico_marcacion_fecha ON core.biometrico_marcacion USING btree (fecha_hora)"
+    },
+    {
+      "nombre": "core.idx_biometrico_usuario_servidor",
+      "definicion": "CREATE INDEX idx_biometrico_usuario_servidor ON core.biometrico_usuario USING btree (servidor_id)"
+    },
+    {
+      "nombre": "core.idx_cronograma_servidor_anio",
+      "definicion": "CREATE INDEX idx_cronograma_servidor_anio ON core.cronograma_vacaciones_bloque USING btree (servidor_id, anio)"
+    },
+    {
+      "nombre": "core.idx_nivel_gestion_nombre",
+      "definicion": "CREATE INDEX idx_nivel_gestion_nombre ON core.nivel_gestion USING btree (nombre)"
+    },
+    {
+      "nombre": "core.idx_notif_firma_cargo",
+      "definicion": "CREATE INDEX idx_notif_firma_cargo ON core.notificacion_firma USING btree (cargo_id, leida)"
+    },
+    {
+      "nombre": "core.idx_proceso_institucional_nombre",
+      "definicion": "CREATE INDEX idx_proceso_institucional_nombre ON core.proceso_institucional USING btree (nombre)"
+    },
+    {
+      "nombre": "core.ix_notificacion_recibido_servidor",
+      "definicion": "CREATE INDEX ix_notificacion_recibido_servidor ON core.notificacion_recibido_servidor USING btree (servidor_id, leida)"
+    },
+    {
+      "nombre": "core.nivel_gestion_codigo_key",
+      "definicion": "CREATE UNIQUE INDEX nivel_gestion_codigo_key ON core.nivel_gestion USING btree (codigo)"
+    },
+    {
+      "nombre": "core.nivel_gestion_pkey",
+      "definicion": "CREATE UNIQUE INDEX nivel_gestion_pkey ON core.nivel_gestion USING btree (id)"
+    },
+    {
+      "nombre": "core.notificacion_firma_pkey",
+      "definicion": "CREATE UNIQUE INDEX notificacion_firma_pkey ON core.notificacion_firma USING btree (id)"
+    },
+    {
+      "nombre": "core.notificacion_permiso_pkey",
+      "definicion": "CREATE UNIQUE INDEX notificacion_permiso_pkey ON core.notificacion_permiso USING btree (id)"
+    },
+    {
+      "nombre": "core.notificacion_recibido_servidor_pkey",
+      "definicion": "CREATE UNIQUE INDEX notificacion_recibido_servidor_pkey ON core.notificacion_recibido_servidor USING btree (id)"
+    },
+    {
+      "nombre": "core.onboarding_visto_pkey",
+      "definicion": "CREATE UNIQUE INDEX onboarding_visto_pkey ON core.onboarding_visto USING btree (id)"
+    },
+    {
+      "nombre": "core.onboarding_visto_tipo_usuario_usuario_id_modulo_key",
+      "definicion": "CREATE UNIQUE INDEX onboarding_visto_tipo_usuario_usuario_id_modulo_key ON core.onboarding_visto USING btree (tipo_usuario, usuario_id, modulo)"
+    },
+    {
+      "nombre": "core.permiso_movimiento_pkey",
+      "definicion": "CREATE UNIQUE INDEX permiso_movimiento_pkey ON core.permiso_movimiento USING btree (id)"
+    },
+    {
+      "nombre": "core.permiso_solicitud_pkey",
+      "definicion": "CREATE UNIQUE INDEX permiso_solicitud_pkey ON core.permiso_solicitud USING btree (id)"
+    },
+    {
+      "nombre": "core.permiso_tipo_pkey",
+      "definicion": "CREATE UNIQUE INDEX permiso_tipo_pkey ON core.permiso_tipo USING btree (id)"
+    },
+    {
+      "nombre": "core.proceso_institucional_codigo_key",
+      "definicion": "CREATE UNIQUE INDEX proceso_institucional_codigo_key ON core.proceso_institucional USING btree (codigo)"
+    },
+    {
+      "nombre": "core.proceso_institucional_pkey",
+      "definicion": "CREATE UNIQUE INDEX proceso_institucional_pkey ON core.proceso_institucional USING btree (id)"
+    },
+    {
+      "nombre": "core.puesto_pkey",
+      "definicion": "CREATE UNIQUE INDEX puesto_pkey ON core.puesto USING btree (id)"
+    },
+    {
+      "nombre": "core.regimen_laboral_codigo_key",
+      "definicion": "CREATE UNIQUE INDEX regimen_laboral_codigo_key ON core.regimen_laboral USING btree (codigo)"
+    },
+    {
+      "nombre": "core.regimen_laboral_pkey",
+      "definicion": "CREATE UNIQUE INDEX regimen_laboral_pkey ON core.regimen_laboral USING btree (id)"
+    },
+    {
+      "nombre": "core.saldo_permiso_pkey",
+      "definicion": "CREATE UNIQUE INDEX saldo_permiso_pkey ON core.saldo_permiso USING btree (id)"
+    },
+    {
+      "nombre": "core.servidor_numero_identificacion_key",
+      "definicion": "CREATE UNIQUE INDEX servidor_numero_identificacion_key ON core.servidor USING btree (numero_identificacion)"
+    },
+    {
+      "nombre": "core.servidor_pkey",
+      "definicion": "CREATE UNIQUE INDEX servidor_pkey ON core.servidor USING btree (id)"
+    },
+    {
+      "nombre": "core.tipo_accion_firma_pkey",
+      "definicion": "CREATE UNIQUE INDEX tipo_accion_firma_pkey ON core.tipo_accion_firma USING btree (id)"
+    },
+    {
+      "nombre": "core.tipo_accion_nombre_key",
+      "definicion": "CREATE UNIQUE INDEX tipo_accion_nombre_key ON core.tipo_accion USING btree (nombre)"
+    },
+    {
+      "nombre": "core.tipo_accion_pkey",
+      "definicion": "CREATE UNIQUE INDEX tipo_accion_pkey ON core.tipo_accion USING btree (id)"
+    },
+    {
+      "nombre": "core.unidad_duplicado_descartado_pkey",
+      "definicion": "CREATE UNIQUE INDEX unidad_duplicado_descartado_pkey ON core.unidad_duplicado_descartado USING btree (id)"
+    },
+    {
+      "nombre": "core.unidad_duplicado_descartado_unidad_manual_id_unidad_excel_i_key",
+      "definicion": "CREATE UNIQUE INDEX unidad_duplicado_descartado_unidad_manual_id_unidad_excel_i_key ON core.unidad_duplicado_descartado USING btree (unidad_manual_id, unidad_excel_id)"
+    },
+    {
+      "nombre": "core.unidad_organica_codigo_legacy_key",
+      "definicion": "CREATE UNIQUE INDEX unidad_organica_codigo_legacy_key ON core.unidad_organica USING btree (codigo_legacy)"
+    },
+    {
+      "nombre": "core.unidad_organica_pkey",
+      "definicion": "CREATE UNIQUE INDEX unidad_organica_pkey ON core.unidad_organica USING btree (id)"
+    },
+    {
+      "nombre": "core.uq_accion_numero_elaboracion_tipo",
+      "definicion": "CREATE UNIQUE INDEX uq_accion_numero_elaboracion_tipo ON core.accion_personal USING btree (numero_elaboracion, tipo_accion_id)"
+    },
+    {
+      "nombre": "core.uq_saldo_servidor",
+      "definicion": "CREATE UNIQUE INDEX uq_saldo_servidor ON core.saldo_permiso USING btree (servidor_id)"
+    },
+    {
+      "nombre": "core.uq_usuario_servidor",
+      "definicion": "CREATE UNIQUE INDEX uq_usuario_servidor ON core.usuario_servidor USING btree (servidor_id)"
+    },
+    {
+      "nombre": "core.usuario_servidor_pkey",
+      "definicion": "CREATE UNIQUE INDEX usuario_servidor_pkey ON core.usuario_servidor USING btree (id)"
+    },
+    {
+      "nombre": "core.ux_accionfirma_orden",
+      "definicion": "CREATE UNIQUE INDEX ux_accionfirma_orden ON core.accion_firma USING btree (accion_id, orden)"
+    },
+    {
+      "nombre": "core.ux_asig_activa_por_puesto",
+      "definicion": "CREATE UNIQUE INDEX ux_asig_activa_por_puesto ON core.asignacion_puesto USING btree (puesto_id) WHERE (estado = 'ACTIVA'::text)"
+    },
+    {
+      "nombre": "core.ux_asig_activa_puesto",
+      "definicion": "CREATE UNIQUE INDEX ux_asig_activa_puesto ON core.asignacion_puesto USING btree (puesto_id) WHERE (estado = 'ACTIVA'::text)"
+    },
+    {
+      "nombre": "core.ux_asig_activa_servidor",
+      "definicion": "CREATE UNIQUE INDEX ux_asig_activa_servidor ON core.asignacion_puesto USING btree (servidor_id) WHERE (estado = 'ACTIVA'::text)"
+    },
+    {
+      "nombre": "core.ux_asignacion_puesto_servidor_activa",
+      "definicion": "CREATE UNIQUE INDEX ux_asignacion_puesto_servidor_activa ON core.asignacion_puesto USING btree (servidor_id) WHERE (estado = 'ACTIVA'::text)"
+    },
+    {
+      "nombre": "core.ux_den_puesto_codigo_legacy",
+      "definicion": "CREATE UNIQUE INDEX ux_den_puesto_codigo_legacy ON core.denominacion_puesto USING btree (codigo_legacy)"
+    },
+    {
+      "nombre": "core.ux_firmante_cedula",
+      "definicion": "CREATE UNIQUE INDEX ux_firmante_cedula ON core.firmante USING btree (numero_identificacion) WHERE (numero_identificacion IS NOT NULL)"
+    },
+    {
+      "nombre": "core.ux_puesto_reg_mod_partida",
+      "definicion": "CREATE UNIQUE INDEX ux_puesto_reg_mod_partida ON core.puesto USING btree (regimen_laboral_id, codigo_modalidad_laboral, partida_individual, denominacion_puesto_id)"
+    },
+    {
+      "nombre": "core.ux_servidor_numero_identificacion",
+      "definicion": "CREATE UNIQUE INDEX ux_servidor_numero_identificacion ON core.servidor USING btree (numero_identificacion)"
+    },
+    {
+      "nombre": "core.ux_tipoaccionfirma_orden",
+      "definicion": "CREATE UNIQUE INDEX ux_tipoaccionfirma_orden ON core.tipo_accion_firma USING btree (tipo_accion_id, orden) WHERE (activo = true)"
+    },
+    {
+      "nombre": "core.ux_uo_codigo_legacy",
+      "definicion": "CREATE UNIQUE INDEX ux_uo_codigo_legacy ON core.unidad_organica USING btree (codigo_legacy)"
+    },
+    {
+      "nombre": "core.vacacion_solicitud_pkey",
+      "definicion": "CREATE UNIQUE INDEX vacacion_solicitud_pkey ON core.vacacion_solicitud USING btree (id)"
+    },
+    {
+      "nombre": "public.sith_schema_migrations_pkey",
+      "definicion": "CREATE UNIQUE INDEX sith_schema_migrations_pkey ON public.sith_schema_migrations USING btree (version)"
+    }
+  ],
+  "secuencias": [
+    {
+      "nombre": "core.accion_personal_anexo_id_seq",
+      "tipo": "bigint",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "9223372036854775807",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.accion_personal_num_elaboracion_seq",
+      "tipo": "bigint",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "9223372036854775807",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.auditoria_id_seq",
+      "tipo": "bigint",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "9223372036854775807",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.biometrico_comando_id_seq",
+      "tipo": "bigint",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "9223372036854775807",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.biometrico_marcacion_id_seq",
+      "tipo": "bigint",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "9223372036854775807",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.notificacion_permiso_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.notificacion_recibido_servidor_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.onboarding_visto_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.permiso_movimiento_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.permiso_solicitud_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.permiso_tipo_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.saldo_permiso_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.seq_accion_numero_elaboracion",
+      "tipo": "bigint",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "9223372036854775807",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.seq_accion_otro",
+      "tipo": "bigint",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "9223372036854775807",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.seq_accion_vacaciones",
+      "tipo": "bigint",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "9223372036854775807",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.unidad_duplicado_descartado_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.usuario_servidor_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    },
+    {
+      "nombre": "core.vacacion_solicitud_id_seq",
+      "tipo": "integer",
+      "inicio": "1",
+      "incremento": "1",
+      "minimo": "1",
+      "maximo": "2147483647",
+      "ciclica": false
+    }
+  ],
+  "funciones": [
+    {
+      "firma": "core.fn_set_numero_elaboracion()",
+      "resultado": "trigger",
+      "lenguaje": "plpgsql",
+      "huella_cuerpo": "294818ff2e1055b9fe88dbcddc37ace8"
+    },
+    {
+      "firma": "core.set_updated_at()",
+      "resultado": "trigger",
+      "lenguaje": "plpgsql",
+      "huella_cuerpo": "da5ac28a58c8b4bb30209bf0d3d7082c"
+    },
+    {
+      "firma": "core.sync_distributivo()",
+      "resultado": "jsonb",
+      "lenguaje": "plpgsql",
+      "huella_cuerpo": "37b379bec08f0bab7a1d99320109f033"
+    }
+  ],
+  "triggers": [
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "trg_set_numero_elaboracion",
+      "definicion": "CREATE TRIGGER trg_set_numero_elaboracion BEFORE INSERT ON core.accion_personal FOR EACH ROW EXECUTE FUNCTION core.fn_set_numero_elaboracion()"
+    },
+    {
+      "tabla": "core.accion_situacion_propuesta",
+      "nombre": "trg_accion_situacion_propuesta_updated",
+      "definicion": "CREATE TRIGGER trg_accion_situacion_propuesta_updated BEFORE UPDATE ON core.accion_situacion_propuesta FOR EACH ROW EXECUTE FUNCTION core.set_updated_at()"
+    },
+    {
+      "tabla": "core.saldo_permiso",
+      "nombre": "trg_saldo_permiso_updated_at",
+      "definicion": "CREATE TRIGGER trg_saldo_permiso_updated_at BEFORE UPDATE ON core.saldo_permiso FOR EACH ROW EXECUTE FUNCTION core.set_updated_at()"
+    }
+  ],
+  "vistas": [],
+  "tablas": {
+    "core.accion_correlativo_anual": [
+      {
+        "columna": "anio",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "last_value",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "0"
+      }
+    ],
+    "core.accion_firma": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "accion_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "rol_firma",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "orden",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "cargo_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "firmante_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'PENDIENTE'::text"
+      },
+      {
+        "columna": "firmado_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "observacion",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "core.accion_personal": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "tipo_accion_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "puesto_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_elaboracion",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": "CURRENT_DATE"
+      },
+      {
+        "columna": "motivo",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'BORRADOR'::text"
+      },
+      {
+        "columna": "rige_desde",
+        "tipo": "date",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "rige_hasta",
+        "tipo": "date",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "tipo_accion_otro_detalle",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "numero_elaboracion",
+        "tipo": "bigint",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "presento_declaracion_jurada",
+        "tipo": "boolean",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_elaboracion",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "proceso_institucional_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "nivel_gestion_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "motivo_insubsistente",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_elabora",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_registra",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_revisa",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_aprueba_th",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_aprueba_autoridad",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_recibido",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "core.accion_personal_anexo": [
+      {
+        "columna": "id",
+        "tipo": "bigint",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.accion_personal_anexo_id_seq'::regclass)"
+      },
+      {
+        "columna": "accion_personal_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre_original",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre_archivo",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "mime_type",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "tamano_bytes",
+        "tipo": "bigint",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "ruta_relativa",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "created_by",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "core.accion_situacion_propuesta": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "accion_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "unidad_organica_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "denominacion_puesto_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "escala_ocupacional_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "lugar_trabajo",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "grado",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "rmu_puesto",
+        "tipo": "numeric(12,2)",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "partida_individual",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp without time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "updated_at",
+        "tipo": "timestamp without time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "proceso_institucional_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "nivel_gestion_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "core.asignacion_puesto": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "puesto_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_inicio",
+        "tipo": "date",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_fin",
+        "tipo": "date",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'ACTIVA'::text"
+      }
+    ],
+    "core.auditoria": [
+      {
+        "columna": "id",
+        "tipo": "bigint",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.auditoria_id_seq'::regclass)"
+      },
+      {
+        "columna": "accion",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "firmante_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "servidor_afectado_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "recurso_tipo",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "recurso_id",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "detalle",
+        "tipo": "jsonb",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "descripcion",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.biometrico_comando": [
+      {
+        "columna": "id",
+        "tipo": "bigint",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.biometrico_comando_id_seq'::regclass)"
+      },
+      {
+        "columna": "dispositivo_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "pin",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "comando",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "motivo",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'PENDIENTE'::text"
+      },
+      {
+        "columna": "creado_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "enviado_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "confirmado_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "respuesta_cruda",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "core.biometrico_dispositivo": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "numero_serie",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "ubicacion",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "unidad_organica_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "modelo",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "firmware",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "ip_ultima",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "ultima_conexion",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "autorizado",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "false"
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.biometrico_horario_config": [
+      {
+        "columna": "id",
+        "tipo": "smallint",
+        "no_nulo": true,
+        "por_defecto": "1"
+      },
+      {
+        "columna": "hora_entrada",
+        "tipo": "time without time zone",
+        "no_nulo": true,
+        "por_defecto": "'08:00:00'::time without time zone"
+      },
+      {
+        "columna": "hora_salida",
+        "tipo": "time without time zone",
+        "no_nulo": true,
+        "por_defecto": "'16:30:00'::time without time zone"
+      },
+      {
+        "columna": "tolerancia_min",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "10"
+      },
+      {
+        "columna": "margen_duplicado_min",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "2"
+      },
+      {
+        "columna": "dias_laborables",
+        "tipo": "integer[]",
+        "no_nulo": true,
+        "por_defecto": "'{1,2,3,4,5}'::integer[]"
+      },
+      {
+        "columna": "regimen_laboral_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "updated_by",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "updated_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "almuerzo_min",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "30"
+      },
+      {
+        "columna": "almuerzo_max_min",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "90"
+      },
+      {
+        "columna": "almuerzo_desde",
+        "tipo": "time without time zone",
+        "no_nulo": true,
+        "por_defecto": "'11:00:00'::time without time zone"
+      },
+      {
+        "columna": "almuerzo_hasta",
+        "tipo": "time without time zone",
+        "no_nulo": true,
+        "por_defecto": "'15:00:00'::time without time zone"
+      }
+    ],
+    "core.biometrico_marcacion": [
+      {
+        "columna": "id",
+        "tipo": "bigint",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.biometrico_marcacion_id_seq'::regclass)"
+      },
+      {
+        "columna": "dispositivo_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "pin",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_hora",
+        "tipo": "timestamp without time zone",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado_crudo",
+        "tipo": "integer",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "verificacion",
+        "tipo": "integer",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_trabajo",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "linea_cruda",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "recibido_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.biometrico_usuario": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "dispositivo_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "pin",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre_en_dispositivo",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "mapeo_origen",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "mapeado_por",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "updated_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.cargo": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      }
+    ],
+    "core.configuracion_notificaciones": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "1"
+      },
+      {
+        "columna": "email_notificacion_permisos",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "email_notificacion_vacaciones",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "updated_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.cronograma_vacaciones_bloque": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "anio",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_desde",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_hasta",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "dias",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "created_by",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.denominacion_puesto": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "codigo_legacy",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "origen",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'excel'::text"
+      }
+    ],
+    "core.escala_ocupacional": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "codigo",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "origen",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'excel'::text"
+      }
+    ],
+    "core.firmante": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      },
+      {
+        "columna": "numero_identificacion",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "cargo_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "password_hash",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "email",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "p12_path",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "p12_activo",
+        "tipo": "boolean",
+        "no_nulo": false,
+        "por_defecto": "false"
+      },
+      {
+        "columna": "debe_cambiar_password",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      }
+    ],
+    "core.nivel_gestion": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "codigo",
+        "tipo": "character varying(20)",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre",
+        "tipo": "character varying(200)",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      },
+      {
+        "columna": "origen",
+        "tipo": "character varying(50)",
+        "no_nulo": true,
+        "por_defecto": "'manual'::character varying"
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.notificacion_firma": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "cargo_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "accion_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "rol_firma",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "orden",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "leida",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "false"
+      },
+      {
+        "columna": "creada_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.notificacion_permiso": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.notificacion_permiso_id_seq'::regclass)"
+      },
+      {
+        "columna": "solicitud_id",
+        "tipo": "integer",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "firmante_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "tipo",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "leida",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "false"
+      },
+      {
+        "columna": "creada_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "vacacion_solicitud_id",
+        "tipo": "integer",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "cronograma_bloque_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "core.notificacion_recibido_servidor": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.notificacion_recibido_servidor_id_seq'::regclass)"
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "accion_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "leida",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "false"
+      },
+      {
+        "columna": "creada_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.onboarding_visto": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.onboarding_visto_id_seq'::regclass)"
+      },
+      {
+        "columna": "tipo_usuario",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "usuario_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "modulo",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "version",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "visto_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.permiso_movimiento": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.permiso_movimiento_id_seq'::regclass)"
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "solicitud_id",
+        "tipo": "integer",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "horas",
+        "tipo": "numeric(5,2)",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "tipo",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "descripcion",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "creado_por",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.permiso_solicitud": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.permiso_solicitud_id_seq'::regclass)"
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "permiso_tipo_id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "unidad_organica_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "hora_salida",
+        "tipo": "time without time zone",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "hora_regreso",
+        "tipo": "time without time zone",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "horas_solicitadas",
+        "tipo": "numeric(5,2)",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "motivo",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'PENDIENTE'::text"
+      },
+      {
+        "columna": "jefe_firmante_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "observacion_jefe",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_respuesta",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "archivo_evidencia",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "core.permiso_tipo": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.permiso_tipo_id_seq'::regclass)"
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      }
+    ],
+    "core.proceso_institucional": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "codigo",
+        "tipo": "character varying(20)",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre",
+        "tipo": "character varying(200)",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      },
+      {
+        "columna": "origen",
+        "tipo": "character varying(50)",
+        "no_nulo": true,
+        "por_defecto": "'manual'::character varying"
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.puesto": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "regimen_laboral_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "partida_individual",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado_puesto",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "grado",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "rmu_puesto",
+        "tipo": "numeric",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "unidad_organica_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "denominacion_puesto_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "origen",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'excel'::text"
+      },
+      {
+        "columna": "escala_ocupacional_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "nivel_gestion_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "modalidad_laboral",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_modalidad_laboral",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "core.regimen_laboral": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "codigo",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "origen",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'excel'::text"
+      }
+    ],
+    "core.saldo_permiso": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.saldo_permiso_id_seq'::regclass)"
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "horas_totales",
+        "tipo": "numeric(6,2)",
+        "no_nulo": true,
+        "por_defecto": "120"
+      },
+      {
+        "columna": "horas_usadas",
+        "tipo": "numeric(6,2)",
+        "no_nulo": true,
+        "por_defecto": "0"
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "updated_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "fecha_ingreso",
+        "tipo": "date",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "core.servidor": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "tipo_identificacion",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'Cedula'::text"
+      },
+      {
+        "columna": "numero_identificacion",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombres",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado_servidor",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "origen",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": "'excel'::text"
+      },
+      {
+        "columna": "provincia",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "canton",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_canton",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "email",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_ingreso",
+        "tipo": "date",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "p12_path",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "p12_activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "false"
+      },
+      {
+        "columna": "dias_vacacion_anual",
+        "tipo": "integer",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      }
+    ],
+    "core.tipo_accion": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      },
+      {
+        "columna": "requiere_propuesta",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "false"
+      }
+    ],
+    "core.tipo_accion_firma": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "tipo_accion_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "rol_firma",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "orden",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "cargo_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "requerido",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      }
+    ],
+    "core.unidad_duplicado_descartado": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.unidad_duplicado_descartado_id_seq'::regclass)"
+      },
+      {
+        "columna": "unidad_manual_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "unidad_excel_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "descartado_por",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "descartado_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.unidad_organica": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "codigo_legacy",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "origen",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'excel'::text"
+      },
+      {
+        "columna": "jefe_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "jefe_superior_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "unidad_padre_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      },
+      {
+        "columna": "omitir_jefe_superior",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "false"
+      }
+    ],
+    "core.usuario_servidor": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.usuario_servidor_id_seq'::regclass)"
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "password_hash",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "activo",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "debe_cambiar_password",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      }
+    ],
+    "core.vacacion_solicitud": [
+      {
+        "columna": "id",
+        "tipo": "integer",
+        "no_nulo": true,
+        "por_defecto": "nextval('core.vacacion_solicitud_id_seq'::regclass)"
+      },
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "tipo",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_solicitud",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": "CURRENT_DATE"
+      },
+      {
+        "columna": "fecha_inicio",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_fin",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "dias_solicitados",
+        "tipo": "numeric(5,2)",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": "'PENDIENTE_JEFE'::text"
+      },
+      {
+        "columna": "jefe_firmante_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "gerente_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "uath_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "observacion_jefe",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "observacion_gerente",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "observacion_uath",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_respuesta_jefe",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_respuesta_gerente",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_respuesta_uath",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "telefono_domicilio",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "telefono_movil",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_jefe",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_superior",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_uath",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "archivo_solicitante",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
+    "public.sith_schema_migrations": [
+      {
+        "columna": "version",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombre",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "checksum_sha256",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "aplicada_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "staging.stg_puestos_excel_raw": [
+      {
+        "columna": "nro",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_regimen_laboral",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "regimen_laboral",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_nivel_ocupacional",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "nivel_ocupacional",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_inicio",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_fin",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_modalidad_laboral",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "modalidad_laboral",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "partida_individual",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado_puesto",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "grado",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "rmu_escala",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "rmu_puesto",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "rmu_sobrevalorado",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_escala_ocupacional",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "escala_ocupacional",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "ruc_patronal",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_sucursal",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "tipo_identificacion",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "numero_identificacion",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "nombres",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "provincia",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "canton",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_canton",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_denominacion_puesto",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "denominacion_puesto",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_puesto_adicional",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "puesto_adicional",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_unidad_organica",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "unidad_organica",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "aporte_individual",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "aporte_patronal",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "codigo_enlace_presupuestario",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "estructura_programatica",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "comision_servicios",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "estado_servidor",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "fondos_reserva",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "acumulacion_decimo_tercero",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "acumulacion_decimo_cuarto",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ]
+  }
+}
