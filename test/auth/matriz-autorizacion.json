@@ -1,0 +1,3349 @@
+[
+  {
+    "metodo": "POST",
+    "ruta": "/api/auth/login",
+    "cadena": [
+      "rateLimit",
+      "rateLimit"
+    ],
+    "acceso_actual": "Anónimo",
+    "control_objeto_estado": "Busca firmante por cédula (prioridad) y luego servidor; exige activo, hash bcrypt válido; límites 5/cédula y 30/IP por 15 min",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-11",
+      "SEC-07"
+    ],
+    "pruebas": [
+      "regresion/autenticacion"
+    ],
+    "revalidacion_actual": "n/a",
+    "politica_objetivo": "Anónimo. Si debe_cambiar_password: token RESTRINGIDO a cambiar-password (D-08). Sin enumeración de usuarios (SEC-11).",
+    "decisiones": [
+      "D-05",
+      "D-08"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Usuarios con debe_cambiar_password = true dejan de operar hasta cambiarla (hoy solo lo exige el cliente).",
+    "aclaracion": "A-09",
+    "fuente": "src/modules/auth/auth.routes.js:13"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/auth/cambiar-password",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Solo la cuenta del token (sub); exige contraseña actual",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "pruebas": [
+      "regresion/autenticacion"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Sesión propia, incluido el token restringido de D-08. Al cambiarla se revocan las demás sesiones (D-05).",
+    "decisiones": [
+      "D-05",
+      "D-08"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/auth/auth.routes.js"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/auth/crear-cuentas-masivo",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Todos los servidores sin cuenta; contraseña = cédula (SEC-09)",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08",
+      "SEC-09"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP. Credenciales iniciales no predecibles (D-08).",
+    "decisiones": [
+      "D-02",
+      "D-08",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS y jefes pierden la operación (hoy cualquier FIRMANTE). Cambia el procedimiento de entrega de la clave inicial (ya no es la cédula).",
+    "aclaracion": "A-09",
+    "fuente": "src/modules/auth/auth.routes.js:17"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/acciones/numeracion/proximo",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): RESPONSABLE_UATH, ADMINISTRADOR_SISTEMA + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02"
+    ],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "RESP, ADM (sin cambios).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/acciones.routes.js:47"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/acciones/numeracion",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): RESPONSABLE_UATH, ADMINISTRADOR_SISTEMA + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Global; registra usuario y cargo del token en log",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "RESP, ADM (sin cambios).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/acciones.routes.js:64"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/acciones/",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy. Registra al ELABORADOR de la acción (necesario para D-04).",
+    "decisiones": [
+      "D-04",
+      "D-05"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "Requiere registrar quién elabora: hoy no existe ese dato (migración).",
+    "aclaracion": "A-03",
+    "fuente": "src/modules/acciones/acciones.routes.js:183"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/acciones/",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Lista TODAS las acciones (sin alcance por unidad)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS: global (supuesto A-04). JEFE: acciones de sus unidades o en las que participa. GER: participación + propias. SRV: no aplica (usa sus rutas propias).",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Jefes y Gerente dejan de ver el listado completo del hospital.",
+    "aclaracion": "A-04",
+    "fuente": "src/modules/acciones/acciones.routes.js:374"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/acciones/:id",
+    "cadena": [
+      "requireAuth",
+      "requireAccesoAccion"
+    ],
+    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
+    "control_objeto_estado": "requireAccesoAccion: admin (claim) / cualquier FIRMANTE / SERVIDOR dueño (BD)",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS; JEFE si la acción es de su unidad o participa en su firma; GER si participa o es propia; SRV solo la propia.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Jefes y Gerente pierden acceso a acciones ajenas a sus unidades o participación.",
+    "aclaracion": "A-04",
+    "fuente": "src/modules/acciones/acciones.routes.js:451"
+  },
+  {
+    "metodo": "DELETE",
+    "ruta": "/api/acciones/:id",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): RESPONSABLE_UATH, ADMINISTRADOR_SISTEMA + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Solo estados BORRADOR, EN_FIRMA",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "RESP, ADM; solo BORRADOR/EN_FIRMA (sin cambios).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/acciones.routes.js:520"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/acciones/:id",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Solo BORRADOR",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-03"
+    ],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "Solo el ELABORADOR, con cargo autorizado vigente, en BORRADOR.",
+    "decisiones": [
+      "D-04",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS pierde la edición de acciones elaboradas por otro asistente; RESP pierde la edición salvo que sea elaborador. Acciones en BORRADOR sin elaborador registrado: criterio pendiente (A-03).",
+    "aclaracion": "A-03",
+    "fuente": "src/modules/acciones/acciones.routes.js:616"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/acciones/:id/firma-pendiente",
+    "cadena": [
+      "requireAuth",
+      "requireAccesoAccion"
+    ],
+    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
+    "control_objeto_estado": "requireAccesoAccion",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "aclaracion": "A-04",
+    "fuente": "src/modules/acciones/acciones.routes.js:814"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/acciones/:id/propuesta",
+    "cadena": [
+      "requireAuth",
+      "requireAccesoAccion"
+    ],
+    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
+    "control_objeto_estado": "requireAccesoAccion",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-03"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "aclaracion": "A-04",
+    "fuente": "src/modules/acciones/acciones.routes.js:843"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/acciones/:id/propuesta",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin propiedad ni cargo; solo BORRADOR; sobrescribe con NULL los campos omitidos",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-03",
+      "N-03"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-03"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Solo el ELABORADOR, con cargo autorizado vigente, en BORRADOR. Actualización parcial: conserva los campos omitidos.",
+    "decisiones": [
+      "D-04",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "Hoy cualquier sesión. Ver PUT /acciones/:id.",
+    "aclaracion": "A-03",
+    "fuente": "src/modules/acciones/acciones.routes.js:866"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/acciones/:accionId/anexos",
+    "cadena": [
+      "requireAuth",
+      "requireAccesoAccion"
+    ],
+    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
+    "control_objeto_estado": "requireAccesoAccion",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "aclaracion": "A-04",
+    "fuente": "src/modules/acciones/acciones.routes.js:984"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/acciones/:accionId/anexos",
+    "cadena": [
+      "requireAuth",
+      "requireCargo",
+      "multer"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ELABORADOR en BORRADOR (propuesta; A-03).",
+    "decisiones": [
+      "D-04",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS pierde subir anexos a acciones de otro elaborador.",
+    "aclaracion": "A-03",
+    "fuente": "src/modules/acciones/acciones.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/acciones/:accionId/anexos/:anexoId/descargar",
+    "cadena": [
+      "requireAuth",
+      "requireAccesoAccion"
+    ],
+    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
+    "control_objeto_estado": "requireAccesoAccion",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "aclaracion": "A-04",
+    "fuente": "src/modules/acciones/acciones.routes.js"
+  },
+  {
+    "metodo": "DELETE",
+    "ruta": "/api/acciones/:accionId/anexos/:anexoId",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ELABORADOR en BORRADOR (propuesta; A-03).",
+    "decisiones": [
+      "D-04",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS pierde eliminar anexos de acciones de otro elaborador.",
+    "aclaracion": "A-03",
+    "fuente": "src/modules/acciones/acciones.routes.js"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/acciones/:id/insubsistente",
+    "cadena": [
+      "requireAuth",
+      "requireAdmin"
+    ],
+    "acceso_actual": "Admin (claim es_admin del token)",
+    "control_objeto_estado": "Cualquier estado salvo INSUBSISTENTE (409)",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-08"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM vigente (revalidado; D-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/acciones.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/servidores/:cedula/situacion-actual",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Cualquier servidor por cédula (sin alcance)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS, GER (consulta global del distributivo); JEFE solo servidores de sus unidades.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Jefes pierden la consulta de servidores de otras unidades.",
+    "aclaracion": "A-06",
+    "fuente": "src/modules/servidores/servidores.routes.js:18"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/servidores/manual",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (sin decisión específica; ¿incluir RESP? A-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": "A-05",
+    "fuente": "src/modules/servidores/servidores.routes.js:86"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/servidores/manual/:servidorId",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": "A-05",
+    "fuente": "src/modules/servidores/servidores.routes.js:314"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/servidores/manual/:servidorId",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": "A-05",
+    "fuente": "src/modules/servidores/servidores.routes.js:373"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/servidores/:id/reset-password",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-12"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ADM, RESP (cuentas de servidores, D-02). Nunca restablece cuentas de FIRMANTE de rango igual o superior (D-01). Credencial no predecible (D-08).",
+    "decisiones": [
+      "D-01",
+      "D-02",
+      "D-08",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P0",
+    "incompatibilidad": "ASIS pierde el restablecimiento de claves de servidores. Deja de propagarse en silencio a la cuenta de firmante con la misma cédula.",
+    "aclaracion": "A-02",
+    "fuente": "src/modules/servidores/servidores.routes.js:618"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/servidores/:id/activo",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ADM, RESP (propuesta: la baja deshabilita la cuenta; D-02).",
+    "decisiones": [
+      "D-02",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS pierde dar de baja o reactivar servidores (si se confirma A-05).",
+    "aclaracion": "A-05",
+    "fuente": "src/modules/servidores/servidores.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/firmas/acciones/:accionId",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin propiedad (SEC-10)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-10"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que GET /acciones/:id (autorización por recurso, D-07; SEC-10).",
+    "decisiones": [
+      "D-07",
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P3",
+    "incompatibilidad": "Servidores y jefes dejan de ver las firmas de acciones ajenas.",
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:26"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/firmas/acciones/:accionId/pendiente",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propia por tipo de usuario (token)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-10"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "decisiones": [
+      "D-07",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P3",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:27"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/firmas/subir-p12",
+    "cadena": [
+      "requireAuth",
+      "multer"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Certificado propio (token)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Sesión propia (sin cambios; con revalidación D-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:66"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/firmas/mi-certificado",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propio (token / resolverServidorPropio)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Sesión propia.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:100"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/firmas/acciones/:accionId/firmar",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Firma PENDIENTE de menor orden para cargo_id DEL TOKEN; no verifica orden previo (SEC-04)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08",
+      "SEC-04"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Firmante con el cargo VIGENTE en BD (no el del token) y su turno de firma (SEC-04).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:126"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/firmas/recepciones",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propias (resolverServidorPropio)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Propias.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:396"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/firmas/acciones/:accionId/firmar-recepcion",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propia (resolverServidorPropio); solo PENDIENTE",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Propia, PENDIENTE.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:435"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/dashboard/acciones-resumen",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Conteos globales de acciones por estado",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS, GER: indicadores globales. JEFE: sus unidades. SRV: sin acceso.",
+    "decisiones": [
+      "D-06",
+      "D-07",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P3",
+    "incompatibilidad": "Servidores y jefes dejan de ver los conteos globales.",
+    "aclaracion": "A-08",
+    "fuente": "src/modules/dashboard/dashboard.routes.js:11"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/tipos-accion/",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "pruebas": [
+      "regresion/autenticacion"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/tiposAcccion.routes.js:8"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/catalogos/unidades-organicas",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/catalogos/catalogos.routes.js:10"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/catalogos/escalas-ocupacionales",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/catalogos/catalogos.routes.js:20"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/catalogos/denominaciones",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/catalogos/catalogos.routes.js:30"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/catalogos/denominaciones",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": "A-05",
+    "fuente": "src/modules/catalogos/catalogos.routes.js:41"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/catalogos/regimenes-laborales",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/catalogos/catalogos.routes.js:102"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/catalogos/lugares-trabajo",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/catalogos/catalogos.routes.js:112"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/catalogos/grados",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/catalogos/catalogos.routes.js:123"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/catalogos/rmu",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/catalogos/catalogos.routes.js:147"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/catalogos/procesos-institucionales",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/catalogos/catalogos.routes.js:169"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/catalogos/niveles-gestion",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/catalogos/catalogos.routes.js:180"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/acciones/:id/pdf",
+    "cadena": [
+      "requireAuth",
+      "requireAccesoAccion"
+    ],
+    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
+    "control_objeto_estado": "requireAccesoAccion",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "aclaracion": "A-04",
+    "fuente": "src/modules/acciones/accionesPdf.routes.js:12"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/firmantes/uath",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Lista firmantes de cargos UATH/jefaturas con cédula (comentario del código: 'SOLO ADMIN')",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP.",
+    "decisiones": [
+      "D-01",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS y jefes pierden el listado de cuentas de firmantes.",
+    "aclaracion": null,
+    "fuente": "src/modules/firmantes/firmantes.routes.js:16"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/firmantes/uath",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Crea firmante con cargo elegido (incluye ADMINISTRADOR DEL SISTEMA) y clave elegida",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP. Solo ADM asigna cargos administrativos privilegiados. Clave inicial no predecible (D-08).",
+    "decisiones": [
+      "D-01",
+      "D-08",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS y jefes pierden el alta de firmantes. RESP no puede crear cuentas con cargo privilegiado.",
+    "aclaracion": "A-02",
+    "fuente": "src/modules/firmantes/firmantes.routes.js:17"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/firmantes/:id",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Cualquier firmante, incluido el propio: nombre, activo, cargo (incluye ADMINISTRADOR DEL SISTEMA)",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP. Nadie modifica su propio cargo ni estado (autoescalada). RESP no modifica cuentas de rango superior. Solo ADM asigna cargos privilegiados. El cambio revoca las sesiones del afectado (D-05).",
+    "decisiones": [
+      "D-01",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P0",
+    "incompatibilidad": "ASIS y jefes pierden la edición de firmantes. RESP pierde la edición de cuentas superiores y la asignación de cargos privilegiados.",
+    "aclaracion": "A-02",
+    "fuente": "src/modules/firmantes/firmantes.routes.js:19"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/firmantes/:id/reset-password",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Cualquier firmante; fija debe_cambiar_password",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-12"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ADM; RESP solo sobre cuentas de rango inferior. Nunca la propia por esta vía. Revoca sesiones (D-05); clave no predecible (D-08).",
+    "decisiones": [
+      "D-01",
+      "D-05",
+      "D-08"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P0",
+    "incompatibilidad": "ASIS pierde el restablecimiento de claves de firmantes. RESP pierde el de cuentas superiores (admin).",
+    "aclaracion": "A-02",
+    "fuente": "src/modules/firmantes/firmantes.routes.js"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/distributivo/import",
+    "cadena": [
+      "requireAuth",
+      "requireCargo",
+      "multer"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ADM, RESP.",
+    "decisiones": [
+      "D-02",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS pierde la importación del distributivo (hoy requireCargo ASISTENTE_UATH).",
+    "aclaracion": null,
+    "fuente": "src/modules/distributivo/distributivo.routes.js:30"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/firma-notificaciones/stream",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Canal por cargo_id del token",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
+    "politica_objetivo": "Destinatarios: titulares VIGENTES del cargo. SSE revalidado al conectar y cerrado ante revocación (D-05).",
+    "decisiones": [
+      "D-05",
+      "D-07"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": null,
+    "aclaracion": "A-10",
+    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:13"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/firma-notificaciones/",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Por cargo_id del token (equivalentes)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Titulares vigentes del cargo (cargo de BD, no del token).",
+    "decisiones": [
+      "D-05",
+      "D-07"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": "A-10",
+    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:16"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/firma-notificaciones/leer-todas",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Por cargo_id del token",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Titulares vigentes del cargo.",
+    "decisiones": [
+      "D-05",
+      "D-07"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": "A-10",
+    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:17"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/firma-notificaciones/:id/leer",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "id AND cargo_id del token",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Titulares vigentes del cargo destinatario.",
+    "decisiones": [
+      "D-05",
+      "D-07"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": "A-10",
+    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:18"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/recepcion-notificaciones/stream",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propias (resolverServidorPropio)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
+    "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:15"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/recepcion-notificaciones/",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propias",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:35"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/recepcion-notificaciones/:id/leer",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propias",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:63"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/recepcion-notificaciones/leer-todas",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propias",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:82"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/usuarios-servidor",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Todas las cuentas de servidor (sin alcance)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP.",
+    "decisiones": [
+      "D-02",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS y jefes pierden el listado de cuentas de servidores.",
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:12"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/usuarios-servidor",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Cualquier servidor sin cuenta; clave elegida",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP. Credencial no predecible (D-08).",
+    "decisiones": [
+      "D-02",
+      "D-08",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS y jefes pierden el alta de cuentas.",
+    "aclaracion": "A-09",
+    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:141"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/usuarios-servidor/:id",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Cualquier cuenta: activo",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP. Desactivar revoca las sesiones (D-05).",
+    "decisiones": [
+      "D-02",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS y jefes pierden la activación de cuentas.",
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:187"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/saldos",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Saldos de todo el personal (sin alcance)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "vulnerabilidades/sec-08"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP. Jefes y GER sin acceso (D-06).",
+    "decisiones": [
+      "D-02",
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Jefes, GER y ASIS dejan de consultar saldos ajenos (ASIS: A-04).",
+    "aclaracion": "A-04",
+    "fuente": "src/modules/permisos/saldos.routes.js:17"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/saldos",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Cualquier servidor; tope por régimen",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP.",
+    "decisiones": [
+      "D-02",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS y jefes pierden la inicialización de saldos.",
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/saldos.routes.js:66"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/saldos/:id",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Cualquier saldo; tope por régimen",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02",
+      "vulnerabilidades/sec-08"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP.",
+    "decisiones": [
+      "D-02",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS y jefes pierden la corrección de saldos.",
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/saldos.routes.js:129"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/mi-saldo",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propio (servidor_id del token)",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-08"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "SRV propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/saldos.routes.js:234"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/mi-saldo-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propio (cédula del firmante del token)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "FIRM propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/saldos.routes.js:257"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/jefes",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Todas las unidades y jefes",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS, GER (consulta global). JEFE: sus unidades.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P3",
+    "incompatibilidad": "Los jefes pierden la vista de todas las unidades y jefaturas.",
+    "aclaracion": "A-06",
+    "fuente": "src/modules/permisos/jefes.routes.js:16"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/unidades-organicas",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ADM, RESP si asigna jefatura (D-03). Crear una unidad sin jefatura: A-05.",
+    "decisiones": [
+      "D-03",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS pierde crear unidades con jefe o jefe superior.",
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/jefes.routes.js:47"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/unidades-organicas/:id/asignar-servidor",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "Propuesta: ADM, RESP (cambia el jefe efectivo del servidor).",
+    "decisiones": [
+      "D-03",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS pierde mover servidores entre unidades (si se confirma A-05).",
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/jefes.routes.js:143"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/unidades-organicas/:id/servidores",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Cualquier unidad (sin alcance)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS, GER; JEFE solo sus unidades.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Los jefes pierden la consulta de otras unidades.",
+    "aclaracion": "A-06",
+    "fuente": "src/modules/permisos/jefes.routes.js:266"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/permisos/unidades-organicas/:id/activo",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/jefes.routes.js:304"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/permisos/unidades-organicas/:id/omitir-jefe-superior",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "Propuesta: ADM, RESP (altera la cadena de aprobación; D-03).",
+    "decisiones": [
+      "D-03",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS pierde la operación (si se confirma A-05).",
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/jefes.routes.js:353"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/permisos/servidores/:servidorId/dias-vacacion",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "Propuesta: ADM, RESP (derecho anual de vacaciones; D-02).",
+    "decisiones": [
+      "D-02",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "ASIS pierde la personalización de días (si se confirma A-05).",
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/jefes.routes.js:394"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/jefes/:unidadId",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Cualquier unidad: jefe_id y jefe_superior_id",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP.",
+    "decisiones": [
+      "D-03",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS y jefes pierden la reasignación de jefaturas.",
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/jefes.routes.js:438"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/jefes-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Crea JEFE DE AREA con clave elegida y lo asigna a cualquier unidad",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP. Clave inicial no predecible (D-08).",
+    "decisiones": [
+      "D-03",
+      "D-08",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS y jefes pierden el alta de jefes.",
+    "aclaracion": "A-09",
+    "fuente": "src/modules/permisos/jefes.routes.js:470"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/unidades-posibles-duplicados",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Global",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ASIS y equivalentes + ADM, coherente con descartar.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P3",
+    "incompatibilidad": "Los jefes pierden la herramienta.",
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/jefes.routes.js:563"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/unidades-posibles-duplicados/descartar",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/jefes.routes.js:598"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/mis-permisos",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propios (token)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "vulnerabilidades/sec-08"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "SRV propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/solicitudes-servidor.routes.js:45"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/solicitar",
+    "cadena": [
+      "requireAuth",
+      "requireServidor",
+      "multer"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propio (servidor_id y unidad del token)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "SRV propio (unidad vigente en BD, no la del token).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/solicitudes-servidor.routes.js:72"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/:id/cancelar",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Dueño (BD vs token); solo PENDIENTE; elimina la fila",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "SRV dueño, PENDIENTE.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/solicitudes-servidor.routes.js:258"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/mis-permisos-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propios",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "FIRM propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/solicitudes-firmante.routes.js:42"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/solicitar-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante",
+      "multer"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propio (cédula)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "FIRM propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/solicitudes-firmante.routes.js:76"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/:id/cancelar-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Dueño; solo PENDIENTE",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "FIRM dueño, PENDIENTE.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/solicitudes-firmante.routes.js:304"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/bandeja",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Solicitudes con jefe_firmante_id = token",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Jefe asignado (incluido GER: asignadas).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/bandeja.routes.js:15"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/:id/responder",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Solo el jefe asignado (jefe_firmante_id); solo PENDIENTE",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Solo el jefe asignado, PENDIENTE.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/bandeja.routes.js:50"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/tipos",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Cualquier sesión (catálogo).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/catalogos.routes.js:8"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/firmantes-disponibles",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Ids y nombres de todos los firmantes activos (contexto SEC-01)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-01"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Según el consumidor (A-07); como mínimo, datos estrictamente necesarios.",
+    "decisiones": [
+      "D-07",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P3",
+    "incompatibilidad": null,
+    "aclaracion": "A-07",
+    "fuente": "src/modules/permisos/catalogos.routes.js:21"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/notificaciones/stream-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
+    "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:15"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/notificaciones/stream-servidor",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
+    "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:34"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/notificaciones/firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:53"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/notificaciones/servidor",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:77"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/permisos/notificaciones/:id/leer",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Sin propiedad: cualquier sesión marca cualquier notificación",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "N-02"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Exclusivamente el destinatario.",
+    "decisiones": [
+      "D-07",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P3",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:100"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/permisos/notificaciones/leer-todas-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:114"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/permisos/notificaciones/leer-todas-servidor",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:133"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/notificaciones/vacaciones-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:153"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/notificaciones/vacaciones-servidor",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:188"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/notificaciones/cronograma-servidor",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Destinatario.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:222"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/reporte",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Todos los permisos del hospital (sin alcance; el de vacaciones sí lo tiene)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS: global (supuesto A-04). JEFE: sus unidades. GER: asignadas y propias.",
+    "decisiones": [
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "Jefes y Gerente dejan de ver los permisos de todo el hospital.",
+    "aclaracion": "A-04",
+    "fuente": "src/modules/permisos/reporte.routes.js:8"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/mis-vacaciones",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propias",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "SRV propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-solicitudes-servidor.routes.js:23"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/solicitar-vacacion",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propia (token)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "SRV propio (unidad vigente en BD).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-solicitudes-servidor.routes.js:61"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/:id/cancelar-vacacion",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Dueño; no APROBADO",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "SRV dueño, no APROBADO.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-solicitudes-servidor.routes.js:332"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/mis-vacaciones-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propias",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "FIRM propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-solicitudes-firmante.routes.js:24"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/solicitar-vacacion-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propia",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "FIRM propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-solicitudes-firmante.routes.js:64"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/:id/cancelar-vacacion-firmante",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Dueño; no APROBADO",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "FIRM dueño, no APROBADO.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-solicitudes-firmante.routes.js:389"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/bandeja-vacaciones",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Donde el token es jefe/gerente/uath de la etapa",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Quien corresponda a la etapa (jefe, GER, UATH asignados).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-bandeja.routes.js:98"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/reporte-vacaciones",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "tieneAccesoTotal (cargo_id/es_admin DEL TOKEN) o unidades donde es jefe/jefe superior",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-08"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS: global (cargo VIGENTE). JEFE: sus unidades y participación. GER: SOLO solicitudes propias y aquellas en las que participa según el flujo (gerente_id); SIN consulta global.",
+    "decisiones": [
+      "D-05",
+      "D-06"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "GER: el alcance pasa de 'unidades donde es jefe o jefe superior' a 'propias + participación': deja de ver solicitudes de unidades con omitir_jefe_superior (no participa) y gana las propias. La decisión de acceso total pasa del cargo del token al de la BD.",
+    "aclaracion": "A-01",
+    "fuente": "src/modules/permisos/vacaciones/vac-bandeja.routes.js:139"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/reporte-vacaciones/zip",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Mismo alcance que el reporte",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que el reporte (GER: propias + participación; nunca PDF ajenos).",
+    "decisiones": [
+      "D-05",
+      "D-06"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "GER: mismo cambio de alcance que el reporte (propias + participación).",
+    "aclaracion": "A-01",
+    "fuente": "src/modules/permisos/vacaciones/vac-bandeja.routes.js:240"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/:id/responder-vacacion",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Solo quien corresponde a la etapa; no dos pasos del mismo flujo",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Solo quien corresponde a la etapa; la consulta global de GER no concede aprobación.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-bandeja.routes.js:323"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/:id/pdf-vacacion",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Servidor dueño; FIRMANTE con acceso total (token) o participante/dueño",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "SRV dueño; ADM, RESP, ASIS (global, cargo vigente); JEFE y GER: solo si es propia o participa en el flujo. El cronograma global NO concede PDF ajenos.",
+    "decisiones": [
+      "D-05",
+      "D-06"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": "A-01",
+    "fuente": "src/modules/permisos/vacaciones/vacaciones.routes.js:22"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/:id/confirmar-firma-jefe",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Jefe asignado; PENDIENTE_JEFE",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Jefe asignado, PENDIENTE_JEFE.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-firmas.routes.js:54"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/:id/confirmar-firma-superior",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Gerente asignado, distinto del jefe; PENDIENTE_GERENTE",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Gerente/superior asignado, distinto del jefe.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-firmas.routes.js:305"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/:id/confirmar-firma-uath",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "UATH asignado, distinto de pasos previos; PENDIENTE_UATH",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "UATH asignado, distinto de pasos previos.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/vacaciones/vac-firmas.routes.js:528"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/:id/descargar-vacacion/:tipo",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Igual que pdf-vacacion",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que pdf-vacacion (GER: propias o con participación).",
+    "decisiones": [
+      "D-05",
+      "D-06"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": "A-01",
+    "fuente": "src/modules/permisos/vacaciones/vac-firmas.routes.js:745"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/configuracion-notificaciones",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02",
+      "vulnerabilidades/sec-08"
+    ],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/configuracionNotificaciones.routes.js:15"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/permisos/configuracion-notificaciones",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/configuracionNotificaciones.routes.js:41"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/distributivo/import-posicional",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante",
+      "multer"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "Actualiza datos de servidores y correos de firmantes desde Excel",
+    "clasificacion": "vulnerable",
+    "hallazgos": [
+      "SEC-02",
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP.",
+    "decisiones": [
+      "D-02",
+      "D-05"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P1",
+    "incompatibilidad": "ASIS y jefes pierden la importación posicional (hoy cualquier FIRMANTE).",
+    "aclaracion": null,
+    "fuente": "src/modules/distributivo/distributivo-posicional.routes.js:58"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/cronograma-vacaciones/",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "tieneAccesoTotal (token) o unidades propias",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS, GER: consulta global (cargo vigente). JEFE: sus unidades. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
+    "decisiones": [
+      "D-05",
+      "D-06"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "GER gana consulta global.",
+    "aclaracion": "A-01",
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:115"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/cronograma-vacaciones/exportar",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "tieneAccesoTotal (token) o unidades propias",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que el listado. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
+    "decisiones": [
+      "D-05",
+      "D-06"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "GER gana consulta global.",
+    "aclaracion": "A-01",
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:239"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/cronograma-vacaciones/unidades-resumen",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "tieneAccesoTotal (token) o unidades propias",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que el listado. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
+    "decisiones": [
+      "D-05",
+      "D-06"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "GER gana consulta global.",
+    "aclaracion": "A-01",
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:318"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/cronograma-vacaciones/mi-cronograma",
+    "cadena": [
+      "requireAuth",
+      "requireServidor"
+    ],
+    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "control_objeto_estado": "Propio (token)",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "SRV propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:367"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/cronograma-vacaciones/servidor/:servidorId",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "puedeGestionarServidor: acceso total (token) o jefe de la unidad (BD)",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM, RESP, ASIS, GER (lectura global); JEFE sus unidades. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
+    "decisiones": [
+      "D-05",
+      "D-06"
+    ],
+    "conformidad": "no-conforme",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": "GER gana lectura global.",
+    "aclaracion": "A-01",
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:399"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/cronograma-vacaciones/",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "puedeGestionarServidor",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Escritura: ADM, RESP, ASIS (cargo vigente); JEFE sus unidades. GER solo como jefe de sus unidades (la consulta global no concede escritura).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:438"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/cronograma-vacaciones/:id",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "puedeGestionarServidor",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que crear.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:515"
+  },
+  {
+    "metodo": "DELETE",
+    "ruta": "/api/cronograma-vacaciones/:id",
+    "cadena": [
+      "requireAuth",
+      "requireFirmante"
+    ],
+    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "control_objeto_estado": "puedeGestionarServidor",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Igual que crear.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "parcial",
+    "implementacion": "pendiente",
+    "prioridad": "P2",
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:593"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/onboarding/:modulo",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propio (tipo y id del token)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/onboarding/onboarding.routes.js:19"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/onboarding/:modulo",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Propio",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "Propio.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/onboarding/onboarding.routes.js:35"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/auditoria/",
+    "cadena": [
+      "requireAuth",
+      "requireAdmin"
+    ],
+    "acceso_actual": "Admin (claim es_admin del token)",
+    "control_objeto_estado": "Global",
+    "clasificacion": "comprobado",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [
+      "regresion/autenticacion",
+      "regresion/autorizacion",
+      "vulnerabilidades/sec-02",
+      "vulnerabilidades/sec-08"
+    ],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM vigente (revalidado; D-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/auditoria/auditoria.routes.js:19"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/auditoria/acciones",
+    "cadena": [
+      "requireAuth",
+      "requireAdmin"
+    ],
+    "acceso_actual": "Admin (claim es_admin del token)",
+    "control_objeto_estado": "Catálogo",
+    "clasificacion": "actual",
+    "hallazgos": [
+      "SEC-08"
+    ],
+    "pruebas": [],
+    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "politica_objetivo": "ADM vigente.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/auditoria/auditoria.routes.js:121"
+  }
+]
