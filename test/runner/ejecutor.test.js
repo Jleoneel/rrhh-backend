@@ -41,14 +41,29 @@ function escribir(base, rel, contenido = "") {
   fs.writeFileSync(ruta, contenido);
 }
 
+// Suite node:test mínima con el reportero contable real (02AB-O-03): el
+// ejecutor exige la contabilidad en ambos modos. `test/support/package.json`
+// declara ESM solo para los módulos copiados; el resto del repo ficticio es CJS.
+const SOPORTE = path.dirname(EJECUTOR);
+const SUITE_FICTICIA =
+  'node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./test/support/reportero-contable.js --test-reporter-destination=stderr "test/**/*.test.js"';
+function escribirSuiteFicticia(raiz) {
+  escribir(raiz, "test/support/package.json", JSON.stringify({ type: "module" }));
+  for (const f of ["contabilidad.js", "reportero-contable.js"]) {
+    fs.copyFileSync(path.join(SOPORTE, f), path.join(raiz, "test/support", f));
+  }
+  escribir(raiz, "test/ficticia.test.js", 'const test = require("node:test");\ntest("ficticia", () => {});\n');
+}
+
 /** Repositorio ficticio con material permitido y prohibido. */
-function crearRepoFicticio(scriptPrueba = "process.exit(0);", testScript = "node test/prueba.js") {
+function crearRepoFicticio(scriptPrueba = "process.exit(0);", testScript = `node test/prueba.js && ${SUITE_FICTICIA}`) {
   const raiz = temporal("sith-repo-ficticio-");
   escribir(raiz, "package.json", JSON.stringify({ name: "ficticio", private: true, scripts: { test: testScript } }));
   escribir(raiz, "package-lock.json", "{}");
   escribir(raiz, "src/app.js", "export const x = 1;\n");
   escribir(raiz, "src/config/datos.json", "{}");
   escribir(raiz, "test/prueba.js", scriptPrueba);
+  escribirSuiteFicticia(raiz);
   escribir(raiz, "db/migrations/0001_ficticia.sql", "CREATE TABLE core.x (id int);\n");
   // Prohibidos
   escribir(raiz, ".env", `JWT_SECRET=${CANARIO}\n`);
@@ -130,7 +145,10 @@ test("lista permitida: copia solo src/test (.js/.json) y package*.json", () => {
   const { archivos, excluidos } = listarPermitidos(raiz);
   assert.deepEqual(
     [...archivos].sort(),
-    ["db/migrations/0001_ficticia.sql", "package-lock.json", "package.json", "src/app.js", "src/config/datos.json", "test/prueba.js"].sort(),
+    [
+      "db/migrations/0001_ficticia.sql", "package-lock.json", "package.json", "src/app.js", "src/config/datos.json", "test/prueba.js",
+      "test/ficticia.test.js", "test/support/package.json", "test/support/contabilidad.js", "test/support/reportero-contable.js",
+    ].sort(),
   );
   for (const e of ["src/.env", "src/.oculto.js", "src/certs/firma.p12", "src/reporte.p12.js", "src/uploads/", "src/node_modules/",
     "test/datos.sql", "src/consulta.sql", "db/respaldo.backup.sql", "db/datos.csv"]) {

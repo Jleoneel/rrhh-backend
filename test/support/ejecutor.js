@@ -19,6 +19,13 @@
 //    efímero aislado (ADR-003), lo declara al guardián, exige 0 pruebas
 //    omitidas y verifica su eliminación (exit 75 si no puede confirmarla).
 //    Modo sin BD: solo con --sin-bd explícito.
+// 6. Contabilidad (02AB-O-03), en ambos modos: el reportero contable
+//    (reportero-contable.js) registra los resultados por archivo y el
+//    ejecutor exige que cada archivo de prueba del árbol copiado haya
+//    entregado TODOS sus resultados (contabilidad.js). Una ejecución
+//    incompleta termina con EXIT_INCOMPLETA aunque `npm test` salga con 0.
+//    En modo sin BD solo se admiten las omisiones con el motivo de `sinPg`.
+//    No hay reintentos automáticos.
 //
 // Uso: npm run test:aislado [-- --timeout-ms N] [-- --sin-bd]
 //      node test/support/ejecutor.js [--raiz DIR] [--timeout-ms N] [--sin-bd]
@@ -28,6 +35,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { archivosSinTerminar, evaluarContabilidad, PATRON_ARCHIVOS, VARIABLE_CONTABILIDAD } from "./contabilidad.js";
 
 export const PREFIJO_SANDBOX = "sith-ejecutor-";
 export const MARCADOR = ".sith-ejecutor.json";
@@ -315,7 +323,8 @@ async function terminarGrupo(pgid, graciaMs = 3000) {
 const log = (msg) => process.stderr.write(`[ejecutor] ${msg}\n`);
 
 export const EXIT_LIMPIEZA = 75; // la suite terminó pero quedaron recursos propios (o su estado es desconocido)
-export const EXIT_INCOMPLETA = 3; // modo completo: la suite omitió pruebas o no informó un resumen válido
+export const EXIT_INCOMPLETA = 3; // la suite no entregó todos sus resultados, omitió pruebas sin justificación o no informó un resumen válido
+export const ARCHIVO_CONTABILIDAD = "sith-contabilidad.json"; // en el TMPDIR del sandbox
 const RUTA_BASELINE = path.join("db", "baseline", "0000_baseline.sql");
 
 /**
@@ -329,6 +338,39 @@ export function leerResumen(salida) {
   }
   const claves = ["tests", "pass", "fail", "cancelled", "skipped", "todo"];
   return claves.every((c) => Number.isInteger(resumen[c])) ? resumen : null;
+}
+
+/** Archivos de prueba esperados (rutas relativas POSIX) entre los copiados al sandbox. */
+export function archivosDePrueba(archivos) {
+  return archivos.map((rel) => rel.split(path.sep).join("/")).filter((rel) => PATRON_ARCHIVOS.test(rel)).sort();
+}
+
+/** Lee la contabilidad escrita por el reportero (null si falta o no es JSON). */
+export function leerContabilidad(ruta) {
+  try {
+    return JSON.parse(fs.readFileSync(ruta, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Problemas de completitud de una ejecución (02AB-O-03), en ambos modos:
+ * contabilidad por archivo y coherencia con el resumen impreso. En modo
+ * completo, además, cero omisiones (O-02).
+ */
+export function evaluarEjecucion({ contabilidad, resumen, archivosEsperados, sinBd }) {
+  const { problemas, totales } = evaluarContabilidad(contabilidad, { archivosEsperados, sinBd });
+  if (!sinBd) {
+    const p = evaluarResumen(resumen);
+    if (p) problemas.push(p);
+  } else if (!resumen) {
+    problemas.push("no se encontró el resumen de la suite");
+  }
+  if (resumen && contabilidad && resumen.tests !== totales.pruebas) {
+    problemas.push(`el resumen impreso informa ${resumen.tests} pruebas y la contabilidad ${totales.pruebas}`);
+  }
+  return { problemas, totales };
 }
 
 /** Modo completo: la suite debe ejecutarse entera, sin omisiones (O-02). */
@@ -359,6 +401,7 @@ export async function ejecutar({ raiz = RAIZ_POR_DEFECTO, timeoutMs = 15 * 60 * 
   for (const dir of barrido.conservados) log(`AVISO: sandbox huérfano conservado: ${dir}`);
 
   const { sandbox, archivos, excluidos } = prepararSandbox(raiz);
+  const archivosEsperados = archivosDePrueba(archivos);
   log(`sandbox ${sandbox}`);
   log(`archivos copiados: ${archivos.length}; excluidos por la lista permitida: ${excluidos.length}`);
 
@@ -396,6 +439,8 @@ export async function ejecutar({ raiz = RAIZ_POR_DEFECTO, timeoutMs = 15 * 60 * 
   let codigo = 1;
   try {
     const env = entornoMinimo(sandbox);
+    const rutaContabilidad = path.join(env.TMPDIR, ARCHIVO_CONTABILIDAD);
+    env[VARIABLE_CONTABILIDAD] = rutaContabilidad;
 
     if (pg) {
       if (!archivos.includes(RUTA_BASELINE)) {
@@ -460,17 +505,33 @@ export async function ejecutar({ raiz = RAIZ_POR_DEFECTO, timeoutMs = 15 * 60 * 
 
     // Procesos que hayan quedado en el grupo (nietos) también se terminan.
     await terminarGrupo(estado.hijo.pid, 1000);
-    if (estado.motivo) return (codigo = codigoInterrupcion());
+    if (estado.motivo) {
+      // Diagnóstico (02AB-O-03): sin --test-force-exit, un archivo con handles
+      // abiertos no termina; su proceso nunca emite el resumen final.
+      const parcial = leerContabilidad(rutaContabilidad);
+      const pendientes = archivosSinTerminar(parcial, archivosEsperados);
+      // Un archivo colgado puede no haber entregado aún ningún resultado al
+      // padre; se indica cuántos llegaron, sin inferir la causa.
+      const detalle = pendientes.map((rel) => `${rel} (${parcial?.archivos?.[rel]?.resultados?.total ?? 0} resultados recibidos)`);
+      if (pendientes.length) log(`archivos que no terminaron (sin resumen final): ${detalle.join(", ")}`);
+      return (codigo = codigoInterrupcion());
+    }
 
-    const resumen = leerResumen(salida);
-    if (pg) {
-      const problema = evaluarResumen(resumen);
-      if (problema) {
-        log(`ERROR: ${problema}`);
-        if (codigo === 0) codigo = EXIT_INCOMPLETA;
-      }
-    } else if (resumen?.skipped > 0) {
-      log(`modo sin BD: ${resumen.skipped} pruebas omitidas`);
+    const { problemas, totales } = evaluarEjecucion({
+      contabilidad: leerContabilidad(rutaContabilidad),
+      resumen: leerResumen(salida),
+      archivosEsperados,
+      sinBd: !pg,
+    });
+    log(
+      `contabilidad: ${archivosEsperados.length} archivos esperados, ${totales.archivos} informados; ` +
+        `${totales.pruebas} pruebas (aprobadas ${totales.aprobadas}, fallidas ${totales.fallidas}, ` +
+        `omitidas ${totales.omitidas}${pg ? "" : `, de ellas sin BD ${totales.omitidasSinBd}`})`,
+    );
+    for (const p of problemas) log(`ERROR: ${p}`);
+    if (problemas.length) {
+      log("ERROR: ejecución incompleta o no verificable (sin reintentos automáticos)");
+      if (codigo === 0) codigo = EXIT_INCOMPLETA;
     }
     return codigo;
   } finally {

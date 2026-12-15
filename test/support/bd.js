@@ -12,12 +12,14 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { aplicarMigraciones } from "../../db/migrar.js";
 import { analizarSql } from "../../db/sql-analisis.js";
+import { MOTIVO_SIN_PG } from "./contabilidad.js";
 
 export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const DIR_FIXTURES = path.join(RAIZ, "db", "fixtures");
 
 /** false si hay PG efímero; si no, motivo para `skip` (npm test sin ejecutor). Ojo: node:test trata `skip: null` como omitida. */
-export const sinPg = aislamiento.pg ? false : "requiere el PostgreSQL efímero: ejecutar `npm run test:aislado`";
+// El motivo es la única omisión legítima del modo sin BD (02AB-O-03): el ejecutor lo exige literalmente.
+export const sinPg = aislamiento.pg ? false : MOTIVO_SIN_PG;
 export const pgEfimero = aislamiento.pg;
 
 const NOMBRE_BD = /^sith_t_[a-f0-9]{12}$/;
