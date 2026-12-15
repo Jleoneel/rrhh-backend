@@ -3,9 +3,10 @@
 // privilegios administrativos, propiedad del recurso, estado de la entidad
 // y efecto de los cambios de cargo/estado en los controles que consultan la
 // BD. Solo se afirma comportamiento correcto por sí mismo. Las
-// vulnerabilidades pendientes (SEC-03, SEC-08) se caracterizan aparte, en
+// vulnerabilidades pendientes (SEC-08) se caracterizan aparte, en
 // test/auth/vulnerabilidades/; SEC-02 y SEC-12, corregidas en 01B.1, tienen
-// su regresión de seguridad en regresion/administracion.test.js.
+// su regresión de seguridad en regresion/administracion.test.js, y SEC-03,
+// corregida en 01B.2 (D-04), en regresion/acciones-integridad.test.js.
 import "../../support/aislamiento.js";
 
 import { describe, test, before, after } from "node:test";
@@ -171,8 +172,17 @@ describe("02C.1 autorización — regresión", () => {
     assert.equal(await status("GET", `/api/acciones/${ACCION.borradorServidor2}`, t.admin), 200);
   });
 
-  test("propuesta: estado distinto de BORRADOR 409; acción inexistente 404 (control de estado)", { skip: sinPg }, async () => {
+  test("propuesta: estado distinto de BORRADOR 409 para el ELABORADOR; acción inexistente 404 (control de estado, I-02)", { skip: sinPg }, async () => {
     const body = { rmu_puesto: 1 };
+    // I-02 (01B.2): el 409 por estado se comprueba con el elaborador; un no
+    // elaborador recibiría antes 403 (regresion/acciones-integridad).
+    const creada = await e.pedir("POST", "/api/acciones", {
+      token: t.asistente,
+      body: { cedula: ID.servidor1.cedula, tipoAccionNombre: "TIPO DE ACCION FICTICIO B", rigeDesde: "2026-01-05" },
+    });
+    assert.equal(creada.status, 201);
+    await e.sql("UPDATE core.accion_personal SET estado = 'EN_FIRMA' WHERE id = $1", [creada.json.accion_id]);
+    assert.equal(await status("PUT", `/api/acciones/${creada.json.accion_id}/propuesta`, t.asistente, body), 409);
     assert.equal(await status("PUT", `/api/acciones/${ACCION.enFirmaServidor2}/propuesta`, t.asistente, body), 409);
     assert.equal(await status("PUT", `/api/acciones/${UUID_INEXISTENTE}/propuesta`, t.asistente, body), 404);
     const { rows } = await e.sql("SELECT count(*)::int AS n FROM core.accion_situacion_propuesta WHERE accion_id = $1", [ACCION.enFirmaServidor2]);

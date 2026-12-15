@@ -122,7 +122,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/acciones.routes.js:47"
+    "fuente": "src/modules/acciones/acciones.routes.js:59"
   },
   {
     "metodo": "PUT",
@@ -147,7 +147,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/acciones.routes.js:64"
+    "fuente": "src/modules/acciones/acciones.routes.js:76"
   },
   {
     "metodo": "POST",
@@ -157,23 +157,26 @@
       "requireCargo"
     ],
     "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
-    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
-    "clasificacion": "actual",
+    "control_objeto_estado": "Registra como ELABORADOR (elaborado_por) al firmante autenticado, releído y bloqueado en la transacción (activo y cargo de elaboración vigente); el cuerpo no puede fijarlo; autoría inmutable una vez registrada (trigger)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "pruebas": [
+      "regresion/acciones-integridad"
+    ],
+    "revalidacion_actual": "completa en la escritura: relee y bloquea al actor (FOR SHARE) en la transacción de alta; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05, transversal)",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy. Registra al ELABORADOR de la acción (necesario para D-04).",
     "decisiones": [
       "D-04",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
-    "incompatibilidad": "Requiere registrar quién elabora: hoy no existe ese dato (migración).",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Sin cambio para el usuario: ASIS y equivalentes + ADM, como antes. Las acciones creadas antes de 01B.2 quedan sin elaborador registrado (no se infiere).",
     "aclaracion": "A-03",
-    "fuente": "src/modules/acciones/acciones.routes.js:183"
+    "fuente": "src/modules/acciones/acciones.routes.js:195",
+    "fase_implementacion": "01B.2"
   },
   {
     "metodo": "GET",
@@ -201,7 +204,7 @@
     "prioridad": "P2",
     "incompatibilidad": "Jefes y Gerente dejan de ver el listado completo del hospital.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:374"
+    "fuente": "src/modules/acciones/acciones.routes.js:390"
   },
   {
     "metodo": "GET",
@@ -231,7 +234,7 @@
     "prioridad": "P2",
     "incompatibilidad": "Jefes y Gerente pierden acceso a acciones ajenas a sus unidades o participación.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:451"
+    "fuente": "src/modules/acciones/acciones.routes.js:467"
   },
   {
     "metodo": "DELETE",
@@ -256,7 +259,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/acciones.routes.js:520"
+    "fuente": "src/modules/acciones/acciones.routes.js:537"
   },
   {
     "metodo": "PUT",
@@ -266,26 +269,28 @@
       "requireCargo"
     ],
     "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
-    "control_objeto_estado": "Solo BORRADOR",
+    "control_objeto_estado": "Solo el ELABORADOR (elaborado_por) con cargo de edición vigente, en BORRADOR; orden 404 → 403 ACCION_NO_ELABORADOR → 409 ACCION_NO_BORRADOR → 409 ACCION_SIN_AUTORIA_VERIFICABLE; campos omitidos y propuesta ausente/null se conservan; cambio de tipo con firmas registradas → 409 sin cambios",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [
+      "regresion/acciones-integridad",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-03"
+      "regresion/acciones-firma-edicion"
     ],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "completa en la escritura: transacción que relee y bloquea al actor (FOR SHARE: activo y cargo vigente; ADM por bypass explícito) y la acción (FOR UPDATE) antes de decidir y escribir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05, transversal)",
     "politica_objetivo": "Solo el ELABORADOR, con cargo autorizado vigente, en BORRADOR.",
     "decisiones": [
       "D-04",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
-    "incompatibilidad": "ASIS pierde la edición de acciones elaboradas por otro asistente; RESP pierde la edición salvo que sea elaborador. Acciones en BORRADOR sin elaborador registrado: criterio pendiente (A-03).",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "ASIS pierde la edición de acciones elaboradas por otro; RESP y ADM pierden la edición salvo que sean el elaborador. Decisiones pendientes del PO (A-03), con fallo cerrado mientras tanto: tratamiento de las acciones históricas sin elaborador (hoy 409 ACCION_SIN_AUTORIA_VERIFICABLE para cualquier cargo) y si el ADM edita acciones ajenas (hoy no). Anexos sin cambios (A-03).",
     "aclaracion": "A-03",
-    "fuente": "src/modules/acciones/acciones.routes.js:616"
+    "fuente": "src/modules/acciones/acciones.routes.js:641",
+    "fase_implementacion": "01B.2"
   },
   {
     "metodo": "GET",
@@ -313,7 +318,7 @@
     "prioridad": "P2",
     "incompatibilidad": "Igual que GET /acciones/:id.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:814"
+    "fuente": "src/modules/acciones/acciones.routes.js:776"
   },
   {
     "metodo": "GET",
@@ -331,7 +336,7 @@
     "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
-      "vulnerabilidades/sec-03"
+      "regresion/acciones-integridad"
     ],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que GET /acciones/:id.",
@@ -344,38 +349,40 @@
     "prioridad": "P2",
     "incompatibilidad": "Igual que GET /acciones/:id.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:843"
+    "fuente": "src/modules/acciones/acciones.routes.js:805"
   },
   {
     "metodo": "PUT",
     "ruta": "/api/acciones/:id/propuesta",
     "cadena": [
-      "requireAuth"
+      "requireAuth",
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Sin propiedad ni cargo; solo BORRADOR; sobrescribe con NULL los campos omitidos",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Solo el ELABORADOR con cargo de edición vigente, en BORRADOR (mismo orden y códigos que PUT /acciones/:id); actualización parcial: solo las claves presentes, los campos omitidos se conservan",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-03",
       "N-03"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
-      "regresion/autorizacion",
-      "vulnerabilidades/sec-03"
+      "regresion/acciones-integridad",
+      "regresion/autorizacion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura: transacción que relee y bloquea al actor (FOR SHARE: activo y cargo vigente; ADM por bypass explícito) y la acción (FOR UPDATE) antes de decidir y escribir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05, transversal)",
     "politica_objetivo": "Solo el ELABORADOR, con cargo autorizado vigente, en BORRADOR. Actualización parcial: conserva los campos omitidos.",
     "decisiones": [
       "D-04",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
-    "incompatibilidad": "Hoy cualquier sesión. Ver PUT /acciones/:id.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Antes, cualquier sesión (incluidos servidores y jefes). Ahora, solo el elaborador. Decisiones pendientes del PO (A-03), con fallo cerrado mientras tanto: tratamiento de las acciones históricas sin elaborador (hoy 409 ACCION_SIN_AUTORIA_VERIFICABLE para cualquier cargo) y si el ADM edita acciones ajenas (hoy no). Anexos sin cambios (A-03).",
     "aclaracion": "A-03",
-    "fuente": "src/modules/acciones/acciones.routes.js:866"
+    "fuente": "src/modules/acciones/acciones.routes.js:840",
+    "fase_implementacion": "01B.2"
   },
   {
     "metodo": "GET",
@@ -403,7 +410,7 @@
     "prioridad": "P2",
     "incompatibilidad": "Igual que GET /acciones/:id.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:984"
+    "fuente": "src/modules/acciones/acciones.routes.js:893"
   },
   {
     "metodo": "POST",
@@ -430,7 +437,7 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS pierde subir anexos a acciones de otro elaborador.",
     "aclaracion": "A-03",
-    "fuente": "src/modules/acciones/acciones.routes.js:992"
+    "fuente": "src/modules/acciones/acciones.routes.js:901"
   },
   {
     "metodo": "GET",
@@ -458,7 +465,7 @@
     "prioridad": "P2",
     "incompatibilidad": "Igual que GET /acciones/:id.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:1001"
+    "fuente": "src/modules/acciones/acciones.routes.js:910"
   },
   {
     "metodo": "DELETE",
@@ -484,7 +491,7 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS pierde eliminar anexos de acciones de otro elaborador.",
     "aclaracion": "A-03",
-    "fuente": "src/modules/acciones/acciones.routes.js:1009"
+    "fuente": "src/modules/acciones/acciones.routes.js:918"
   },
   {
     "metodo": "PUT",
@@ -514,7 +521,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/acciones.routes.js:1017"
+    "fuente": "src/modules/acciones/acciones.routes.js:926"
   },
   {
     "metodo": "GET",
@@ -709,7 +716,7 @@
     "prioridad": "P3",
     "incompatibilidad": "Servidores y jefes dejan de ver las firmas de acciones ajenas.",
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:26"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:39"
   },
   {
     "metodo": "GET",
@@ -736,7 +743,7 @@
     "prioridad": "P3",
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:27"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:40"
   },
   {
     "metodo": "POST",
@@ -761,7 +768,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:66"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:79"
   },
   {
     "metodo": "GET",
@@ -785,7 +792,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:100"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:113"
   },
   {
     "metodo": "POST",
@@ -802,7 +809,9 @@
       "SEC-04"
     ],
     "hallazgos_corregidos": [],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/acciones-firma-edicion"
+    ],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Firmante con el cargo VIGENTE en BD (no el del token) y su turno de firma (SEC-04).",
     "decisiones": [
@@ -813,7 +822,7 @@
     "prioridad": "P1",
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:126"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:139"
   },
   {
     "metodo": "GET",
@@ -837,7 +846,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:396"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:411"
   },
   {
     "metodo": "POST",
@@ -861,7 +870,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:435"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:450"
   },
   {
     "metodo": "GET",

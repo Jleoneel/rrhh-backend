@@ -12,6 +12,18 @@ import { uploadAnexo } from "../../shared/utils/upload.js";
 import { requireCargo } from "../../shared/middleware/requireCargo.middleware.js";
 import { CARGO_IDS } from "../../shared/constants/cargos.js";
 import { conManejoErrorMulter } from "../../shared/middleware/manejarErrorMulter.middleware.js";
+import { lockTimeoutMs } from "../../shared/autorizacion/transaccionAdministrativa.js";
+import { RespuestaControlada } from "../../shared/autorizacion/jerarquiaCuentas.js";
+import {
+  CARGOS_ELABORACION,
+  CARGOS_EDICION,
+  CODIGO,
+  bloquearActor,
+  camposPropuestaPresentes,
+  ejecutarEdicionAccion,
+  guardarPropuestaParcial,
+  responderErrorAccion,
+} from "./autoriaAccion.js";
 
 const router = Router();
 const CARGO_ASISTENTE_UATH = CARGO_IDS.ASISTENTE_UATH;
@@ -183,7 +195,7 @@ const parseBoolean = (value) => {
 router.post(
   "/",
   requireAuth,
-  requireCargo([CARGO_ASISTENTE_UATH]),
+  requireCargo(CARGOS_ELABORACION),
   async (req, res) => {
     const {
       cedula,
@@ -221,6 +233,12 @@ router.post(
 
     try {
       await client.query("BEGIN");
+      await client.query(`SELECT set_config('lock_timeout', $1, true)`, [`${lockTimeoutMs()}ms`]);
+
+      // 0) 01B.2 (D-04): el elaborador es el firmante autenticado, releído y
+      // bloqueado en esta transacción (activo y con cargo de elaboración
+      // vigente; el ADM por bypass explícito). requireCargo fue el filtro previo.
+      const elaborador = await bloquearActor(client, req.user?.firmante_id, CARGOS_ELABORACION);
 
       // 1) Resolver servidor + puesto ACTIVO por cédula
       const baseQ = `
@@ -277,9 +295,9 @@ router.post(
       // 3) Crear accion_personal (BORRADOR) + campos extra
       const accQ = `
       INSERT INTO core.accion_personal
-        (tipo_accion_id, servidor_id, puesto_id, motivo, estado, rige_desde, rige_hasta, tipo_accion_otro_detalle, presento_declaracion_jurada, proceso_institucional_id,nivel_gestion_id)
+        (tipo_accion_id, servidor_id, puesto_id, motivo, estado, rige_desde, rige_hasta, tipo_accion_otro_detalle, presento_declaracion_jurada, proceso_institucional_id,nivel_gestion_id, elaborado_por)
       VALUES
-        ($1, $2, $3, $4, 'BORRADOR', $5::date, $6::date, $7, $8, $9, $10)
+        ($1, $2, $3, $4, 'BORRADOR', $5::date, $6::date, $7, $8, $9, $10, $11)
       RETURNING id, estado, numero_elaboracion, codigo_elaboracion;
   `;
       const acc = await client.query(accQ, [
@@ -295,6 +313,7 @@ router.post(
         parseBoolean(presentoDeclaracionJurada),
         procesoInstitucionalId || null,
         nivelGestionId || null,
+        elaborador.id,
       ]);
 
       // 4) Clonar firmas desde plantilla
@@ -349,17 +368,14 @@ router.post(
         numero_elaboracion: acc.rows[0].numero_elaboracion,
       });
     } catch (error) {
-      console.error("Error creando acción:", error);
-      await client.query("ROLLBACK");
+      await client.query("ROLLBACK").catch(() => {});
       if (error.code === "23505") {
         return res.status(409).json({
           message:
             "El número de elaboración generado ya está en uso. Intente nuevamente.",
         });
       }
-      return res.status(500).json({
-        message: "Error creando acción",
-      });
+      return responderErrorAccion(res, error, "la creación de la acción");
     } finally {
       client.release();
     }
@@ -472,6 +488,7 @@ router.get("/:id", requireAuth, requireAccesoAccion, async (req, res) => {
         ap.archivo_aprueba_th,
         ap.archivo_aprueba_autoridad,
         ap.archivo_recibido,
+        ap.elaborado_por,
         s.numero_identificacion AS cedula,
         s.nombres AS servidor_nombre,
         ta.nombre AS tipo_accion_nombre,
@@ -613,112 +630,103 @@ router.delete(
 );
 
 // PUT /api/acciones/:id  (editar acción completa)
+// 01B.2 (D-04): solo el ELABORADOR, con cargo autorizado vigente, en BORRADOR,
+// decidido en la transacción con el actor y la acción bloqueados
+// (autoriaAccion.js). Los campos omitidos se conservan: solo se escriben las
+// claves presentes en el cuerpo (tipoAccionNombre y rigeDesde siguen siendo
+// obligatorios). `propuesta` ausente o null deja la propuesta como está; si
+// llega un objeto, se actualizan solo sus claves presentes.
+const tiene = (obj, clave) => Object.prototype.hasOwnProperty.call(obj, clave);
+
 router.put(
   "/:id",
   requireAuth,
-  requireCargo([CARGO_ASISTENTE_UATH, CARGO_IDS.RESPONSABLE_UATH]),
+  requireCargo(CARGOS_EDICION),
   async (req, res) => {
     const { id } = req.params;
+    const cuerpo = req.body && typeof req.body === "object" ? req.body : {};
     const {
       tipoAccionNombre,
       tipoAccionOtroDetalle,
       rigeDesde,
-      rigeHasta,
-      motivo,
-      presentoDeclaracionJurada,
       propuesta,
-      procesoInstitucionalId,
-      nivelGestionId,
-    } = req.body;
+    } = cuerpo;
 
-    if (!tipoAccionNombre || !String(tipoAccionNombre).trim()) {
-      return res.status(400).json({ message: "tipoAccionNombre es requerido" });
-    }
-    if (!rigeDesde)
-      return res.status(400).json({ message: "rigeDesde es requerido" });
-
-    if (String(tipoAccionNombre).trim() === "Otro") {
-      if (!tipoAccionOtroDetalle || !String(tipoAccionOtroDetalle).trim()) {
-        return res.status(400).json({
-          message:
-            "tipoAccionOtroDetalle es requerido si tipoAccionNombre es 'Otro'",
-        });
-      }
-    }
-
-    const client = await pool.connect();
     try {
-      await client.query("BEGIN");
+      const resultado = await ejecutarEdicionAccion(req, id, async ({ client, accion }) => {
+        // Validación del cuerpo tras la decisión de autorización: un actor
+        // no autorizado recibe 403/409 sin importar el contenido. Todo error
+        // se lanza como RespuestaControlada: la transacción se revierte.
+        if (!tipoAccionNombre || !String(tipoAccionNombre).trim()) {
+          throw new RespuestaControlada(400, "tipoAccionNombre es requerido");
+        }
+        if (!rigeDesde) throw new RespuestaControlada(400, "rigeDesde es requerido");
+        const esOtro = String(tipoAccionNombre).trim() === "Otro";
+        if (esOtro && (!tipoAccionOtroDetalle || !String(tipoAccionOtroDetalle).trim())) {
+          throw new RespuestaControlada(400, "tipoAccionOtroDetalle es requerido si tipoAccionNombre es 'Otro'");
+        }
+        if (propuesta !== undefined && propuesta !== null && (typeof propuesta !== "object" || Array.isArray(propuesta))) {
+          throw new RespuestaControlada(400, "propuesta debe ser un objeto");
+        }
 
-      // 1) verificar acción y estado
-      const checkR = await client.query(
-        `SELECT estado, tipo_accion_id FROM core.accion_personal WHERE id=$1`,
-        [id],
-      );
-      if (!checkR.rows.length) {
-        await client.query("ROLLBACK");
-        return res.status(404).json({ message: "Acción no encontrada" });
-      }
-      if (checkR.rows[0].estado !== "BORRADOR") {
-        await client.query("ROLLBACK");
-        return res
-          .status(409)
-          .json({ message: "Solo se puede editar en BORRADOR" });
-      }
+        const oldTipoId = accion.tipo_accion_id;
 
-      const oldTipoId = checkR.rows[0].tipo_accion_id;
+        // 2) resolver nuevo tipo_accion_id
+        const taR = await client.query(
+          `SELECT id, requiere_propuesta FROM core.tipo_accion WHERE nombre=$1 AND activo=true LIMIT 1`,
+          [String(tipoAccionNombre).trim()],
+        );
+        if (!taR.rows.length) {
+          throw new RespuestaControlada(400, "Tipo de acción no existe o está inactivo");
+        }
+        const newTipoId = taR.rows[0].id;
+        const requierePropuesta = taR.rows[0].requiere_propuesta;
 
-      // 2) resolver nuevo tipo_accion_id
-      const taR = await client.query(
-        `SELECT id, requiere_propuesta FROM core.tipo_accion WHERE nombre=$1 AND activo=true LIMIT 1`,
-        [String(tipoAccionNombre).trim()],
-      );
-      if (!taR.rows.length) {
-        await client.query("ROLLBACK");
-        return res
-          .status(400)
-          .json({ message: "Tipo de acción no existe o está inactivo" });
-      }
+        // 3) update accion_personal: columnas de una lista fija; las
+        // opcionales solo si su clave llega en el cuerpo.
+        const sets = [
+          ["tipo_accion_id", newTipoId],
+          ["rige_desde", rigeDesde, "::date"],
+          // El detalle solo tiene sentido para el tipo "Otro" (como antes).
+          ["tipo_accion_otro_detalle", esOtro ? String(tipoAccionOtroDetalle).trim() : null],
+        ];
+        if (tiene(cuerpo, "motivo")) sets.push(["motivo", cuerpo.motivo ?? null]);
+        if (tiene(cuerpo, "rigeHasta")) sets.push(["rige_hasta", cuerpo.rigeHasta || null, "::date"]);
+        if (tiene(cuerpo, "presentoDeclaracionJurada")) {
+          sets.push(["presento_declaracion_jurada", parseBoolean(cuerpo.presentoDeclaracionJurada)]);
+        }
+        if (tiene(cuerpo, "procesoInstitucionalId")) {
+          sets.push(["proceso_institucional_id", cuerpo.procesoInstitucionalId || null]);
+        }
+        if (tiene(cuerpo, "nivelGestionId")) sets.push(["nivel_gestion_id", cuerpo.nivelGestionId || null]);
 
-      const newTipoId = taR.rows[0].id;
-      const requierePropuesta = taR.rows[0].requiere_propuesta;
+        const updAccR = await client.query(
+          `UPDATE core.accion_personal
+              SET ${sets.map(([c, , cast = ""], i) => `${c} = $${i + 2}${cast}`).join(", ")}
+            WHERE id = $1
+        RETURNING id, estado, numero_elaboracion`,
+          [id, ...sets.map(([, v]) => v)],
+        );
 
-      // 3) update accion_personal
-      const updAccQ = `
-        UPDATE core.accion_personal
-        SET
-          tipo_accion_id = $2,
-          motivo = $3,
-          rige_desde = $4::date,
-          rige_hasta = $5::date,
-          tipo_accion_otro_detalle = $6,
-          presento_declaracion_jurada = $7,
-          proceso_institucional_id = $8,
-          nivel_gestion_id = $9
-        WHERE id = $1
-        RETURNING id, estado, numero_elaboracion;
-      `;
-      const updAccR = await client.query(updAccQ, [
-        id,
-        newTipoId,
-        motivo ?? null,
-        rigeDesde,
-        rigeHasta || null,
-        String(tipoAccionNombre).trim() === "Otro"
-          ? String(tipoAccionOtroDetalle).trim()
-          : null,
-        parseBoolean(presentoDeclaracionJurada),
-        procesoInstitucionalId || null, //
-        nivelGestionId || null,
-      ]);
+        // 4) si cambió tipo -> re-clonar firmas. En BORRADOR ninguna firma
+        // debería estar registrada (la primera firma pasa la acción a
+        // EN_FIRMA); si la hubiera, no se borra: 409 sin cambios.
+        if (String(oldTipoId) !== String(newTipoId)) {
+          const firmadasR = await client.query(
+            `SELECT count(*)::int AS n FROM core.accion_firma WHERE accion_id = $1 AND estado <> 'PENDIENTE'`,
+            [id],
+          );
+          if (firmadasR.rows[0].n > 0) {
+            throw new RespuestaControlada(409, "La acción tiene firmas registradas; no se puede cambiar su tipo", {
+              codigo: CODIGO.CON_FIRMAS,
+            });
+          }
 
-      // 4) si cambió tipo -> re-clonar firmas
-      if (String(oldTipoId) !== String(newTipoId)) {
-        await client.query(`DELETE FROM core.accion_firma WHERE accion_id=$1`, [
-          id,
-        ]);
+          await client.query(`DELETE FROM core.accion_firma WHERE accion_id=$1`, [
+            id,
+          ]);
 
-        const cloneQ = `
+          const cloneQ = `
           INSERT INTO core.accion_firma
             (accion_id, rol_firma, orden, cargo_id, estado)
           SELECT
@@ -727,13 +735,13 @@ router.put(
           WHERE taf.tipo_accion_id = $2 AND taf.activo = true
           ORDER BY taf.orden;
         `;
-        await client.query(cloneQ, [id, newTipoId]);
+          await client.query(cloneQ, [id, newTipoId]);
 
-        // Igual que en la creación: paso final de recepción del
-        // servidor público, agregado aparte porque no viene de
-        // tipo_accion_firma.
-        await client.query(
-          `
+          // Igual que en la creación: paso final de recepción del
+          // servidor público, agregado aparte porque no viene de
+          // tipo_accion_firma.
+          await client.query(
+            `
           INSERT INTO core.accion_firma
             (accion_id, rol_firma, orden, servidor_id, estado)
           SELECT
@@ -746,66 +754,20 @@ router.put(
           FROM core.accion_personal ap
           WHERE ap.id = $1;
           `,
-          [id],
-        );
-      }
+            [id],
+          );
+        }
 
-      // 5) propuesta (si aplica)
-      if (requierePropuesta) {
-        const p = propuesta || {};
-        const upsertPropQ = `
-          INSERT INTO core.accion_situacion_propuesta (
-            accion_id,
-            proceso_institucional_id,
-            nivel_gestion_id,
-            unidad_organica_id,
-            denominacion_puesto_id,
-            escala_ocupacional_id,
-            lugar_trabajo,
-            grado,
-            rmu_puesto,
-            partida_individual
-          )
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-          ON CONFLICT (accion_id)
-          DO UPDATE SET
-            proceso_institucional_id = EXCLUDED.proceso_institucional_id,
-            nivel_gestion_id = EXCLUDED.nivel_gestion_id,
-            unidad_organica_id = EXCLUDED.unidad_organica_id,
-            denominacion_puesto_id = EXCLUDED.denominacion_puesto_id,
-            escala_ocupacional_id = EXCLUDED.escala_ocupacional_id,
-            lugar_trabajo = EXCLUDED.lugar_trabajo,
-            grado = EXCLUDED.grado,
-            rmu_puesto = EXCLUDED.rmu_puesto,
-            partida_individual = EXCLUDED.partida_individual
-          RETURNING *;
-        `;
-        await client.query(upsertPropQ, [
-          id,
-          p.proceso_institucional_id || null,
-          p.nivel_gestion_id || null,
-          p.unidad_organica_id || null,
-          p.denominacion_puesto_id || null,
-          p.escala_ocupacional_id || null,
-          p.lugar_trabajo || null,
-          p.grado || null,
-          p.rmu_puesto ?? null,
-          p.partida_individual || null,
-        ]);
-      }
+        // 5) propuesta (si aplica): solo las claves presentes (N-03).
+        if (requierePropuesta && propuesta) {
+          await guardarPropuestaParcial(client, id, camposPropuestaPresentes(propuesta));
+        }
 
-      await client.query("COMMIT");
-      return res.json({
-        message: "Acción actualizada",
-        accion: updAccR.rows[0],
+        return { message: "Acción actualizada", accion: updAccR.rows[0] };
       });
+      return res.json(resultado);
     } catch (e) {
-      await client.query("ROLLBACK");
-      return res
-        .status(500)
-        .json({ message: "Error actualizando", error: e.message });
-    } finally {
-      client.release();
+      return responderErrorAccion(res, e, "la edición de la acción");
     }
   },
 );
@@ -863,81 +825,28 @@ router.get("/:id/propuesta", requireAuth, requireAccesoAccion, async (req, res) 
 });
 
 // PUT /api/acciones/:id/propuesta
-router.put("/:id/propuesta", requireAuth, async (req, res) => {
+// 01B.2 (D-04, SEC-03, N-03): antes bastaba con cualquier sesión (FIRMANTE o
+// SERVIDOR) y los campos omitidos se sobrescribían con NULL. Ahora: mismos
+// cargos que la edición de la acción (filtro previo requireCargo) y, en la
+// transacción con el actor y la acción bloqueados, solo el ELABORADOR en
+// BORRADOR. Actualización parcial: solo se escriben las claves presentes.
+// Contrato del cuerpo sin cambios: `proceso_institucional` y `nivel_gestion`
+// (sin _id), el resto con el nombre de la columna.
+const ALIAS_PROPUESTA = Object.freeze({
+  proceso_institucional_id: "proceso_institucional",
+  nivel_gestion_id: "nivel_gestion",
+});
+
+router.put("/:id/propuesta", requireAuth, requireCargo(CARGOS_EDICION), async (req, res) => {
   const { id } = req.params;
-
-  const {
-    proceso_institucional,
-    nivel_gestion,
-    unidad_organica_id,
-    denominacion_puesto_id,
-    escala_ocupacional_id,
-    lugar_trabajo,
-    grado,
-    rmu_puesto,
-    partida_individual,
-  } = req.body;
-
-  const check = await pool.query(
-    `SELECT estado FROM core.accion_personal WHERE id = $1`,
-    [id],
-  );
-
-  if (!check.rows.length) {
-    return res.status(404).json({ message: "Acción no encontrada" });
+  try {
+    const fila = await ejecutarEdicionAccion(req, id, ({ client }) =>
+      guardarPropuestaParcial(client, id, camposPropuestaPresentes(req.body, ALIAS_PROPUESTA)),
+    );
+    return res.json(fila);
+  } catch (e) {
+    return responderErrorAccion(res, e, "la edición de la propuesta");
   }
-
-  if (check.rows[0].estado !== "BORRADOR") {
-    return res.status(409).json({
-      message: "Solo se puede editar la propuesta en estado BORRADOR",
-    });
-  }
-
-  const sql = `
-      INSERT INTO core.accion_situacion_propuesta (
-        accion_id,
-        proceso_institucional_id,
-        nivel_gestion_id,
-        unidad_organica_id,
-        denominacion_puesto_id,
-        escala_ocupacional_id,
-        lugar_trabajo,
-        grado,
-        rmu_puesto,
-        partida_individual
-      )
-      VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
-      )
-      ON CONFLICT (accion_id)
-      DO UPDATE SET
-        proceso_institucional_id = EXCLUDED.proceso_institucional_id,
-        nivel_gestion_id = EXCLUDED.nivel_gestion_id,
-        unidad_organica_id = EXCLUDED.unidad_organica_id,
-        denominacion_puesto_id = EXCLUDED.denominacion_puesto_id,
-        escala_ocupacional_id = EXCLUDED.escala_ocupacional_id,
-        lugar_trabajo = EXCLUDED.lugar_trabajo,
-        grado = EXCLUDED.grado,
-        rmu_puesto = EXCLUDED.rmu_puesto,
-        partida_individual = EXCLUDED.partida_individual
-      RETURNING *;
-    `;
-
-  const values = [
-    id,
-    proceso_institucional || null,
-    nivel_gestion || null,
-    unidad_organica_id || null,
-    denominacion_puesto_id || null,
-    escala_ocupacional_id || null,
-    lugar_trabajo || null,
-    grado || null,
-    rmu_puesto ?? null,
-    partida_individual || null,
-  ];
-
-  const { rows } = await pool.query(sql, values);
-  return res.json(rows[0]);
 });
 
 // Ver/descargar anexos: el Administrador del Sistema siempre pasa, personal

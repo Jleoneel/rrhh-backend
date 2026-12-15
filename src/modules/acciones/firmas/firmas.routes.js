@@ -12,6 +12,7 @@ import { generarPdfAccionBuffer } from "../accionesPdf.controller.js";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 import { pool } from "../../../db.js";
 import { notifyCargoId, notifyServidorId } from "../../../shared/utils/sseManager.js";
 import { cargoIdsEquivalentes } from "../../../shared/constants/cargos.js";
@@ -21,6 +22,18 @@ import {
   obtenerCodigoRegimen,
   firmaEsObligatoria,
 } from "../../../shared/utils/regimenLaboral.js";
+import { versionAccion, publicarFirma, esReintentableBd } from "./publicacionFirma.js";
+import { RespuestaControlada } from "../../../shared/autorizacion/jerarquiaCuentas.js";
+
+// B2-01: descarta un documento firmado que no llegó a publicarse (la BD no lo
+// referencia). Nunca toca documentos ya publicados.
+function descartarNoPublicado(filePath) {
+  try {
+    fs.unlinkSync(filePath);
+  } catch (err) {
+    if (err?.code !== "ENOENT") console.error("No se pudo descartar el documento no publicado:", err?.code);
+  }
+}
 
 const router = Router();
 router.get("/acciones/:accionId", requireAuth, listarFirmasAccion);
@@ -163,6 +176,12 @@ router.post(
       const firma = firmaR.rows[0];
       const rolFirma = firma.rol_firma.toLowerCase();
 
+      // B2-01: versión de la acción ANTES de leer sus datos o documentos; la
+      // publicación (paso 8) solo procede si sigue siendo la misma.
+      const version = await versionAccion(pool, accionId);
+      if (!version)
+        return res.status(404).json({ message: "Acción no encontrada" });
+
       // 2. Mapear rol a posición y columna
       const rolMap = {
         elabora: { posicion: "elabora", columna: "archivo_elabora" },
@@ -223,6 +242,9 @@ router.post(
         [accionId],
       );
 
+      // B2-01: la acción pudo eliminarse mientras tanto (antes: 500).
+      if (!accionR.rows.length)
+        return res.status(404).json({ message: "Acción no encontrada" });
       const accion = accionR.rows[0];
       const uploadsBase = path.resolve(process.env.UPLOADS_DIR || "uploads");
 
@@ -291,55 +313,48 @@ router.post(
         rolFirma,
       );
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      const filename = `firmado_${Date.now()}.pdf`;
+      // B2-01: nombre único y escritura exclusiva ("wx"). Antes, dos firmas en
+      // el mismo milisegundo compartían ruta y una sobrescribía el documento
+      // de la otra; con el descarte de documentos no publicados, eso podía
+      // borrar el documento ya publicado. Nunca se sobrescribe un archivo.
+      const filename = `firmado_${Date.now()}_${crypto.randomUUID()}.pdf`;
       const filePath = path.join(dir, filename);
-      fs.writeFileSync(filePath, signedPdf);
+      fs.writeFileSync(filePath, signedPdf, { flag: "wx" });
       const archivoPath = `/uploads/${path.relative(uploadsBase, filePath).replaceAll("\\", "/")}`;
 
-      // 8. Actualizar BD — guardar archivo y marcar firma como FIRMADO
-      await pool.query(
-        `
-      UPDATE core.accion_personal SET ${mapeo.columna} = $1 WHERE id = $2
-    `,
-        [archivoPath, accionId],
-      );
-
-      await pool.query(
-        `
-      UPDATE core.accion_firma
-      SET estado = 'FIRMADO', firmado_en = NOW(), firmante_id = $1
-      WHERE id = $2
-    `,
-        [firmante_id, firma.id],
-      );
-
-      // 9. Recalcular estado de la acción. El paso RECIBIDO (recepción del
-      // servidor) no cuenta para esto: la acción queda "APROBADO" en cuanto
-      // termina la cadena institucional (UATH + Gerente), igual que antes
-      // de que existiera ese paso — la recepción se registra aparte y
-      // nunca vuelve a tocar este campo (ver /firmar-recepcion).
-      const estadoR = await pool.query(
-        `
-      UPDATE core.accion_personal ap
-      SET estado = CASE
-        WHEN NOT EXISTS (
-          SELECT 1 FROM core.accion_firma af
-          WHERE af.accion_id = ap.id
-            AND af.estado = 'PENDIENTE'
-            AND af.rol_firma != 'RECIBIDO'
-        ) THEN 'APROBADO'
-        ELSE 'EN_FIRMA'
-      END
-      WHERE ap.id = $1
-      RETURNING estado
-    `,
-        [accionId],
-      );
+      // 8–9. Publicar (B2-01, publicacionFirma.js): en UNA transacción con la
+      // acción y la firma bloqueadas, comprobar que la firma sigue PENDIENTE y
+      // que la acción no cambió desde que se tomó su versión; registrar el
+      // archivo, la firma y el estado (mismo cálculo que antes: el paso
+      // RECIBIDO no cuenta, ver /firmar-recepcion). Si no procede, nada se
+      // registra y el documento no publicado se descarta.
+      let estadoFinal;
+      try {
+        estadoFinal = await publicarFirma({
+          accionId,
+          firmaId: firma.id,
+          firmanteId: firmante_id,
+          columna: mapeo.columna,
+          archivoPath,
+          version,
+        });
+      } catch (err) {
+        if (!err?.commitIncierto) descartarNoPublicado(filePath);
+        if (err instanceof RespuestaControlada)
+          return res.status(err.status).json(err.cuerpo);
+        if (esReintentableBd(err))
+          return res.status(409).json({
+            message:
+              "Operación en conflicto con otra concurrente; no se registró la firma. Reintente.",
+            reintentable: true,
+          });
+        throw err;
+      }
 
       // 9b. Si con esta firma la cadena institucional quedó completa,
       // avisar al servidor (correo + SSE) de que ya puede firmar su
       // recepción — no bloquea la respuesta si algo falla aquí.
-      if (estadoR.rows[0]?.estado === "APROBADO") {
+      if (estadoFinal === "APROBADO") {
         notificarRecepcionPendiente(accionId);
       }
 

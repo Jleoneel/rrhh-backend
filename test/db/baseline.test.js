@@ -11,6 +11,7 @@ import path from "node:path";
 import { sinPg, prepararBd, conectar, RAIZ } from "../support/bd.js";
 import { sanitizarBaseline, inspeccionarBaseline, PROHIBIDOS } from "../../db/herramientas/sanitizar-baseline.js";
 import { obtenerInventario, resumirInventario } from "../../db/inventario.js";
+import { leerMigraciones } from "../../db/migrar.js";
 
 const RUTA_BASELINE = path.join(RAIZ, "db/baseline/0000_baseline.sql");
 const BASELINE = fs.readFileSync(RUTA_BASELINE, "utf8");
@@ -142,7 +143,8 @@ test("baseline sin datos: todas las tablas quedan vacías (salvo el registro de 
     assert.ok(tablas.length >= 39);
     for (const { t } of tablas) {
       const { rows } = await c.query(`SELECT count(*)::int AS n FROM ${t}`);
-      const esperado = t === "public.sith_schema_migrations" ? 1 : 0;
+      // El registro tiene una fila por versión aplicada (baseline + migraciones).
+      const esperado = t === "public.sith_schema_migrations" ? leerMigraciones().length : 0;
       assert.equal(rows[0].n, esperado, `${t} debe tener ${esperado} filas`);
     }
     const { rows: seq } = await c.query("SELECT count(*)::int AS n FROM pg_sequences WHERE last_value IS NOT NULL");

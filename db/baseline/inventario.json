@@ -127,6 +127,12 @@
     },
     {
       "tabla": "core.accion_personal",
+      "nombre": "accion_personal_elaborado_por_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (elaborado_por) REFERENCES core.firmante(id)"
+    },
+    {
+      "tabla": "core.accion_personal",
       "nombre": "accion_personal_estado_check",
       "tipo": "c",
       "definicion": "CHECK ((estado = ANY (ARRAY['BORRADOR'::text, 'EN_FIRMA'::text, 'APROBADO'::text, 'INSUBSISTENTE'::text])))"
@@ -2240,6 +2246,10 @@
       "definicion": "CREATE INDEX idx_accion_personal_anexo_accion_id ON core.accion_personal_anexo USING btree (accion_personal_id)"
     },
     {
+      "nombre": "core.idx_accion_personal_elaborado_por",
+      "definicion": "CREATE INDEX idx_accion_personal_elaborado_por ON core.accion_personal USING btree (elaborado_por)"
+    },
+    {
       "nombre": "core.idx_auditoria_accion",
       "definicion": "CREATE INDEX idx_auditoria_accion ON core.auditoria USING btree (accion)"
     },
@@ -2622,6 +2632,12 @@
   ],
   "funciones": [
     {
+      "firma": "core.fn_proteger_elaborado_por()",
+      "resultado": "trigger",
+      "lenguaje": "plpgsql",
+      "huella_cuerpo": "29c3fedfc1f8374bb8f8124fc65b639b"
+    },
+    {
       "firma": "core.fn_set_numero_elaboracion()",
       "resultado": "trigger",
       "lenguaje": "plpgsql",
@@ -2641,6 +2657,11 @@
     }
   ],
   "triggers": [
+    {
+      "tabla": "core.accion_personal",
+      "nombre": "trg_proteger_elaborado_por",
+      "definicion": "CREATE TRIGGER trg_proteger_elaborado_por BEFORE UPDATE OF elaborado_por ON core.accion_personal FOR EACH ROW EXECUTE FUNCTION core.fn_proteger_elaborado_por()"
+    },
     {
       "tabla": "core.accion_personal",
       "nombre": "trg_set_numero_elaboracion",
@@ -2865,6 +2886,12 @@
       {
         "columna": "archivo_recibido",
         "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "elaborado_por",
+        "tipo": "uuid",
         "no_nulo": false,
         "por_defecto": null
       }
