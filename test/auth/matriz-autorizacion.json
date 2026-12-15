@@ -13,6 +13,7 @@
       "SEC-11",
       "SEC-07"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autenticacion"
     ],
@@ -27,7 +28,7 @@
     "prioridad": "P2",
     "incompatibilidad": "Usuarios con debe_cambiar_password = true dejan de operar hasta cambiarla (hoy solo lo exige el cliente).",
     "aclaracion": "A-09",
-    "fuente": "src/modules/auth/auth.routes.js:13"
+    "fuente": "src/modules/auth/auth.routes.js:24"
   },
   {
     "metodo": "PUT",
@@ -39,6 +40,7 @@
     "control_objeto_estado": "Solo la cuenta del token (sub); exige contraseña actual",
     "clasificacion": "comprobado",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autenticacion"
     ],
@@ -53,40 +55,47 @@
     "prioridad": "P1",
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/auth/auth.routes.js"
+    "fuente": "src/modules/auth/auth.routes.js:26"
   },
   {
     "metodo": "POST",
     "ruta": "/api/auth/crear-cuentas-masivo",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Todos los servidores sin cuenta; contraseña = cédula (SEC-09)",
-    "clasificacion": "vulnerable",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Servidores sin cuenta (lista y hashes fuera de la transacción); se omiten los vinculados a cuentas que el actor no puede administrar (omitidos_por_jerarquia); contraseña inicial = cédula (SEC-09); bloqueo global de identificaciones (identificaciones.js): cédulas y vínculos estables hasta el COMMIT; candidatos re-bloqueados: si alguna cédula cambió desde el cálculo del hash, 409 reintentable sin crear ninguna cuenta",
+    "clasificacion": "comprobado",
     "hallazgos": [
-      "SEC-02",
-      "SEC-08",
       "SEC-09"
     ],
-    "pruebas": [
-      "regresion/autorizacion",
-      "vulnerabilidades/sec-02"
+    "hallazgos_corregidos": [
+      "SEC-02",
+      "SEC-08"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/administracion",
+      "regresion/autorizacion",
+      "regresion/jerarquia-configuracion",
+      "regresion/cuentas-vinculadas",
+      "regresion/concurrencia"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP. Credenciales iniciales no predecibles (D-08).",
     "decisiones": [
       "D-02",
       "D-08",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
+    "fase_implementacion": "01B.1",
+    "residual": "D-08/SEC-09: contraseña inicial derivable (cédula).",
+    "prioridad": "P2",
     "incompatibilidad": "ASIS y jefes pierden la operación (hoy cualquier FIRMANTE). Cambia el procedimiento de entrega de la clave inicial (ya no es la cédula).",
     "aclaracion": "A-09",
-    "fuente": "src/modules/auth/auth.routes.js:17"
+    "fuente": "src/modules/auth/auth.routes.js:37"
   },
   {
     "metodo": "GET",
@@ -99,9 +108,9 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "comprobado",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [
-      "regresion/autorizacion",
-      "vulnerabilidades/sec-02"
+      "regresion/autorizacion"
     ],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "RESP, ADM (sin cambios).",
@@ -126,6 +135,7 @@
     "control_objeto_estado": "Global; registra usuario y cargo del token en log",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "RESP, ADM (sin cambios).",
@@ -150,6 +160,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy. Registra al ELABORADOR de la acción (necesario para D-04).",
@@ -177,6 +188,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM, RESP, ASIS: global (supuesto A-04). JEFE: acciones de sus unidades o en las que participa. GER: participación + propias. SRV: no aplica (usa sus rutas propias).",
@@ -204,6 +216,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
@@ -231,6 +244,7 @@
     "control_objeto_estado": "Solo estados BORRADOR, EN_FIRMA",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "RESP, ADM; solo BORRADOR/EN_FIRMA (sin cambios).",
@@ -255,6 +269,7 @@
     "control_objeto_estado": "Solo BORRADOR",
     "clasificacion": "comprobado",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
       "vulnerabilidades/sec-03"
@@ -285,6 +300,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que GET /acciones/:id.",
@@ -312,6 +328,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
       "vulnerabilidades/sec-03"
@@ -342,6 +359,7 @@
       "SEC-03",
       "N-03"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
       "vulnerabilidades/sec-03"
@@ -372,6 +390,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que GET /acciones/:id.",
@@ -398,6 +417,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ELABORADOR en BORRADOR (propuesta; A-03).",
@@ -410,7 +430,7 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS pierde subir anexos a acciones de otro elaborador.",
     "aclaracion": "A-03",
-    "fuente": "src/modules/acciones/acciones.routes.js"
+    "fuente": "src/modules/acciones/acciones.routes.js:992"
   },
   {
     "metodo": "GET",
@@ -425,6 +445,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que GET /acciones/:id.",
@@ -437,7 +458,7 @@
     "prioridad": "P2",
     "incompatibilidad": "Igual que GET /acciones/:id.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js"
+    "fuente": "src/modules/acciones/acciones.routes.js:1001"
   },
   {
     "metodo": "DELETE",
@@ -450,6 +471,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ELABORADOR en BORRADOR (propuesta; A-03).",
@@ -462,7 +484,7 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS pierde eliminar anexos de acciones de otro elaborador.",
     "aclaracion": "A-03",
-    "fuente": "src/modules/acciones/acciones.routes.js"
+    "fuente": "src/modules/acciones/acciones.routes.js:1009"
   },
   {
     "metodo": "PUT",
@@ -477,6 +499,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
       "vulnerabilidades/sec-08"
@@ -491,7 +514,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/acciones.routes.js"
+    "fuente": "src/modules/acciones/acciones.routes.js:1017"
   },
   {
     "metodo": "GET",
@@ -506,6 +529,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM, RESP, ASIS, GER (consulta global del distributivo); JEFE solo servidores de sus unidades.",
@@ -518,7 +542,7 @@
     "prioridad": "P2",
     "incompatibilidad": "Jefes pierden la consulta de servidores de otras unidades.",
     "aclaracion": "A-06",
-    "fuente": "src/modules/servidores/servidores.routes.js:18"
+    "fuente": "src/modules/servidores/servidores.routes.js:20"
   },
   {
     "metodo": "POST",
@@ -528,9 +552,10 @@
       "requireCargo"
     ],
     "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
-    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "control_objeto_estado": "Sin control de objeto adicional; participa en la serialización de identificaciones (identificaciones.js) al crear o cambiar la cédula (01B.1, O-02/O-03)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (sin decisión específica; ¿incluir RESP? A-05).",
@@ -542,7 +567,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": "A-05",
-    "fuente": "src/modules/servidores/servidores.routes.js:86"
+    "fuente": "src/modules/servidores/servidores.routes.js:88"
   },
   {
     "metodo": "GET",
@@ -555,6 +580,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
@@ -566,7 +592,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": "A-05",
-    "fuente": "src/modules/servidores/servidores.routes.js:314"
+    "fuente": "src/modules/servidores/servidores.routes.js:320"
   },
   {
     "metodo": "PUT",
@@ -576,9 +602,10 @@
       "requireCargo"
     ],
     "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
-    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
+    "control_objeto_estado": "Sin control de objeto adicional; participa en la serialización de identificaciones (identificaciones.js) al crear o cambiar la cédula (01B.1, O-02/O-03)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
@@ -590,7 +617,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": "A-05",
-    "fuente": "src/modules/servidores/servidores.routes.js:373"
+    "fuente": "src/modules/servidores/servidores.routes.js:379"
   },
   {
     "metodo": "PATCH",
@@ -599,14 +626,21 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
-    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Atómico: firmantes vinculados (misma cédula) bloqueados junto al actor y sometidos a la misma jerarquía; si alguno es propio o de rango igual/superior, 403 sin cambiar ninguna cuenta; vínculo verificado tras el bloqueo; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-12"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "pruebas": [
+      "regresion/administracion",
+      "regresion/autorizacion",
+      "regresion/concurrencia",
+      "regresion/jerarquia-configuracion",
+      "regresion/cuentas-vinculadas"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP (cuentas de servidores, D-02). Nunca restablece cuentas de FIRMANTE de rango igual o superior (D-01). Credencial no predecible (D-08).",
     "decisiones": [
       "D-01",
@@ -614,12 +648,14 @@
       "D-08",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P0",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
+    "fase_implementacion": "01B.1",
+    "residual": "D-05: no revoca sesiones previas. D-08: clave elegida por el operador; cambio obligatorio no aplicado en backend.",
+    "prioridad": "P1",
     "incompatibilidad": "ASIS pierde el restablecimiento de claves de servidores. Deja de propagarse en silencio a la cuenta de firmante con la misma cédula.",
     "aclaracion": "A-02",
-    "fuente": "src/modules/servidores/servidores.routes.js:618"
+    "fuente": "src/modules/servidores/servidores.routes.js:641"
   },
   {
     "metodo": "PATCH",
@@ -632,6 +668,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ADM, RESP (propuesta: la baja deshabilita la cuenta; D-02).",
@@ -644,7 +681,7 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS pierde dar de baja o reactivar servidores (si se confirma A-05).",
     "aclaracion": "A-05",
-    "fuente": "src/modules/servidores/servidores.routes.js"
+    "fuente": "src/modules/servidores/servidores.routes.js:654"
   },
   {
     "metodo": "GET",
@@ -658,6 +695,7 @@
     "hallazgos": [
       "SEC-10"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que GET /acciones/:id (autorización por recurso, D-07; SEC-10).",
@@ -685,6 +723,7 @@
     "hallazgos": [
       "SEC-10"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que GET /acciones/:id.",
@@ -710,6 +749,7 @@
     "control_objeto_estado": "Certificado propio (token)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Sesión propia (sin cambios; con revalidación D-05).",
@@ -733,6 +773,7 @@
     "control_objeto_estado": "Propio (token / resolverServidorPropio)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Sesión propia.",
@@ -760,6 +801,7 @@
       "SEC-08",
       "SEC-04"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Firmante con el cargo VIGENTE en BD (no el del token) y su turno de firma (SEC-04).",
@@ -783,6 +825,7 @@
     "control_objeto_estado": "Propias (resolverServidorPropio)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Propias.",
@@ -806,6 +849,7 @@
     "control_objeto_estado": "Propia (resolverServidorPropio); solo PENDIENTE",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Propia, PENDIENTE.",
@@ -829,6 +873,7 @@
     "control_objeto_estado": "Conteos globales de acciones por estado",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM, RESP, ASIS, GER: indicadores globales. JEFE: sus unidades. SRV: sin acceso.",
@@ -854,6 +899,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "comprobado",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autenticacion"
     ],
@@ -879,6 +925,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -902,6 +949,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -925,6 +973,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -949,6 +998,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
@@ -972,6 +1022,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -995,6 +1046,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -1018,6 +1070,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -1041,6 +1094,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -1064,6 +1118,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -1087,6 +1142,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -1113,6 +1169,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
@@ -1134,90 +1191,105 @@
     "ruta": "/api/firmantes/uath",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Lista firmantes de cargos UATH/jefaturas con cédula (comentario del código: 'SOLO ADMIN')",
-    "clasificacion": "actual",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Lista firmantes de cargos UATH/jefaturas",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/administracion",
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-01",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.1",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden el listado de cuentas de firmantes.",
     "aclaracion": null,
-    "fuente": "src/modules/firmantes/firmantes.routes.js:16"
+    "fuente": "src/modules/firmantes/firmantes.routes.js:23"
   },
   {
     "metodo": "POST",
     "ruta": "/api/firmantes/uath",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Crea firmante con cargo elegido (incluye ADMINISTRADOR DEL SISTEMA) y clave elegida",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Cargo privilegiado (ADM, RESP, Gerente, Asistente UATH y equivalentes) solo si el actor es ADM; jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); hash fuera de la transacción; clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-02",
       "SEC-08"
     ],
     "pruebas": [
+      "regresion/administracion",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02"
+      "regresion/concurrencia",
+      "regresion/jerarquia-configuracion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP. Solo ADM asigna cargos administrativos privilegiados. Clave inicial no predecible (D-08).",
     "decisiones": [
       "D-01",
       "D-08",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
+    "fase_implementacion": "01B.1",
+    "residual": "D-08: clave inicial elegida por el operador (no aleatoria).",
+    "prioridad": "P2",
     "incompatibilidad": "ASIS y jefes pierden el alta de firmantes. RESP no puede crear cuentas con cargo privilegiado.",
     "aclaracion": "A-02",
-    "fuente": "src/modules/firmantes/firmantes.routes.js:17"
+    "fuente": "src/modules/firmantes/firmantes.routes.js:24"
   },
   {
     "metodo": "PUT",
     "ruta": "/api/firmantes/:id",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Cualquier firmante, incluido el propio: nombre, activo, cargo (incluye ADMINISTRADOR DEL SISTEMA)",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada: ADM sobre cualquier otra; RESP solo rango inferior (no ADM, RESP ni Gerente); sin cambio de cargo/estado propio; cargos privilegiados solo por ADM; jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-02",
       "SEC-08"
     ],
     "pruebas": [
+      "regresion/administracion",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02"
+      "regresion/concurrencia",
+      "regresion/jerarquia-configuracion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP. Nadie modifica su propio cargo ni estado (autoescalada). RESP no modifica cuentas de rango superior. Solo ADM asigna cargos privilegiados. El cambio revoca las sesiones del afectado (D-05).",
     "decisiones": [
       "D-01",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P0",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
+    "fase_implementacion": "01B.1",
+    "residual": "D-05: desactivar o cambiar el cargo no revoca las sesiones previas del afectado (SEC-08).",
+    "prioridad": "P1",
     "incompatibilidad": "ASIS y jefes pierden la edición de firmantes. RESP pierde la edición de cuentas superiores y la asignación de cargos privilegiados.",
     "aclaracion": "A-02",
-    "fuente": "src/modules/firmantes/firmantes.routes.js:19"
+    "fuente": "src/modules/firmantes/firmantes.routes.js:25"
   },
   {
     "metodo": "PATCH",
@@ -1226,26 +1298,34 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
-    "control_objeto_estado": "Cualquier firmante; fija debe_cambiar_password",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada (RESP solo rango inferior; nunca la propia); jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); fija debe_cambiar_password",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-12"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "pruebas": [
+      "regresion/administracion",
+      "regresion/autorizacion",
+      "regresion/concurrencia",
+      "regresion/jerarquia-configuracion"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM; RESP solo sobre cuentas de rango inferior. Nunca la propia por esta vía. Revoca sesiones (D-05); clave no predecible (D-08).",
     "decisiones": [
       "D-01",
       "D-05",
       "D-08"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P0",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
+    "fase_implementacion": "01B.1",
+    "residual": "D-05: no revoca sesiones previas del afectado. D-08: clave elegida por el operador; el cambio obligatorio no se aplica en backend (N-05).",
+    "prioridad": "P1",
     "incompatibilidad": "ASIS pierde el restablecimiento de claves de firmantes. RESP pierde el de cuentas superiores (admin).",
     "aclaracion": "A-02",
-    "fuente": "src/modules/firmantes/firmantes.routes.js"
+    "fuente": "src/modules/firmantes/firmantes.routes.js:26"
   },
   {
     "metodo": "POST",
@@ -1255,23 +1335,29 @@
       "requireCargo",
       "multer"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
-    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
-    "clasificacion": "actual",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Archivo analizado antes de abrir la transacción; staging + sync_distributivo atómicos (no escribe cuentas); bloqueo global de identificaciones (identificaciones.js): cédulas y vínculos estables hasta el COMMIT",
+    "clasificacion": "comprobado",
     "hallazgos": [],
-    "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/administracion",
+      "regresion/autorizacion",
+      "regresion/importaciones"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.1",
+    "prioridad": null,
     "incompatibilidad": "ASIS pierde la importación del distributivo (hoy requireCargo ASISTENTE_UATH).",
     "aclaracion": null,
-    "fuente": "src/modules/distributivo/distributivo.routes.js:30"
+    "fuente": "src/modules/distributivo/distributivo.routes.js:38"
   },
   {
     "metodo": "GET",
@@ -1285,6 +1371,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
     "politica_objetivo": "Destinatarios: titulares VIGENTES del cargo. SSE revalidado al conectar y cerrado ante revocación (D-05).",
@@ -1311,6 +1398,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Titulares vigentes del cargo (cargo de BD, no del token).",
@@ -1337,6 +1425,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Titulares vigentes del cargo.",
@@ -1363,6 +1452,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Titulares vigentes del cargo destinatario.",
@@ -1387,6 +1477,7 @@
     "control_objeto_estado": "Propias (resolverServidorPropio)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
     "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
@@ -1410,6 +1501,7 @@
     "control_objeto_estado": "Propias",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -1433,6 +1525,7 @@
     "control_objeto_estado": "Propias",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -1456,6 +1549,7 @@
     "control_objeto_estado": "Propias",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -1474,90 +1568,106 @@
     "ruta": "/api/permisos/usuarios-servidor",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Todas las cuentas de servidor (sin alcance)",
-    "clasificacion": "actual",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Todas las cuentas de servidor",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/administracion",
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.1",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden el listado de cuentas de servidores.",
     "aclaracion": null,
-    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:12"
+    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:31"
   },
   {
     "metodo": "POST",
     "ruta": "/api/permisos/usuarios-servidor",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Cualquier servidor sin cuenta; clave elegida",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Servidor sin cuenta; la cuenta de firmante vinculada (misma cédula) se somete a la jerarquía; respuesta sin hash; clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-02",
       "SEC-08"
     ],
     "pruebas": [
+      "regresion/administracion",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02"
+      "regresion/cuentas-vinculadas",
+      "regresion/concurrencia"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP. Credencial no predecible (D-08).",
     "decisiones": [
       "D-02",
       "D-08",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
+    "fase_implementacion": "01B.1",
+    "residual": "D-08: clave inicial elegida por el operador.",
+    "prioridad": "P2",
     "incompatibilidad": "ASIS y jefes pierden el alta de cuentas.",
     "aclaracion": "A-09",
-    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:141"
+    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:162"
   },
   {
     "metodo": "PUT",
     "ruta": "/api/permisos/usuarios-servidor/:id",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Cualquier cuenta: activo",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Estado de la cuenta de servidor; la cuenta de firmante vinculada se somete a la jerarquía (complemento del PO); respuesta con columnas explícitas (sin password_hash); cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-02",
       "SEC-08"
     ],
     "pruebas": [
+      "regresion/administracion",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02"
+      "regresion/jerarquia-configuracion",
+      "regresion/cuentas-vinculadas",
+      "regresion/concurrencia"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP. Desactivar revoca las sesiones (D-05).",
     "decisiones": [
       "D-02",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
+    "fase_implementacion": "01B.1",
+    "residual": "D-05: desactivar la cuenta no revoca las sesiones previas del servidor (SEC-08).",
     "prioridad": "P1",
     "incompatibilidad": "ASIS y jefes pierden la activación de cuentas.",
     "aclaracion": null,
-    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:187"
+    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:223"
   },
   {
     "metodo": "GET",
@@ -1572,6 +1682,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "vulnerabilidades/sec-08"
     ],
@@ -1587,67 +1698,75 @@
     "prioridad": "P2",
     "incompatibilidad": "Jefes, GER y ASIS dejan de consultar saldos ajenos (ASIS: A-04).",
     "aclaracion": "A-04",
-    "fuente": "src/modules/permisos/saldos.routes.js:17"
+    "fuente": "src/modules/permisos/saldos.routes.js:31"
   },
   {
     "metodo": "POST",
     "ruta": "/api/permisos/saldos",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Cualquier servidor; tope por régimen",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Cualquier servidor; tope por régimen; auditoría; atómico",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-02",
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/administracion",
+      "regresion/autorizacion",
+      "regresion/concurrencia"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.1",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden la inicialización de saldos.",
     "aclaracion": null,
-    "fuente": "src/modules/permisos/saldos.routes.js:66"
+    "fuente": "src/modules/permisos/saldos.routes.js:83"
   },
   {
     "metodo": "PUT",
     "ruta": "/api/permisos/saldos/:id",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Cualquier saldo; tope por régimen",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Cualquier saldo (fila bloqueada); tope por régimen; movimiento AJUSTE; atómico",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-02",
       "SEC-08"
     ],
     "pruebas": [
+      "regresion/administracion",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02",
-      "vulnerabilidades/sec-08"
+      "regresion/concurrencia"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.1",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden la corrección de saldos.",
     "aclaracion": null,
-    "fuente": "src/modules/permisos/saldos.routes.js:129"
+    "fuente": "src/modules/permisos/saldos.routes.js:146"
   },
   {
     "metodo": "GET",
@@ -1662,6 +1781,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
       "vulnerabilidades/sec-08"
@@ -1676,7 +1796,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/saldos.routes.js:234"
+    "fuente": "src/modules/permisos/saldos.routes.js:240"
   },
   {
     "metodo": "GET",
@@ -1691,6 +1811,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "FIRM propio.",
@@ -1702,7 +1823,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/saldos.routes.js:257"
+    "fuente": "src/modules/permisos/saldos.routes.js:263"
   },
   {
     "metodo": "GET",
@@ -1717,6 +1838,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM, RESP, ASIS, GER (consulta global). JEFE: sus unidades.",
@@ -1729,7 +1851,7 @@
     "prioridad": "P3",
     "incompatibilidad": "Los jefes pierden la vista de todas las unidades y jefaturas.",
     "aclaracion": "A-06",
-    "fuente": "src/modules/permisos/jefes.routes.js:16"
+    "fuente": "src/modules/permisos/jefes.routes.js:42"
   },
   {
     "metodo": "POST",
@@ -1738,23 +1860,28 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
-    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
-    "clasificacion": "actual",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+equivalentes), RESPONSABLE_UATH + admin; jefatura solo ADM/RESP",
+    "control_objeto_estado": "Con jefatura (jefe_id/jefe_superior_id): solo ADM o RESP según el cargo vigente; sin jefatura: también ASIS y equivalentes (decisión del PO)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
-    "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/administracion",
+      "regresion/autorizacion"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP (o ASIS sin jefatura) por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP si asigna jefatura (D-03). Crear una unidad sin jefatura: A-05.",
     "decisiones": [
       "D-03",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.1",
+    "prioridad": null,
     "incompatibilidad": "ASIS pierde crear unidades con jefe o jefe superior.",
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:47"
+    "fuente": "src/modules/permisos/jefes.routes.js:78"
   },
   {
     "metodo": "POST",
@@ -1767,6 +1894,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "Propuesta: ADM, RESP (cambia el jefe efectivo del servidor).",
@@ -1779,7 +1907,7 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS pierde mover servidores entre unidades (si se confirma A-05).",
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:143"
+    "fuente": "src/modules/permisos/jefes.routes.js:155"
   },
   {
     "metodo": "GET",
@@ -1794,6 +1922,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM, RESP, ASIS, GER; JEFE solo sus unidades.",
@@ -1806,7 +1935,7 @@
     "prioridad": "P2",
     "incompatibilidad": "Los jefes pierden la consulta de otras unidades.",
     "aclaracion": "A-06",
-    "fuente": "src/modules/permisos/jefes.routes.js:266"
+    "fuente": "src/modules/permisos/jefes.routes.js:278"
   },
   {
     "metodo": "PATCH",
@@ -1819,6 +1948,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
@@ -1830,7 +1960,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:304"
+    "fuente": "src/modules/permisos/jefes.routes.js:316"
   },
   {
     "metodo": "PATCH",
@@ -1843,6 +1973,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "Propuesta: ADM, RESP (altera la cadena de aprobación; D-03).",
@@ -1855,7 +1986,7 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS pierde la operación (si se confirma A-05).",
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:353"
+    "fuente": "src/modules/permisos/jefes.routes.js:365"
   },
   {
     "metodo": "PATCH",
@@ -1868,6 +1999,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "Propuesta: ADM, RESP (derecho anual de vacaciones; D-02).",
@@ -1880,70 +2012,77 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS pierde la personalización de días (si se confirma A-05).",
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:394"
+    "fuente": "src/modules/permisos/jefes.routes.js:406"
   },
   {
     "metodo": "PUT",
     "ruta": "/api/permisos/jefes/:unidadId",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Cualquier unidad: jefe_id y jefe_superior_id",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Unidad bloqueada: jefe_id y jefe_superior_id (firmantes existentes, bloqueados)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-02",
       "SEC-08"
     ],
     "pruebas": [
+      "regresion/administracion",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02"
+      "regresion/concurrencia"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-03",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.1",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden la reasignación de jefaturas.",
     "aclaracion": null,
-    "fuente": "src/modules/permisos/jefes.routes.js:438"
+    "fuente": "src/modules/permisos/jefes.routes.js:453"
   },
   {
     "metodo": "POST",
     "ruta": "/api/permisos/jefes-firmante",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Crea JEFE DE AREA con clave elegida y lo asigna a cualquier unidad",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Crea JEFE DE AREA (cargo no privilegiado) y lo asigna a la unidad, atómico (unidad inexistente → 404 sin alta); clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-02",
       "SEC-08"
     ],
     "pruebas": [
+      "regresion/administracion",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02"
+      "regresion/concurrencia"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP. Clave inicial no predecible (D-08).",
     "decisiones": [
       "D-03",
       "D-08",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
+    "fase_implementacion": "01B.1",
+    "residual": "D-08: clave inicial elegida por el operador.",
+    "prioridad": "P2",
     "incompatibilidad": "ASIS y jefes pierden el alta de jefes.",
     "aclaracion": "A-09",
-    "fuente": "src/modules/permisos/jefes.routes.js:470"
+    "fuente": "src/modules/permisos/jefes.routes.js:498"
   },
   {
     "metodo": "GET",
@@ -1958,6 +2097,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ASIS y equivalentes + ADM, coherente con descartar.",
@@ -1970,7 +2110,7 @@
     "prioridad": "P3",
     "incompatibilidad": "Los jefes pierden la herramienta.",
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:563"
+    "fuente": "src/modules/permisos/jefes.routes.js:575"
   },
   {
     "metodo": "POST",
@@ -1983,6 +2123,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
@@ -1994,7 +2135,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:598"
+    "fuente": "src/modules/permisos/jefes.routes.js:610"
   },
   {
     "metodo": "GET",
@@ -2009,6 +2150,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "vulnerabilidades/sec-08"
     ],
@@ -2038,6 +2180,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "SRV propio (unidad vigente en BD, no la del token).",
@@ -2064,6 +2207,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
@@ -2092,6 +2236,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "FIRM propio.",
@@ -2119,6 +2264,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "FIRM propio.",
@@ -2145,6 +2291,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "FIRM dueño, PENDIENTE.",
@@ -2171,6 +2318,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
@@ -2199,6 +2347,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
@@ -2224,6 +2373,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
@@ -2249,6 +2399,7 @@
     "hallazgos": [
       "SEC-01"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Según el consumidor (A-07); como mínimo, datos estrictamente necesarios.",
@@ -2276,6 +2427,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
     "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
@@ -2302,6 +2454,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
     "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
@@ -2328,6 +2481,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -2354,6 +2508,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -2379,6 +2534,7 @@
     "hallazgos": [
       "N-02"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Exclusivamente el destinatario.",
@@ -2406,6 +2562,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -2432,6 +2589,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -2458,6 +2616,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -2484,6 +2643,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -2510,6 +2670,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Destinatario.",
@@ -2536,6 +2697,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM, RESP, ASIS: global (supuesto A-04). JEFE: sus unidades. GER: asignadas y propias.",
@@ -2563,6 +2725,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "SRV propio.",
@@ -2589,6 +2752,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "SRV propio (unidad vigente en BD).",
@@ -2615,6 +2779,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
@@ -2643,6 +2808,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "FIRM propio.",
@@ -2669,6 +2835,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "FIRM propio.",
@@ -2695,6 +2862,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "FIRM dueño, no APROBADO.",
@@ -2721,6 +2889,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Quien corresponda a la etapa (jefe, GER, UATH asignados).",
@@ -2747,6 +2916,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
       "vulnerabilidades/sec-08"
@@ -2777,6 +2947,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que el reporte (GER: propias + participación; nunca PDF ajenos).",
@@ -2804,6 +2975,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Solo quien corresponde a la etapa; la consulta global de GER no concede aprobación.",
@@ -2829,6 +3001,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
@@ -2858,6 +3031,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Jefe asignado, PENDIENTE_JEFE.",
@@ -2884,6 +3058,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Gerente/superior asignado, distinto del jefe.",
@@ -2910,6 +3085,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "UATH asignado, distinto de pasos previos.",
@@ -2933,6 +3109,7 @@
     "control_objeto_estado": "Igual que pdf-vacacion",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que pdf-vacacion (GER: propias o con participación).",
@@ -2958,10 +3135,11 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "comprobado",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02",
-      "vulnerabilidades/sec-08"
+      "vulnerabilidades/sec-08",
+      "regresion/administracion"
     ],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
@@ -2986,6 +3164,7 @@
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
@@ -3004,29 +3183,36 @@
     "ruta": "/api/distributivo/import-posicional",
     "cadena": [
       "requireAuth",
-      "requireFirmante",
+      "requireCargo",
       "multer"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Actualiza datos de servidores y correos de firmantes desde Excel",
-    "clasificacion": "vulnerable",
-    "hallazgos": [
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Archivo analizado antes de abrir la transacción; correos de servidor y firmante; filas de cuentas que el actor no puede administrar (propia o rango igual/superior) se omiten completas (omitidos_por_jerarquia); configuración no verificable → 403 al RESP; bloqueo global de identificaciones (identificaciones.js): cédulas y vínculos estables hasta el COMMIT",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-02",
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/administracion",
+      "regresion/autorizacion",
+      "regresion/importaciones",
+      "regresion/concurrencia"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.1",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden la importación posicional (hoy cualquier FIRMANTE).",
     "aclaracion": null,
-    "fuente": "src/modules/distributivo/distributivo-posicional.routes.js:58"
+    "fuente": "src/modules/distributivo/distributivo-posicional.routes.js:67"
   },
   {
     "metodo": "GET",
@@ -3041,6 +3227,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM, RESP, ASIS, GER: consulta global (cargo vigente). JEFE: sus unidades. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
@@ -3068,6 +3255,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que el listado. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
@@ -3095,6 +3283,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que el listado. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
@@ -3122,6 +3311,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "SRV propio.",
@@ -3148,9 +3338,10 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02"
+      "regresion/administracion"
     ],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM, RESP, ASIS, GER (lectura global); JEFE sus unidades. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
@@ -3178,6 +3369,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Escritura: ADM, RESP, ASIS (cargo vigente); JEFE sus unidades. GER solo como jefe de sus unidades (la consulta global no concede escritura).",
@@ -3204,6 +3396,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que crear.",
@@ -3230,6 +3423,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Igual que crear.",
@@ -3253,6 +3447,7 @@
     "control_objeto_estado": "Propio (tipo y id del token)",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Propio.",
@@ -3276,6 +3471,7 @@
     "control_objeto_estado": "Propio",
     "clasificacion": "actual",
     "hallazgos": [],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "Propio.",
@@ -3302,11 +3498,12 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autenticacion",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-02",
-      "vulnerabilidades/sec-08"
+      "vulnerabilidades/sec-08",
+      "regresion/administracion"
     ],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM vigente (revalidado; D-05).",
@@ -3333,6 +3530,7 @@
     "hallazgos": [
       "SEC-08"
     ],
+    "hallazgos_corregidos": [],
     "pruebas": [],
     "revalidacion_actual": "no: confía en los claims del token (8 h)",
     "politica_objetivo": "ADM vigente.",

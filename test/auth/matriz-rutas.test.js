@@ -7,12 +7,14 @@
 //   - POLÍTICA OBJETIVO aprobada por el PO (D-01…D-08): politica_objetivo,
 //     decisiones, aclaracion (A-xx) e incompatibilidad funcional;
 //   - ESTADO DE IMPLEMENTACIÓN: conformidad (conforme | parcial |
-//     no-conforme), implementacion y prioridad.
+//     no-conforme), implementacion (no-requerida | implementada | parcial |
+//     pendiente), fase_implementacion, residual y prioridad.
 // Esta prueba, sin BD:
 // 1. Exige que la matriz cubra exactamente las rutas que monta src/app.js.
 // 2. Fija la cadena de middlewares de cada endpoint CONFORME con la
-//    política objetivo: cambiarla obliga a revisar la matriz. En los no
-//    conformes no se fija, porque su implementación debe cambiarla.
+//    política objetivo o con una corrección ya implementada (01B.1):
+//    cambiarla obliga a revisar la matriz. En los pendientes no se fija,
+//    porque su implementación debe cambiarla.
 // 3. Verifica la coherencia entre los tres ejes y la separación entre
 //    regresiones legítimas y caracterización de vulnerabilidades.
 import "../support/aislamiento.js";
@@ -30,6 +32,17 @@ const clave = (r) => `${r.metodo} ${r.ruta}`;
 const CLASIFICACIONES = new Set(["comprobado", "actual", "vulnerable"]);
 const CONFORMIDAD = new Set(["conforme", "parcial", "no-conforme"]);
 const PRIORIDAD = /^P[0-3]$/;
+// Estado de implementación admitido para cada conformidad. `implementada` y
+// `parcial` (01B.1 en adelante) exigen la fase y evidencia de regresión;
+// `parcial` además exige el residual que depende de otra fase (D-05/D-08).
+const IMPLEMENTACION = {
+  conforme: new Set(["no-requerida", "implementada"]),
+  parcial: new Set(["pendiente", "parcial"]),
+  "no-conforme": new Set(["pendiente"]),
+};
+// Hallazgos corregidos: no pueden seguir abiertos en ninguna entrada ni
+// conservar caracterizaciones en vulnerabilidades/.
+const CORREGIDOS = new Set(["SEC-02", "SEC-12"]);
 const inventario = await inventarioRutas();
 
 test("inventario: rutas únicas, sin middlewares a nivel de router ni anónimos sin identificar", () => {
@@ -56,9 +69,10 @@ test("toda ruta salvo el login exige requireAuth como primer control de acceso",
   }
 });
 
-test("cadena de autorización fijada para los endpoints conformes con la política objetivo", () => {
+test("cadena de autorización fijada para los endpoints conformes o con corrección implementada", () => {
   const actual = new Map(inventario.map((r) => [clave(r), r.cadena]));
-  for (const m of matriz.filter((x) => x.conformidad === "conforme")) {
+  const fijada = (x) => x.conformidad === "conforme" || ["implementada", "parcial"].includes(x.implementacion);
+  for (const m of matriz.filter(fijada)) {
     assert.deepEqual(actual.get(clave(m)), m.cadena, `${clave(m)}: la cadena cambió; actualizar la matriz`);
   }
 });
@@ -81,7 +95,15 @@ test("cada entrada distingue comportamiento actual, política objetivo e impleme
     assert.ok(m.aclaracion === null || /^A-\d{2}$/.test(m.aclaracion), k);
     // Estado de implementación
     assert.ok(CONFORMIDAD.has(m.conformidad), k);
-    assert.equal(m.implementacion, m.conformidad === "conforme" ? "no-requerida" : "pendiente", k);
+    assert.ok(IMPLEMENTACION[m.conformidad].has(m.implementacion), `${k}: ${m.conformidad}/${m.implementacion}`);
+    if (["implementada", "parcial"].includes(m.implementacion)) {
+      assert.match(m.fase_implementacion ?? "", /^\d{2}[A-Z]\.\d+$/, `${k}: fase de implementación`);
+      assert.equal(m.clasificacion, "comprobado", `${k}: implementado sin regresión`);
+    }
+    if (m.implementacion === "parcial") assert.ok(m.residual, `${k}: parcial sin residual documentado`);
+    assert.ok(Array.isArray(m.hallazgos_corregidos), k);
+    for (const h of m.hallazgos_corregidos) assert.ok(!m.hallazgos.includes(h), `${k}: ${h} abierto y corregido a la vez`);
+    for (const h of m.hallazgos) assert.ok(!CORREGIDOS.has(h), `${k}: ${h} figura abierto pero está corregido`);
     if (m.conformidad === "conforme") assert.equal(m.prioridad, null, k);
     else assert.match(m.prioridad ?? "", PRIORIDAD, `${k}: brecha sin prioridad`);
     for (const p of m.pruebas) {
@@ -95,7 +117,12 @@ test("separación: caracterización de vulnerabilidades y regresión legítima n
   const titulos = (archivo) =>
     [...fs.readFileSync(archivo, "utf8").matchAll(/\btest\(\s*"([^"]+)"/g)].map((m) => m[1]);
   const vulns = fs.readdirSync(path.join(DIR, "vulnerabilidades")).filter((f) => f.endsWith(".test.js"));
-  assert.ok(vulns.length >= 3);
+  // 01B.1: SEC-02 y SEC-12 corregidas (sus caracterizaciones se sustituyeron
+  // por regresiones); siguen abiertas SEC-03 y SEC-08.
+  assert.ok(vulns.length >= 1);
+  for (const f of vulns) {
+    for (const h of CORREGIDOS) assert.ok(!f.startsWith(h.toLowerCase()), `${f}: caracterización de un hallazgo corregido`);
+  }
   for (const f of vulns) {
     const texto = fs.readFileSync(path.join(DIR, "vulnerabilidades", f), "utf8");
     assert.match(texto, /CARACTERIZACIÓN DE VULNERABILIDAD/, f);

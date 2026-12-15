@@ -3,8 +3,9 @@
 // privilegios administrativos, propiedad del recurso, estado de la entidad
 // y efecto de los cambios de cargo/estado en los controles que consultan la
 // BD. Solo se afirma comportamiento correcto por sí mismo. Las
-// vulnerabilidades (SEC-02, SEC-03, SEC-08) se caracterizan aparte, en
-// test/auth/vulnerabilidades/.
+// vulnerabilidades pendientes (SEC-03, SEC-08) se caracterizan aparte, en
+// test/auth/vulnerabilidades/; SEC-02 y SEC-12, corregidas en 01B.1, tienen
+// su regresión de seguridad en regresion/administracion.test.js.
 import "../../support/aislamiento.js";
 
 import { describe, test, before, after } from "node:test";
@@ -47,33 +48,44 @@ describe("02C.1 autorización — regresión", () => {
     assert.equal(await status("GET", R.soloServidor, t.admin), 403);
   });
 
-  test("servidor: sin acceso a escrituras administrativas protegidas con requireFirmante", { skip: sinPg }, async () => {
+  test("servidor: 403 exacto en todas las escrituras administrativas y ningún efecto sobre los recursos existentes (I-04/N-01)", { skip: sinPg }, async () => {
+    // Recursos EXISTENTES de referencia (no IDs supuestos).
+    const saldo = (await e.sql("SELECT id, horas_totales, horas_usadas FROM core.saldo_permiso WHERE servidor_id = $1", [ID.servidor3.servidorId])).rows[0];
+    const cuenta = (await e.sql("SELECT id, activo FROM core.usuario_servidor WHERE servidor_id = $1", [ID.servidor3.servidorId])).rows[0];
+    const sinCuenta = (await e.sql(
+      `INSERT INTO core.servidor (numero_identificacion, nombres, estado_servidor, origen, email, fecha_ingreso, dias_vacacion_anual, activo)
+       VALUES ('9999999943', 'SERVIDOR FICTICIO SIN CUENTA C', 'ACTIVO', 'manual', 'sincuenta-c@sith.test', '2024-01-02', 30, true) RETURNING id`,
+    )).rows[0];
+    const foto = async () => ({
+      firmantes: (await e.sql("SELECT id, activo, cargo_id, password_hash FROM core.firmante ORDER BY id")).rows,
+      cuentas: (await e.sql("SELECT id, servidor_id, activo, password_hash FROM core.usuario_servidor ORDER BY id")).rows,
+      saldos: (await e.sql("SELECT id, horas_totales, horas_usadas FROM core.saldo_permiso ORDER BY id")).rows,
+      movimientos: (await e.sql("SELECT count(*)::int AS n FROM core.permiso_movimiento")).rows[0].n,
+      unidades: (await e.sql("SELECT id, jefe_id, jefe_superior_id FROM core.unidad_organica ORDER BY id")).rows,
+    });
+    const antes = await foto();
     const intentos = [
       ["PUT", `/api/firmantes/${ID.asistente.id}`, { activo: false }],
       ["POST", "/api/firmantes/uath", { cedula: "9999999990", nombre: "X FICTICIO", password: "Ficticia#9", cargo: "JEFE DE AREA" }],
-      ["PUT", "/api/permisos/saldos/1", { horas_totales: 1, horas_usadas: 0 }],
-      ["PUT", "/api/permisos/usuarios-servidor/1", { activo: false }],
-      ["POST", "/api/permisos/usuarios-servidor", { servidor_id: ID.servidor1.servidorId, password: "Ficticia#9" }],
+      ["PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, { password: "Ficticia#9" }],
+      ["PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, { password: "Ficticia#9" }],
+      ["PUT", `/api/permisos/saldos/${saldo.id}`, { horas_totales: 1, horas_usadas: 0 }],
+      ["POST", "/api/permisos/saldos", { servidor_id: ID.servidor3.servidorId, dias: 5 }],
+      ["PUT", `/api/permisos/usuarios-servidor/${cuenta.id}`, { activo: false }],
+      ["POST", "/api/permisos/usuarios-servidor", { servidor_id: sinCuenta.id, password: "Ficticia#9" }],
       ["POST", "/api/auth/crear-cuentas-masivo", {}],
       ["PUT", `/api/permisos/jefes/${UNIDAD.ENFERMERIA}`, { jefe_id: null }],
       ["POST", "/api/permisos/jefes-firmante", { cedula: "9999999990", nombre: "X", password: "Ficticia#9", unidad_organica_id: UNIDAD.ENFERMERIA }],
+      ["POST", "/api/permisos/unidades-organicas", { nombre: "UNIDAD FICTICIA DE SERVIDOR" }],
+      ["POST", "/api/distributivo/import", {}],
+      ["POST", "/api/distributivo/import-posicional", {}],
     ];
-    // Hoy (requireFirmante) la denegación es 403. Se afirma "denegado y sin
-    // efecto", no el código exacto: con requireCargo una sesión de servidor
-    // recibe 500 (observación N-01), y la corrección de SEC-02 no debe
-    // romper esta regresión.
     for (const [m, ruta, body] of intentos) {
-      const s = await status(m, ruta, t.servidor1, body);
-      assert.ok(s === 403 || s === 401 || s === 500, `${m} ${ruta}: ${s}`);
+      assert.equal(await status(m, ruta, t.servidor1, body), 403, `${m} ${ruta}`);
     }
-    const firm = await e.sql("SELECT activo FROM core.firmante WHERE id = $1", [ID.asistente.id]);
-    assert.equal(firm.rows[0].activo, true);
-    const nuevos = await e.sql("SELECT count(*)::int AS n FROM core.firmante WHERE numero_identificacion = '9999999990'");
-    assert.equal(nuevos.rows[0].n, 0);
-    const jefe = await e.sql("SELECT jefe_id FROM core.unidad_organica WHERE id = $1", [UNIDAD.ENFERMERIA]);
-    assert.equal(jefe.rows[0].jefe_id, ID.director.id);
-    const saldo = await e.sql("SELECT horas_totales FROM core.saldo_permiso WHERE id = 1");
-    assert.notEqual(Number(saldo.rows[0]?.horas_totales ?? 120), 1);
+    assert.deepEqual(await foto(), antes, "ninguna escritura tuvo efecto");
+    const unidad = await e.sql("SELECT count(*)::int AS n FROM core.unidad_organica WHERE nombre = 'UNIDAD FICTICIA DE SERVIDOR'");
+    assert.equal(unidad.rows[0].n, 0);
   });
 
   // ── Administrador ────────────────────────────────────────────────────
@@ -115,9 +127,9 @@ describe("02C.1 autorización — regresión", () => {
     assert.equal(await status("GET", R.cargoNumeracion, t.jefeArea), 403);
   });
 
-  test("requireCargo con sesión de servidor: denegado, nunca 2xx", { skip: sinPg }, async () => {
-    const s = await status("GET", R.cargoAsistente, t.servidor1);
-    assert.ok(s >= 400, `obtuvo ${s}`);
+  test("requireCargo con sesión de servidor: 403 exacto, nunca 500 (N-01)", { skip: sinPg }, async () => {
+    assert.equal(await status("GET", R.cargoAsistente, t.servidor1), 403);
+    assert.equal(await status("GET", R.cargoNumeracion, t.servidor1), 403);
   });
 
   test("cambio de cargo en la BD: requireCargo lo aplica de inmediato (retira y concede)", { skip: sinPg }, async () => {

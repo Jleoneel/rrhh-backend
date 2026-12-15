@@ -7,6 +7,8 @@ import {
 } from "../../shared/middleware/auth.middleware.js";
 import { requireCargo } from "../../shared/middleware/requireCargo.middleware.js";
 import { CARGO_IDS } from "../../shared/constants/cargos.js";
+import { requireAdministracionUath } from "../../shared/autorizacion/jerarquiaCuentas.js";
+import { bloquearIdentificaciones } from "../../shared/autorizacion/identificaciones.js";
 
 const router = Router();
 // GET /api/servidores/:cedula/situacion-actual
@@ -165,6 +167,10 @@ router.post(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      // 01B.1: participa en la serialización de identificaciones
+      // (identificaciones.js) — una cédula nueva no puede aparecer mientras
+      // otra operación decide sobre cuentas vinculadas a ella.
+      await bloquearIdentificaciones(client, [numeroIdentificacion]);
 
       const dup = await client.query(
         `SELECT id FROM core.servidor WHERE numero_identificacion = $1 LIMIT 1`,
@@ -442,13 +448,30 @@ router.put(
     try {
       await client.query("BEGIN");
 
+      // 01B.1: participa en la serialización de identificaciones
+      // (identificaciones.js): bloquea la cédula actual y la nueva antes de
+      // cambiarla, para que ninguna operación sobre cuentas vinculadas
+      // decida con un vínculo que está cambiando.
+      const cedulaLeida = (await client.query(
+        `SELECT numero_identificacion FROM core.servidor WHERE id = $1`,
+        [servidorId],
+      )).rows[0]?.numero_identificacion;
+      await bloquearIdentificaciones(client, [numeroIdentificacion, cedulaLeida]);
+
       const servidorR = await client.query(
-        `SELECT id, origen FROM core.servidor WHERE id = $1 FOR UPDATE`,
+        `SELECT id, origen, numero_identificacion FROM core.servidor WHERE id = $1 FOR UPDATE`,
         [servidorId],
       );
       if (!servidorR.rows.length) {
         await client.query("ROLLBACK");
         return res.status(404).json({ message: "Servidor no encontrado" });
+      }
+      if (servidorR.rows[0].numero_identificacion !== cedulaLeida) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({
+          message: "La identificación del servidor cambió durante la operación; no se aplicó ningún cambio. Reintente.",
+          reintentable: true,
+        });
       }
       if (servidorR.rows[0].origen !== "MANUAL") {
         await client.query("ROLLBACK");
@@ -610,15 +633,15 @@ router.put(
 );
 
 // PATCH /api/servidores/:id/reset-password
-// Antes solo pedía requireFirmante: cualquier firmante (cualquier jefe de
-// área, gerente, etc.), no solo UATH, podía resetear la contraseña de
-// cualquier servidor. Restringido a los mismos cargos que ya ven el botón
-// "Resetear contraseña" en el frontend (Sidebar.jsx: esAsistenteUATH ||
-// esResponsableUATH || esAdmin, este último vía bypass de requireCargo).
+// 01B.1 (SEC-12, D-02): las cuentas de servidores las administran solo el
+// Administrador del Sistema y el Responsable UATH (cargo vigente en BD).
+// El Asistente UATH, que antes estaba admitido, podía por esta vía tomar
+// la cuenta de FIRMANTE vinculada de un superior; la jerarquía sobre esa
+// cuenta vinculada se aplica en el controlador.
 router.patch(
   "/:id/reset-password",
   requireAuth,
-  requireCargo([CARGO_IDS.ASISTENTE_UATH, CARGO_IDS.RESPONSABLE_UATH]),
+  requireAdministracionUath,
   resetPasswordServidor,
 );
 

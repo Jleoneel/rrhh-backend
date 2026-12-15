@@ -1,16 +1,22 @@
 import express from "express";
 import multer from "multer";
 import XLSX from "xlsx";
-import { pool } from "../../db.js";
 import { requireAuth } from "../../shared/middleware/auth.middleware.js";
-import { requireCargo } from "../../shared/middleware/requireCargo.middleware.js";
-import { CARGO_IDS } from "../../shared/constants/cargos.js";
+import {
+  exigirActorAdministrativo,
+  requireAdministracionUath,
+} from "../../shared/autorizacion/jerarquiaCuentas.js";
+import {
+  ejecutarAdministrativa,
+  responderError,
+} from "../../shared/autorizacion/transaccionAdministrativa.js";
 import { conManejoErrorMulter } from "../../shared/middleware/manejarErrorMulter.middleware.js";
 
 const router = express.Router();
 // memoryStorage carga el archivo entero en RAM antes de validar nada —
 // sin límite, alguien con acceso a esta ruta (ya restringida a
-// ASISTENTE_UATH) podía tumbar el proceso mandando un archivo gigante.
+// Administrador del Sistema y Responsable UATH) podía tumbar el proceso
+// mandando un archivo gigante.
 // 10MB es generoso para un Excel de texto plano de ~1000 filas.
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -27,19 +33,28 @@ function s(v) {
 // auth: cualquiera, sin login, podía mandar un archivo cualquiera y
 // corromper el roster completo del hospital. Mismo nivel que otras
 // operaciones destructivas de UATH (crear/dar de baja servidor).
+// 01B.1 (D-02): importaciones del distributivo, solo Administrador del
+// Sistema y Responsable UATH (cargo vigente en BD). Antes: Asistente UATH.
 router.post(
   "/import",
   requireAuth,
-  requireCargo([CARGO_IDS.ASISTENTE_UATH]),
+  requireAdministracionUath,
   conManejoErrorMulter(upload.single("file")),
   async (req, res) => {
   if (!req.file) return res.status(400).json({ ok: false, message: "Falta el archivo .xlsx" });
 
-  const client = await pool.connect();
+  // 01B.1 (B-02): el archivo se analiza COMPLETO antes de pedir conexión o
+  // abrir la transacción; la transacción (actor revalidado con su fila
+  // bloqueada → staging → sync) solo contiene las escrituras.
+  let rows;
   try {
     const wb = XLSX.read(req.file.buffer, { type: "buffer" });
     const sheet = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+    rows = sheet ? XLSX.utils.sheet_to_json(sheet, { defval: "" }) : [];
+  } catch {
+    return res.status(400).json({ ok: false, message: "El archivo no es un Excel válido" });
+  }
+  try {
 
     if (!rows.length) return res.status(400).json({ ok: false, message: "El Excel no tiene filas" });
 
@@ -81,7 +96,9 @@ router.post(
 
   estado_servidor: s(r["ESTADO DEL SERVIDOR"]),
 }));
-    await client.query("BEGIN");
+    // sync_distributivo inserta servidores (identificaciones nuevas): bloqueo
+    // global de identificaciones (identificaciones.js).
+    const syncResult = await ejecutarAdministrativa(req, { autorizarActor: exigirActorAdministrativo, identificaciones: "todas" }, async ({ client }) => {
     await client.query("TRUNCATE staging.stg_puestos_excel_raw");
 
     const insertSQL = `
@@ -133,20 +150,17 @@ router.post(
     }
 
     const { rows: syncRows } = await client.query("SELECT core.sync_distributivo() AS result");
-    await client.query("COMMIT");
+    return syncRows[0].result;
+    });
 
     return res.json({
       ok: true,
       message: "Importación completada",
       filas_excel: mapped.length,
-      sync: syncRows[0].result,
+      sync: syncResult,
     });
   } catch (err) {
-    console.error("Error importando distributivo:", err);
-    await client.query("ROLLBACK");
-    return res.status(500).json({ ok: false, message: "Error importando distributivo" });
-  } finally {
-    client.release();
+    return responderError(res, err, "la importación del distributivo");
   }
 });
 

@@ -6,27 +6,23 @@ import {
   resetPasswordFirmante,
 } from "./firmantes.controller.js";
 
-import { requireAuth, requireAdmin, requireFirmante } from "../../shared/middleware/auth.middleware.js";
-import { requireCargo } from "../../shared/middleware/requireCargo.middleware.js";
-import { CARGO_IDS } from "../../shared/constants/cargos.js";
+import { requireAuth } from "../../shared/middleware/auth.middleware.js";
+import { requireAdministracionUath } from "../../shared/autorizacion/jerarquiaCuentas.js";
 
 const router = Router();
 
-// SOLO ADMIN
-router.get("/uath", requireAuth, requireFirmante, listFirmantesUath);
-router.post("/uath", requireAuth,requireFirmante, createFirmanteUath);
-
-router.put("/:id", requireAuth, requireFirmante, updateFirmante);
-// Antes solo pedía requireFirmante: cualquier firmante (cualquier jefe de
-// área, gerente, etc.), no solo UATH, podía resetear la contraseña de
-// cualquier otro firmante. Restringido a los mismos cargos que ya ven el
-// botón "Resetear contraseña" en el frontend (Sidebar.jsx: esAsistenteUATH
-// || esResponsableUATH || esAdmin, este último vía bypass de requireCargo).
-router.patch(
-  "/:id/reset-password",
-  requireAuth,
-  requireCargo([CARGO_IDS.ASISTENTE_UATH, CARGO_IDS.RESPONSABLE_UATH]),
-  resetPasswordFirmante,
-);
+// 01B.1 (SEC-02 / SEC-12, D-01): la administración de firmantes queda
+// reservada al Administrador del Sistema y al Responsable UATH, según el
+// cargo VIGENTE en la BD (requireCargo), no según los claims del token.
+// Antes bastaba requireFirmante (cualquier firmante, p. ej. un jefe de
+// área, podía asignarse el cargo de administrador) y el reset de
+// contraseña admitía al Asistente UATH sobre cualquier cuenta, incluida la
+// del administrador. La jerarquía sobre la cuenta OBJETIVO (cuentas
+// superiores, autoescalada, cargos privilegiados) se aplica en el
+// controlador. El frontend no es un control de seguridad.
+router.get("/uath", requireAuth, requireAdministracionUath, listFirmantesUath);
+router.post("/uath", requireAuth, requireAdministracionUath, createFirmanteUath);
+router.put("/:id", requireAuth, requireAdministracionUath, updateFirmante);
+router.patch("/:id/reset-password", requireAuth, requireAdministracionUath, resetPasswordFirmante);
 
 export default router;

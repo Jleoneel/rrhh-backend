@@ -7,6 +7,32 @@ import {
 } from "../../shared/middleware/auth.middleware.js";
 import { requireCargo } from "../../shared/middleware/requireCargo.middleware.js";
 import { CARGO_IDS } from "../../shared/constants/cargos.js";
+import {
+  RespuestaControlada,
+  esUuid,
+  exigirActorAdministrativo,
+  exigirJerarquiaDeterminable,
+  requireAdministracionUath,
+} from "../../shared/autorizacion/jerarquiaCuentas.js";
+import {
+  ejecutarAdministrativa,
+  responderError,
+} from "../../shared/autorizacion/transaccionAdministrativa.js";
+import { cargoIdsEquivalentes } from "../../shared/constants/cargos.js";
+
+// Alta de unidades (D-03, decisión del PO): el Asistente UATH (y
+// equivalentes) conserva el alta SIN jefatura; con jefatura, solo
+// Administrador del Sistema o Responsable UATH. Se revalida con la fila del
+// actor bloqueada dentro de la transacción (B-02).
+const IDS_ASISTENTE = cargoIdsEquivalentes(CARGO_IDS.ASISTENTE_UATH);
+function exigirActorUnidades(actor, jer) {
+  const c = actor?.cargo_id;
+  if (!actor || !actor.activo || !(jer.esAdmin(c) || jer.esResponsable(c) || IDS_ASISTENTE.includes(c))) {
+    throw new RespuestaControlada(403, "No autorizado para realizar esta operación");
+  }
+}
+const puedeAsignarJefaturas = (actor, jer) => jer.esAdmin(actor.cargo_id) || jer.esResponsable(actor.cargo_id);
+const idsOpcionales = (...ids) => ids.filter((x) => x != null && x !== "");
 
 const router = Router();
 
@@ -44,10 +70,15 @@ router.get("/jefes", requireAuth, requireFirmante, async (req, res) => {
 // 'MANUAL'), con su jefe inmediato/superior y, opcionalmente, su unidad
 // padre — para reflejar la estructura orgánica real del hospital cuando
 // el Excel institucional todavía no la trae.
+// 01B.1 (D-03): crear la unidad sigue abierto al Asistente UATH (y
+// equivalentes); se admite también al Responsable UATH, que según D-03
+// crea y asigna jefaturas. Si la unidad nace CON jefatura (jefe_id o
+// jefe_superior_id), solo Administrador del Sistema o Responsable UATH,
+// según el cargo vigente en la BD que requireCargo deja en req.user.
 router.post(
   "/unidades-organicas",
   requireAuth,
-  requireCargo([CARGO_IDS.ASISTENTE_UATH]),
+  requireCargo([CARGO_IDS.ASISTENTE_UATH, CARGO_IDS.RESPONSABLE_UATH]),
   async (req, res) => {
     const nombre = String(req.body?.nombre ?? "").trim();
     const jefeId = req.body?.jefe_id || null;
@@ -59,75 +90,56 @@ router.post(
         .status(400)
         .json({ message: "El nombre de la unidad es requerido" });
     }
+    for (const [campo, v] of [["jefe_id", jefeId], ["jefe_superior_id", jefeSuperiorId], ["unidad_padre_id", unidadPadreId]]) {
+      if (v && !esUuid(String(v))) return res.status(400).json({ message: `${campo} no es válido` });
+    }
 
     try {
-      const dup = await pool.query(
-        `SELECT id FROM core.unidad_organica WHERE UPPER(BTRIM(nombre)) = UPPER(BTRIM($1)) LIMIT 1`,
-        [nombre],
+      const unidad = await ejecutarAdministrativa(
+        req,
+        { autorizarActor: exigirActorUnidades, firmantes: idsOpcionales(jefeId, jefeSuperiorId) },
+        async ({ client, jer, actor, firmantes }) => {
+          if ((jefeId || jefeSuperiorId) && !puedeAsignarJefaturas(actor, jer)) {
+            throw new RespuestaControlada(403, "Solo el Administrador del Sistema o el Responsable UATH asignan jefaturas");
+          }
+          const dup = await client.query(
+            `SELECT id FROM core.unidad_organica WHERE UPPER(BTRIM(nombre)) = UPPER(BTRIM($1)) LIMIT 1`,
+            [nombre],
+          );
+          if (dup.rows.length) throw new RespuestaControlada(409, "Ya existe una unidad orgánica con ese nombre");
+          if (unidadPadreId) {
+            const padre = await client.query(
+              `SELECT id FROM core.unidad_organica WHERE id = $1 FOR SHARE`,
+              [unidadPadreId],
+            );
+            if (!padre.rows.length) throw new RespuestaControlada(400, "La unidad padre seleccionada no existe");
+          }
+          if (jefeId && !firmantes.porId.has(jefeId)) {
+            throw new RespuestaControlada(400, "El jefe inmediato seleccionado no existe");
+          }
+          if (jefeSuperiorId && !firmantes.porId.has(jefeSuperiorId)) {
+            throw new RespuestaControlada(400, "El jefe superior seleccionado no existe");
+          }
+
+          // codigo_legacy es NOT NULL + UNIQUE en la tabla real (no lo es solo
+          // para unidades del distributivo): se genera uno sintético para que
+          // una unidad manual no choque nunca con un código oficial real.
+          const codigoLegacySintetico = `MANUAL-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+          const { rows } = await client.query(
+            `
+            INSERT INTO core.unidad_organica
+              (codigo_legacy, nombre, origen, jefe_id, jefe_superior_id, unidad_padre_id)
+            VALUES ($1, $2, 'MANUAL', $3, $4, $5)
+            RETURNING id, nombre, origen, jefe_id, jefe_superior_id, unidad_padre_id;
+            `,
+            [codigoLegacySintetico, nombre, jefeId, jefeSuperiorId, unidadPadreId],
+          );
+          return rows[0];
+        },
       );
-      if (dup.rows.length) {
-        return res.status(409).json({
-          message: "Ya existe una unidad orgánica con ese nombre",
-        });
-      }
-
-      if (unidadPadreId) {
-        const padre = await pool.query(
-          `SELECT id FROM core.unidad_organica WHERE id = $1`,
-          [unidadPadreId],
-        );
-        if (!padre.rows.length) {
-          return res
-            .status(400)
-            .json({ message: "La unidad padre seleccionada no existe" });
-        }
-      }
-
-      if (jefeId) {
-        const jefe = await pool.query(
-          `SELECT id FROM core.firmante WHERE id = $1`,
-          [jefeId],
-        );
-        if (!jefe.rows.length) {
-          return res
-            .status(400)
-            .json({ message: "El jefe inmediato seleccionado no existe" });
-        }
-      }
-
-      if (jefeSuperiorId) {
-        const jefeSup = await pool.query(
-          `SELECT id FROM core.firmante WHERE id = $1`,
-          [jefeSuperiorId],
-        );
-        if (!jefeSup.rows.length) {
-          return res
-            .status(400)
-            .json({ message: "El jefe superior seleccionado no existe" });
-        }
-      }
-
-      // codigo_legacy es NOT NULL + UNIQUE en la tabla real (no lo es solo
-      // para unidades del distributivo): se genera uno sintético para que
-      // una unidad manual no choque nunca con un código oficial real.
-      const codigoLegacySintetico = `MANUAL-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-      const { rows } = await pool.query(
-        `
-        INSERT INTO core.unidad_organica
-          (codigo_legacy, nombre, origen, jefe_id, jefe_superior_id, unidad_padre_id)
-        VALUES ($1, $2, 'MANUAL', $3, $4, $5)
-        RETURNING id, nombre, origen, jefe_id, jefe_superior_id, unidad_padre_id;
-        `,
-        [codigoLegacySintetico, nombre, jefeId, jefeSuperiorId, unidadPadreId],
-      );
-
-      return res.status(201).json(rows[0]);
+      return res.status(201).json(unidad);
     } catch (err) {
-      console.error("Error creando la unidad orgánica:", err);
-      return res
-        .status(500)
-        .json({ message: "Error creando la unidad orgánica" });
+      return responderError(res, err, "la creación de la unidad orgánica");
     }
   },
 );
@@ -435,42 +447,58 @@ router.patch(
 );
 
 // PUT /api/permisos/jefes/:unidadId
+// 01B.1 (SEC-02, D-03): asignar jefaturas queda reservado al
+// Administrador del Sistema y al Responsable UATH. Transacción
+// administrativa: actor y jefes asignados (firmantes, por id) → unidad.
 router.put(
   "/jefes/:unidadId",
   requireAuth,
-  requireFirmante,
+  requireAdministracionUath,
   async (req, res) => {
     const { unidadId } = req.params;
     const { jefe_id, jefe_superior_id } = req.body;
+    if (!esUuid(String(unidadId))) return res.status(404).json({ message: "Unidad no encontrada" });
+    for (const [campo, v] of [["jefe_id", jefe_id], ["jefe_superior_id", jefe_superior_id]]) {
+      if (v && !esUuid(String(v))) return res.status(400).json({ message: `${campo} no es válido` });
+    }
 
     try {
-      const { rows } = await pool.query(
-        `
-      UPDATE core.unidad_organica
-      SET jefe_id = $1, jefe_superior_id = $2
-      WHERE id = $3
-      RETURNING id, nombre, jefe_id, jefe_superior_id
-    `,
-        [jefe_id || null, jefe_superior_id || null, unidadId],
+      const unidad = await ejecutarAdministrativa(
+        req,
+        { autorizarActor: exigirActorAdministrativo, firmantes: idsOpcionales(jefe_id, jefe_superior_id) },
+        async ({ client, firmantes }) => {
+          for (const v of idsOpcionales(jefe_id, jefe_superior_id)) {
+            if (!firmantes.porId.has(v)) throw new RespuestaControlada(400, "El jefe seleccionado no existe");
+          }
+          const u = await client.query(`SELECT id FROM core.unidad_organica WHERE id = $1 FOR UPDATE`, [unidadId]);
+          if (!u.rows.length) throw new RespuestaControlada(404, "Unidad no encontrada");
+          const { rows } = await client.query(
+            `
+            UPDATE core.unidad_organica
+            SET jefe_id = $1, jefe_superior_id = $2
+            WHERE id = $3
+            RETURNING id, nombre, jefe_id, jefe_superior_id
+          `,
+            [jefe_id || null, jefe_superior_id || null, unidadId],
+          );
+          return rows[0];
+        },
       );
-
-      if (!rows.length)
-        return res.status(404).json({ message: "Unidad no encontrada" });
-      return res.json(rows[0]);
+      return res.json(unidad);
     } catch (err) {
-      console.error("Error asignando jefe:", err);
-      return res
-        .status(500)
-        .json({ message: "Error asignando jefe" });
+      return responderError(res, err, "la asignación de jefe");
     }
   },
 );
 
 // POST /api/permisos/jefes-firmante
+// 01B.1 (SEC-02, D-03): crear y asignar jefaturas, solo Administrador del
+// Sistema y Responsable UATH. Hash fuera de la transacción; dentro: actor
+// revalidado → unidad bloqueada → alta del firmante → asignación (atómico).
 router.post(
   "/jefes-firmante",
   requireAuth,
-  requireFirmante,
+  requireAdministracionUath,
   async (req, res) => {
     const { cedula, nombre, password, unidad_organica_id } = req.body;
 
@@ -491,66 +519,50 @@ router.post(
         .status(400)
         .json({ message: "La contraseña debe tener al menos 6 caracteres" });
     }
+    if (!esUuid(String(unidad_organica_id))) {
+      return res.status(404).json({ message: "Unidad no encontrada" });
+    }
 
-    const client = await pool.connect();
     try {
-      await client.query("BEGIN");
-
-      const existe = await client.query(
-        `SELECT id FROM core.firmante WHERE numero_identificacion = $1 LIMIT 1`,
-        [cedula.trim()],
-      );
-      if (existe.rowCount > 0) {
-        await client.query("ROLLBACK");
-        return res
-          .status(409)
-          .json({ message: "Ya existe un usuario con esa cédula" });
-      }
-
-      const cargoR = await client.query(
-        `SELECT id FROM core.cargo WHERE nombre = 'JEFE DE AREA' AND activo = true LIMIT 1`,
-      );
-      if (!cargoR.rows.length) {
-        await client.query("ROLLBACK");
-        return res
-          .status(400)
-          .json({ message: "No existe el cargo JEFE DE AREA" });
-      }
-
-      const cargo_id = cargoR.rows[0].id;
       const hash = await bcrypt.hash(password.trim(), 10);
+      await ejecutarAdministrativa(req, { autorizarActor: exigirActorAdministrativo, cedulas: [cedula.trim()] }, async ({ client, jer, actor }) => {
+        // Alta de una cuenta: con la jerarquía no verificable, el RESP no da altas.
+        exigirJerarquiaDeterminable(actor, jer);
+        const u = await client.query(
+          `SELECT id FROM core.unidad_organica WHERE id = $1 FOR UPDATE`,
+          [unidad_organica_id],
+        );
+        if (!u.rows.length) throw new RespuestaControlada(404, "Unidad no encontrada");
 
-      const firmanteR = await client.query(
-        `
-      INSERT INTO core.firmante (numero_identificacion, nombre, activo, cargo_id, password_hash)
-      VALUES ($1, $2, true, $3, $4)
-      RETURNING id
-    `,
-        [cedula.trim(), nombre.trim().toUpperCase(), cargo_id, hash],
-      );
+        const existe = await client.query(
+          `SELECT id FROM core.firmante WHERE numero_identificacion = $1 LIMIT 1`,
+          [cedula.trim()],
+        );
+        if (existe.rowCount > 0) throw new RespuestaControlada(409, "Ya existe un usuario con esa cédula");
 
-      const firmante_id = firmanteR.rows[0].id;
+        const cargoR = await client.query(
+          `SELECT id FROM core.cargo WHERE nombre = 'JEFE DE AREA' AND activo = true LIMIT 1`,
+        );
+        if (!cargoR.rows.length) throw new RespuestaControlada(400, "No existe el cargo JEFE DE AREA");
 
-      await client.query(
-        `
-        UPDATE core.unidad_organica
-         SET jefe_id = $1
-        WHERE id = $2`,
-        [firmante_id, unidad_organica_id],
-      );
-
-      await client.query("COMMIT");
+        const firmanteR = await client.query(
+          `
+          INSERT INTO core.firmante (numero_identificacion, nombre, activo, cargo_id, password_hash)
+          VALUES ($1, $2, true, $3, $4)
+          RETURNING id
+        `,
+          [cedula.trim(), nombre.trim().toUpperCase(), cargoR.rows[0].id, hash],
+        );
+        await client.query(
+          `UPDATE core.unidad_organica SET jefe_id = $1 WHERE id = $2`,
+          [firmanteR.rows[0].id, unidad_organica_id],
+        );
+      });
       return res
         .status(201)
         .json({ message: "Jefe de área creado y asignado correctamente" });
     } catch (err) {
-      console.error("Error creando jefe:", err);
-      await client.query("ROLLBACK");
-      return res
-        .status(500)
-        .json({ message: "Error creando jefe" });
-    } finally {
-      client.release();
+      return responderError(res, err, "la creación del jefe");
     }
   },
 );

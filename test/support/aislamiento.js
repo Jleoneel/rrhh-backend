@@ -149,6 +149,13 @@ if (!globalThis.__sithAislamiento) {
     FRONTEND_URL: "http://frontend.sith.test",
     CORS_EXTRA_ORIGINS: "",
     ADMIN_CARGO_ID: "00000000-0000-4000-8000-000000000000",
+    // 01B.1: cargo protegido de Gerente por identificador estable (ficticio;
+    // coincide con el cargo GERENTE del escenario de autorización).
+    GERENTE_CARGO_ID: "00000000-0000-4000-8000-00000000c011",
+    // Atestación institucional (ficticia) del cargo anterior: su denominación.
+    GERENTE_CARGO_NOMBRE: "GERENTE HOSPITALARIO ENCARGADO",
+    // Espera máxima de bloqueos en transacciones administrativas (ms).
+    ADMIN_TX_LOCK_TIMEOUT_MS: "2000",
     JWT_SECRET: crypto.randomBytes(32).toString("hex"),
     UPLOADS_DIR: dirUploads,
   });

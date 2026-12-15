@@ -1,10 +1,29 @@
 import { Router } from "express";
 import { pool } from "../../db.js";
 import bcrypt from "bcrypt";
+import { requireAuth } from "../../shared/middleware/auth.middleware.js";
 import {
-  requireAuth,
-  requireFirmante,
-} from "../../shared/middleware/auth.middleware.js";
+  RespuestaControlada,
+  esUuid,
+  exigirActorAdministrativo,
+  requireAdministracionUath,
+} from "../../shared/autorizacion/jerarquiaCuentas.js";
+import {
+  ConflictoReintentable,
+  ejecutarAdministrativa,
+  responderError,
+} from "../../shared/autorizacion/transaccionAdministrativa.js";
+import {
+  exigirVinculadasAdministrables,
+} from "../../shared/autorizacion/cuentasServidor.js";
+
+const cedulaDeServidor = async (client, servidorId) =>
+  (await client.query(`SELECT numero_identificacion FROM core.servidor WHERE id = $1`, [servidorId]))
+    .rows.map((r) => r.numero_identificacion);
+
+// 01B.1 (SEC-02, D-02): la consulta y administración de cuentas de
+// servidores queda reservada al Administrador del Sistema y al Responsable
+// UATH (cargo vigente en BD). Antes bastaba requireFirmante.
 
 const router = Router();
 
@@ -12,7 +31,7 @@ const router = Router();
 router.get(
   "/usuarios-servidor",
   requireAuth,
-  requireFirmante,
+  requireAdministracionUath,
   async (req, res) => {
     const {
       page = 1,
@@ -138,10 +157,12 @@ router.get(
 );
 
 // POST /api/permisos/usuarios-servidor
+// 01B.1: transacción administrativa (actor revalidado con su fila bloqueada)
+// y protección de la cuenta de FIRMANTE vinculada (misma cédula).
 router.post(
   "/usuarios-servidor",
   requireAuth,
-  requireFirmante,
+  requireAdministracionUath,
   async (req, res) => {
     const { servidor_id, password } = req.body;
 
@@ -155,56 +176,101 @@ router.post(
         .status(400)
         .json({ message: "La contraseña debe tener al menos 6 caracteres" });
     }
+    if (!esUuid(String(servidor_id))) {
+      return res.status(404).json({ message: "Servidor no encontrado" });
+    }
 
     try {
-      const existe = await pool.query(
-        `SELECT id FROM core.usuario_servidor WHERE servidor_id = $1`,
-        [servidor_id],
-      );
-      if (existe.rowCount > 0) {
-        return res
-          .status(409)
-          .json({ message: "Este servidor ya tiene usuario creado" });
-      }
-
       const hash = await bcrypt.hash(password.trim(), 10);
-      const { rows } = await pool.query(
-        `INSERT INTO core.usuario_servidor (servidor_id, password_hash)
-       VALUES ($1, $2) RETURNING id, servidor_id, activo, created_at`,
-        [servidor_id, hash],
+      const cuenta = await ejecutarAdministrativa(
+        req,
+        { autorizarActor: exigirActorAdministrativo, cedulas: (client) => cedulaDeServidor(client, servidor_id) },
+        async ({ client, jer, actor, firmantes, cedulas }) => {
+          const sv = await client.query(
+            `SELECT id, numero_identificacion FROM core.servidor WHERE id = $1 FOR UPDATE`,
+            [servidor_id],
+          );
+          if (!sv.rows.length) throw new RespuestaControlada(404, "Servidor no encontrado");
+          const cedula = sv.rows[0].numero_identificacion;
+          if (!cedulas.includes(cedula)) throw new ConflictoReintentable("la cédula del servidor cambió");
+          exigirVinculadasAdministrables(actor, jer, firmantes, cedula);
+
+          const existe = await client.query(
+            `SELECT id FROM core.usuario_servidor WHERE servidor_id = $1`,
+            [servidor_id],
+          );
+          if (existe.rowCount > 0) throw new RespuestaControlada(409, "Este servidor ya tiene usuario creado");
+
+          const { rows } = await client.query(
+            `INSERT INTO core.usuario_servidor (servidor_id, password_hash)
+             VALUES ($1, $2) RETURNING id, servidor_id, activo, created_at`,
+            [servidor_id, hash],
+          );
+          return rows[0];
+        },
       );
-      return res.status(201).json(rows[0]);
+      return res.status(201).json(cuenta);
     } catch (err) {
-      console.error("Error creando usuario:", err);
-      return res
-        .status(500)
-        .json({ message: "Error creando usuario" });
+      return responderError(res, err, "la creación del usuario");
     }
   },
 );
 
 // PUT /api/permisos/usuarios-servidor/:id
+// 01B.1 (complemento del PO): el cambio de estado de una cuenta de servidor
+// vinculada a un firmante de rango igual o superior (o al propio actor) se
+// deniega, igual que el restablecimiento de contraseña.
 router.put(
   "/usuarios-servidor/:id",
   requireAuth,
-  requireFirmante,
+  requireAdministracionUath,
   async (req, res) => {
     const { id } = req.params;
     const { activo } = req.body;
 
+    if (typeof activo !== "boolean") {
+      return res.status(400).json({ message: "El campo activo debe ser booleano" });
+    }
+    if (!/^\d+$/.test(String(id))) {
+      return res.status(404).json({ message: "Usuario no encontrado" });
+    }
+
     try {
-      const { rows } = await pool.query(
-        `UPDATE core.usuario_servidor SET activo = $1 WHERE id = $2 RETURNING *`,
-        [activo, id],
+      const cuenta = await ejecutarAdministrativa(
+        req,
+        {
+          autorizarActor: exigirActorAdministrativo,
+          cedulas: async (client) =>
+            (await client.query(
+              `SELECT sv.numero_identificacion FROM core.usuario_servidor us
+                 JOIN core.servidor sv ON sv.id = us.servidor_id WHERE us.id = $1`,
+              [id],
+            )).rows.map((r) => r.numero_identificacion),
+        },
+        async ({ client, jer, actor, firmantes, cedulas }) => {
+          const r = await client.query(
+            `SELECT us.id, sv.numero_identificacion
+               FROM core.usuario_servidor us
+               JOIN core.servidor sv ON sv.id = us.servidor_id
+              WHERE us.id = $1
+                FOR UPDATE OF sv, us`,
+            [id],
+          );
+          if (!r.rows.length) throw new RespuestaControlada(404, "Usuario no encontrado");
+          const cedula = r.rows[0].numero_identificacion;
+          if (!cedulas.includes(cedula)) throw new ConflictoReintentable("la cédula del servidor cambió");
+          exigirVinculadasAdministrables(actor, jer, firmantes, cedula);
+
+          const { rows } = await client.query(
+            `UPDATE core.usuario_servidor SET activo = $1 WHERE id = $2 RETURNING id, servidor_id, activo, debe_cambiar_password, created_at`,
+            [activo, id],
+          );
+          return rows[0];
+        },
       );
-      if (!rows.length)
-        return res.status(404).json({ message: "Usuario no encontrado" });
-      return res.json(rows[0]);
+      return res.json(cuenta);
     } catch (err) {
-      console.error("Error actualizando usuario:", err);
-      return res
-        .status(500)
-        .json({ message: "Error actualizando usuario" });
+      return responderError(res, err, "la actualización del usuario");
     }
   },
 );

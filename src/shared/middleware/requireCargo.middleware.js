@@ -1,6 +1,8 @@
 import { pool } from "../../db.js";
 import { cargoPuedeActuarComo } from "../constants/cargos.js";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function requireCargo(cargosPermitidos = []) {
   return async (req, res, next) => {
     try {
@@ -8,6 +10,16 @@ export function requireCargo(cargosPermitidos = []) {
 
       if (!firmanteId) {
         return res.status(401).json({ message: "No autenticado" });
+      }
+
+      // N-01 (01B.1): una sesión de SERVIDOR (sub entero) llegaba a la
+      // consulta con un id no UUID y PostgreSQL respondía error → HTTP 500.
+      // Los cargos son exclusivos de firmantes: cualquier otra sesión se
+      // deniega con 403 antes de consultar la BD.
+      if (req.user?.tipo_usuario !== "FIRMANTE" || !UUID_RE.test(String(firmanteId))) {
+        return res.status(403).json({
+          message: "No autorizado para realizar esta operación",
+        });
       }
 
       const sql = `

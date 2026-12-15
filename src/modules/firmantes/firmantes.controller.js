@@ -1,6 +1,30 @@
 import bcrypt from "bcrypt";
 import { pool } from "../../db.js";
 import { CARGO_NOMBRES } from "../../shared/constants/cargos.js";
+import {
+  RespuestaControlada,
+  cargoPorNombre,
+  exigirActorAdministrativo,
+  exigirAdministrable,
+  exigirCargoAsignable,
+} from "../../shared/autorizacion/jerarquiaCuentas.js";
+import {
+  ejecutarAdministrativa,
+  responderError,
+} from "../../shared/autorizacion/transaccionAdministrativa.js";
+
+// 01B.1 (B-02): toda escritura se decide y persiste en UNA transacción con
+// las filas del actor y del objetivo bloqueadas y revalidadas
+// (transaccionAdministrativa.js). Los hashes bcrypt se calculan ANTES de
+// abrirla para no prolongar los bloqueos.
+const MENSAJES_CUENTA = {
+  propia: "No puede modificar su propio cargo ni su estado",
+  superior: "No puede modificar una cuenta de rango igual o superior",
+};
+const MENSAJES_RESET = {
+  propia: "Use el cambio de contraseña para su propia cuenta",
+  superior: "No puede restablecer la contraseña de una cuenta de rango igual o superior",
+};
 
 const CARGOS_PERMITIDOS = [
   CARGO_NOMBRES.ASISTENTE_UATH,
@@ -11,15 +35,6 @@ const CARGOS_PERMITIDOS = [
   "ADMINISTRADOR DEL SISTEMA",
   "GERENTE HOSPITALARIO ENCARGADO",
 ];
-
-async function getCargoId(nombreCargo) {
-  const r = await pool.query(
-    `SELECT id FROM core.cargo WHERE UPPER(nombre) = UPPER($1) AND activo = true LIMIT 1`,
-    [nombreCargo],
-  );
-  if (r.rowCount === 0) throw new Error(`No existe el cargo '${nombreCargo}'`);
-  return r.rows[0].id;
-}
 
 export async function listFirmantesUath(req, res) {
   try {
@@ -38,7 +53,7 @@ export async function listFirmantesUath(req, res) {
     );
     return res.json(rows);
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return responderError(res, error, "el listado de firmantes");
   }
 }
 
@@ -61,34 +76,34 @@ export async function createFirmanteUath(req, res) {
   }
 
   try {
-    const cargoId = await getCargoId(cargo);
-
-    const existe = await pool.query(
-      `SELECT 1 FROM core.firmante WHERE numero_identificacion = $1 LIMIT 1`,
-      [cleanCedula],
-    );
-    if (existe.rowCount > 0) {
-      return res
-        .status(409)
-        .json({ message: "Ya existe un firmante con esa cédula" });
-    }
-
     const hash = await bcrypt.hash(String(password), 10);
+    // La cédula nueva se bloquea (identificaciones.js): ninguna operación
+    // sobre cuentas vinculadas a ella puede decidir a la vez que el alta.
+    const firmante = await ejecutarAdministrativa(req, { autorizarActor: exigirActorAdministrativo, cedulas: [cleanCedula] }, async ({ client, jer, actor }) => {
+      const cargoId = await cargoPorNombre(client, cargo);
+      if (!cargoId) throw new RespuestaControlada(400, `No existe (o no es único) el cargo '${cargo}'`);
+      // D-01: solo el administrador asigna cargos privilegiados.
+      exigirCargoAsignable(actor, cargoId, jer);
 
-    const { rows } = await pool.query(
-      `
-      INSERT INTO core.firmante (numero_identificacion, nombre, activo, cargo_id, password_hash)
-      VALUES ($1, $2, true, $3, $4)
-      RETURNING id, numero_identificacion AS cedula, nombre, activo, cargo_id
-    `,
-      [cleanCedula, String(nombre).trim(), cargoId, hash],
-    );
+      const existe = await client.query(
+        `SELECT 1 FROM core.firmante WHERE numero_identificacion = $1 LIMIT 1`,
+        [cleanCedula],
+      );
+      if (existe.rowCount > 0) throw new RespuestaControlada(409, "Ya existe un firmante con esa cédula");
 
-    return res
-      .status(201)
-      .json({ message: "Firmante creado", firmante: rows[0] });
+      const { rows } = await client.query(
+        `
+        INSERT INTO core.firmante (numero_identificacion, nombre, activo, cargo_id, password_hash)
+        VALUES ($1, $2, true, $3, $4)
+        RETURNING id, numero_identificacion AS cedula, nombre, activo, cargo_id
+      `,
+        [cleanCedula, String(nombre).trim(), cargoId, hash],
+      );
+      return rows[0];
+    });
+    return res.status(201).json({ message: "Firmante creado", firmante });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return responderError(res, error, "la creación del firmante");
   }
 }
 
@@ -101,46 +116,63 @@ export async function updateFirmante(req, res) {
       .status(400)
       .json({ message: "Debe enviar nombre, activo y/o cargo" });
   }
+  if (cargo != null && !CARGOS_PERMITIDOS.includes(cargo)) {
+    return res.status(400).json({ message: "Cargo no permitido" });
+  }
 
   try {
-    let cargoId = null;
+    const firmante = await ejecutarAdministrativa(
+      req,
+      { autorizarActor: exigirActorAdministrativo, firmantes: [id] },
+      async ({ client, jer, actor, firmantes }) => {
+        const objetivo = firmantes.porId.get(id);
+        if (!objetivo) throw new RespuestaControlada(404, "Firmante no encontrado");
 
-    if (cargo != null) {
-      if (!CARGOS_PERMITIDOS.includes(cargo)) {
-        return res.status(400).json({ message: "Cargo no permitido" });
-      }
-      cargoId = await getCargoId(cargo);
-    }
+        let cargoNuevo = null;
+        if (cargo != null) {
+          cargoNuevo = await cargoPorNombre(client, cargo);
+          if (!cargoNuevo) throw new RespuestaControlada(400, `No existe (o no es único) el cargo '${cargo}'`);
+        }
+        const cambiaCargo = cargoNuevo != null && cargoNuevo !== objetivo.cargo_id;
+        const cambiaActivo = typeof activo === "boolean" && activo !== objetivo.activo;
 
-    const { rows } = await pool.query(
-      `
-      UPDATE core.firmante
-      SET
-        nombre = COALESCE($2, nombre),
-        activo = COALESCE($3, activo),
-        cargo_id = COALESCE($4, cargo_id)
-      WHERE id = $1
-      RETURNING id,
-                numero_identificacion AS cedula,
-                nombre,
-                activo,
-                cargo_id
-      `,
-      [
-        id,
-        nombre?.trim?.() ?? null,
-        typeof activo === "boolean" ? activo : null,
-        cargoId,
-      ],
+        if (actor.id === objetivo.id) {
+          // D-01: autoescalada — nadie altera su propio cargo ni su estado.
+          if (cambiaCargo || cambiaActivo) throw new RespuestaControlada(403, MENSAJES_CUENTA.propia);
+        } else {
+          // D-01: cuentas superiores (RESP solo administra cuentas inferiores).
+          exigirAdministrable(actor, objetivo, jer, MENSAJES_CUENTA);
+        }
+        // D-01: solo el administrador asigna cargos privilegiados.
+        if (cambiaCargo) exigirCargoAsignable(actor, cargoNuevo, jer);
+
+        const { rows } = await client.query(
+          `
+          UPDATE core.firmante
+          SET
+            nombre = COALESCE($2, nombre),
+            activo = COALESCE($3, activo),
+            cargo_id = COALESCE($4, cargo_id)
+          WHERE id = $1
+          RETURNING id,
+                    numero_identificacion AS cedula,
+                    nombre,
+                    activo,
+                    cargo_id
+          `,
+          [
+            objetivo.id,
+            nombre?.trim?.() ?? null,
+            typeof activo === "boolean" ? activo : null,
+            cargoNuevo,
+          ],
+        );
+        return rows[0];
+      },
     );
-
-    if (!rows.length) {
-      return res.status(404).json({ message: "Firmante no encontrado" });
-    }
-
-    return res.json({ message: "Firmante actualizado", firmante: rows[0] });
+    return res.json({ message: "Firmante actualizado", firmante });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return responderError(res, error, "la actualización del firmante");
   }
 }
 
@@ -153,18 +185,26 @@ export async function resetPasswordFirmante(req, res) {
 
   try {
     const hash = await bcrypt.hash(String(password), 10);
-    const { rows } = await pool.query(
-      `
-      UPDATE core.firmante SET password_hash = $2, debe_cambiar_password = true WHERE id = $1
-      RETURNING id, numero_identificacion AS cedula, nombre
-    `,
-      [id, hash],
+    const firmante = await ejecutarAdministrativa(
+      req,
+      { autorizarActor: exigirActorAdministrativo, firmantes: [id] },
+      async ({ client, jer, actor, firmantes }) => {
+        const objetivo = firmantes.porId.get(id);
+        if (!objetivo) throw new RespuestaControlada(404, "Firmante no encontrado");
+        // SEC-12 / D-01: nunca la propia ni la de una cuenta de rango igual o superior.
+        exigirAdministrable(actor, objetivo, jer, MENSAJES_RESET);
+        const { rows } = await client.query(
+          `
+          UPDATE core.firmante SET password_hash = $2, debe_cambiar_password = true WHERE id = $1
+          RETURNING id, numero_identificacion AS cedula, nombre
+        `,
+          [objetivo.id, hash],
+        );
+        return rows[0];
+      },
     );
-
-    if (!rows.length)
-      return res.status(404).json({ message: "Firmante no encontrado" });
-    return res.json({ message: "Contraseña actualizada", firmante: rows[0] });
+    return res.json({ message: "Contraseña actualizada", firmante });
   } catch (error) {
-    return res.status(500).json({ message: error.message });
+    return responderError(res, error, "el restablecimiento de contraseña");
   }
 }

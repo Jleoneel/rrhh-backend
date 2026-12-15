@@ -1,11 +1,17 @@
 import { Router } from "express";
 import multer from "multer";
 import XLSX from "xlsx";
-import { pool } from "../../db.js";
+import { requireAuth } from "../../shared/middleware/auth.middleware.js";
 import {
-  requireAuth,
-  requireFirmante,
-} from "../../shared/middleware/auth.middleware.js";
+  exigirActorAdministrativo,
+  exigirJerarquiaDeterminable,
+  puedeAdministrarCuenta,
+  requireAdministracionUath,
+} from "../../shared/autorizacion/jerarquiaCuentas.js";
+import {
+  ejecutarAdministrativa,
+  responderError,
+} from "../../shared/autorizacion/transaccionAdministrativa.js";
 import { conManejoErrorMulter } from "../../shared/middleware/manejarErrorMulter.middleware.js";
 
 const router = Router();
@@ -55,117 +61,142 @@ function encontrarFilaEncabezados(filas) {
   return -1;
 }
 
+// 01B.1 (SEC-02, D-02): importación del distributivo posicional (actualiza
+// servidores y correos de firmantes), solo Administrador del Sistema y
+// Responsable UATH (cargo vigente en BD). Antes bastaba requireFirmante.
 router.post(
   "/import-posicional",
   requireAuth,
-  requireFirmante,
+  requireAdministracionUath,
   conManejoErrorMulter(upload.single("file")),
   async (req, res) => {
     if (!req.file) return res.status(400).json({ message: "Falta el archivo" });
 
-    const client = await pool.connect();
+    // 01B.1 (B-02): el archivo se analiza COMPLETO antes de pedir conexión
+    // o abrir la transacción.
+    let filas;
     try {
       const wb = XLSX.read(req.file.buffer, { type: "buffer" });
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const filas = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+      filas = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" }) : [];
+    } catch {
+      return res.status(400).json({ message: "El archivo no es un Excel válido" });
+    }
 
-      const filaEncabezados = encontrarFilaEncabezados(filas);
-      if (filaEncabezados === -1) {
-        return res.status(400).json({
-          message:
-            "No se encontró la columna 'CEDULA' en el Excel. Verifica que sea el formato correcto del posicional.",
-        });
+    const filaEncabezados = encontrarFilaEncabezados(filas);
+    if (filaEncabezados === -1) {
+      return res.status(400).json({
+        message:
+          "No se encontró la columna 'CEDULA' en el Excel. Verifica que sea el formato correcto del posicional.",
+      });
+    }
+
+    const encabezados = filas[filaEncabezados];
+    const COL_CEDULA = encontrarColumna(encabezados, "CEDULA");
+    const COL_EMAIL_INST = encontrarColumna(encabezados, "CORREO", "INSTITU");
+    const COL_FECHA_INGRESO = encontrarColumna(encabezados, "FECHA INGRESO");
+
+    if (COL_CEDULA === -1 || COL_EMAIL_INST === -1 || COL_FECHA_INGRESO === -1) {
+      return res.status(400).json({
+        message:
+          "No se encontraron todas las columnas necesarias en el Excel " +
+          `(cédula: ${COL_CEDULA !== -1 ? "OK" : "falta"}, ` +
+          `correo institucional: ${COL_EMAIL_INST !== -1 ? "OK" : "falta"}, ` +
+          `fecha de ingreso: ${COL_FECHA_INGRESO !== -1 ? "OK" : "falta"}).`,
+      });
+    }
+
+    // Los datos empiezan justo después del encabezado — puede haber una
+    // fila en blanco de por medio, pero el chequeo de "!cedula" más
+    // abajo ya la salta sin necesidad de un offset fijo.
+    const DATA_START = filaEncabezados + 1;
+
+    let sinEmail = 0;
+    const registros = [];
+    for (let i = DATA_START; i < filas.length; i++) {
+      const fila = filas[i];
+      const cedula = String(fila[COL_CEDULA] || "").trim();
+      const emailInst = String(fila[COL_EMAIL_INST] || "")
+        .trim()
+        .toLowerCase();
+      const fechaExcel = fila[COL_FECHA_INGRESO];
+
+      if (!cedula) continue;
+
+      if (!emailInst || !emailInst.includes("@")) {
+        sinEmail++;
+        continue;
       }
 
-      const encabezados = filas[filaEncabezados];
-      const COL_CEDULA = encontrarColumna(encabezados, "CEDULA");
-      const COL_EMAIL_INST = encontrarColumna(encabezados, "CORREO", "INSTITU");
-      const COL_FECHA_INGRESO = encontrarColumna(encabezados, "FECHA INGRESO");
+      const fechaIngreso =
+        typeof fechaExcel === "number" ? excelFechaADate(fechaExcel) : null;
+      registros.push({ cedula, emailInst, fechaIngreso });
+    }
 
-      if (COL_CEDULA === -1 || COL_EMAIL_INST === -1 || COL_FECHA_INGRESO === -1) {
-        return res.status(400).json({
-          message:
-            "No se encontraron todas las columnas necesarias en el Excel " +
-            `(cédula: ${COL_CEDULA !== -1 ? "OK" : "falta"}, ` +
-            `correo institucional: ${COL_EMAIL_INST !== -1 ? "OK" : "falta"}, ` +
-            `fecha de ingreso: ${COL_FECHA_INGRESO !== -1 ? "OK" : "falta"}).`,
-        });
-      }
+    try {
+      // Transacción corta: actor y firmantes con esas cédulas bloqueados
+      // (orden por id) → escrituras. Complemento del PO (01B.1): el correo
+      // de una cuenta de firmante que el actor no puede administrar
+      // (propia o de rango igual o superior) NO se modifica por esta vía;
+      // la fila completa (servidor y firmante) se omite y se informa.
+      const resultado = await ejecutarAdministrativa(
+        req,
+        {
+          autorizarActor: exigirActorAdministrativo,
+          cedulas: [...new Set(registros.map((r) => r.cedula))],
+          // Bloqueo global de identificaciones: el conjunto de firmantes de
+          // cada cédula y la cédula de cada servidor quedan estables hasta
+          // el COMMIT (O-03).
+          identificaciones: "todas",
+        },
+        async ({ client, jer, actor, firmantes }) => {
+          exigirJerarquiaDeterminable(actor, jer);
+          let actualizados = 0;
+          let noEncontrados = 0;
+          let omitidos = 0;
+          for (const { cedula, emailInst, fechaIngreso } of registros) {
+            const vinculadas = firmantes.porCedula.get(cedula) ?? [];
+            if (vinculadas.some((f) => !puedeAdministrarCuenta(actor, f, jer))) {
+              omitidos++;
+              continue;
+            }
 
-      // Los datos empiezan justo después del encabezado — puede haber una
-      // fila en blanco de por medio, pero el chequeo de "!cedula" más
-      // abajo ya la salta sin necesidad de un offset fijo.
-      const DATA_START = filaEncabezados + 1;
+            // Actualizar servidor.email
+            const svR = await client.query(
+              `UPDATE core.servidor
+                SET email = $1, fecha_ingreso = $2
+                    WHERE numero_identificacion = $3
+                RETURNING id`,
+              [emailInst, fechaIngreso, cedula],
+            );
 
-      let actualizados = 0;
-      let sinEmail = 0;
-      let noEncontrados = 0;
+            // Actualizar firmante.email — solo las cuentas bloqueadas y
+            // verificadas arriba (una creada en paralelo no se toca).
+            if (vinculadas.length) {
+              await client.query(
+                `UPDATE core.firmante SET email = $1 WHERE id = ANY($2::uuid[])`,
+                [emailInst, vinculadas.map((f) => f.id)],
+              );
+            }
 
-      await client.query("BEGIN");
-
-      for (let i = DATA_START; i < filas.length; i++) {
-        const fila = filas[i];
-        const cedula = String(fila[COL_CEDULA] || "").trim();
-        const emailInst = String(fila[COL_EMAIL_INST] || "")
-          .trim()
-          .toLowerCase();
-        const fechaExcel = fila[COL_FECHA_INGRESO];
-
-        if (!cedula) continue;
-
-        if (!emailInst || !emailInst.includes("@")) {
-          sinEmail++;
-          continue;
-        }
-
-        const fechaIngreso =
-          typeof fechaExcel === "number" ? excelFechaADate(fechaExcel) : null;
-
-        // Actualizar servidor.email
-        const svR = await client.query(
-          `UPDATE core.servidor 
-            SET email = $1, fecha_ingreso = $2 
-                WHERE numero_identificacion = $3 
-            RETURNING id`,
-          [emailInst, fechaIngreso, cedula],
-        );
-
-        // Actualizar firmante.email
-        await client.query(
-          `UPDATE core.firmante SET email = $1 WHERE numero_identificacion = $2`,
-          [emailInst, cedula],
-        );
-
-        // Actualizar saldo_permiso.fecha_ingreso
-        if (fechaIngreso) {
-          await client.query(
-            `UPDATE core.servidor SET email = $1, fecha_ingreso = $2 WHERE numero_identificacion = $3`,
-            [emailInst, fechaIngreso, cedula],
-          );
-        }
-
-        if (svR.rows.length > 0) actualizados++;
-        else noEncontrados++;
-      }
-
-      await client.query("COMMIT");
+            if (svR.rows.length > 0) actualizados++;
+            else noEncontrados++;
+          }
+          return { actualizados, noEncontrados, omitidos };
+        },
+      );
 
       return res.json({
         ok: true,
         message: `Importación completada`,
-        actualizados,
+        actualizados: resultado.actualizados,
         sinEmail,
-        noEncontrados,
+        noEncontrados: resultado.noEncontrados,
+        omitidos_por_jerarquia: resultado.omitidos,
         total: filas.length - DATA_START,
       });
     } catch (err) {
-      console.error("Error importando distributivo posicional:", err);
-      await client.query("ROLLBACK");
-      return res
-        .status(500)
-        .json({ message: "Error importando" });
-    } finally {
-      client.release();
+      return responderError(res, err, "la importación del distributivo posicional");
     }
   },
 );
