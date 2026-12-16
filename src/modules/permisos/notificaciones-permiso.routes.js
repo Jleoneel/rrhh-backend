@@ -70,13 +70,28 @@ router.get("/servidor", requireAuth, requireServidor, async (req, res) => {
 });
 
 // PATCH marcar leída
+// 01B.4B (D-07, N-02): solo el DESTINATARIO marca su notificación — el mismo
+// criterio que los listados: una sesión de FIRMANTE, las de su firmante_id;
+// una de SERVIDOR, las de su servidor_id. Ajena o inexistente → 404 uniforme
+// (P4-05). Antes cualquier sesión marcaba cualquier notificación.
+const ID_ENTERO = /^[1-9]\d{0,9}$/;
 router.patch("/:id/leer", requireAuth, async (req, res) => {
   const { id } = req.params;
+  const { tipo_usuario, firmante_id, servidor_id } = req.user;
+  const destinatario =
+    tipo_usuario === "FIRMANTE" ? { columna: "firmante_id", valor: firmante_id }
+    : tipo_usuario === "SERVIDOR" ? { columna: "servidor_id", valor: servidor_id }
+    : null;
+  if (!destinatario?.valor || !ID_ENTERO.test(String(id)) || Number(id) > 2147483647) {
+    return res.status(404).json({ message: "Notificación no encontrada" });
+  }
   try {
-    await pool.query(
-      `UPDATE core.notificacion_permiso SET leida = true WHERE id = $1`,
-      [id],
+    const { rowCount } = await pool.query(
+      `UPDATE core.notificacion_permiso SET leida = true
+        WHERE id = $1 AND ${destinatario.columna} = $2`,
+      [Number(id), destinatario.valor],
     );
+    if (!rowCount) return res.status(404).json({ message: "Notificación no encontrada" });
     return res.json({ ok: true });
   } catch (err) {
     console.error("Error marcando notificación de permiso como leída:", err);

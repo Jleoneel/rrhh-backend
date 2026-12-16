@@ -9,6 +9,8 @@ import {
 } from "./firmas.controller.js";
 import { firmarPdfAccionConP12 } from "../../../shared/utils/firmarPdf.service.js";
 import { generarPdfAccionBuffer } from "../accionesPdf.controller.js";
+import { requireAccesoAccionRecurso } from "../acciones.routes.js";
+import { avisoNotificacionFirma } from "./firmaNotificacion.controller.js";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -33,8 +35,11 @@ import {
 } from "../../../shared/utils/publicacionArchivos.js";
 
 const router = Router();
-router.get("/acciones/:accionId", requireAuth, listarFirmasAccion);
-router.get("/acciones/:accionId/pendiente", requireAuth, firmaPendienteAccion);
+// 01B.4B (D-07, SEC-10): las firmas de una acción, con el mismo acceso que la
+// acción; ajena o inexistente → 404 uniforme (P4-05). El alcance por unidad y
+// participación (D-06) llega con 01B.4A a través de la regla común.
+router.get("/acciones/:accionId", requireAuth, requireAccesoAccionRecurso, listarFirmasAccion);
+router.get("/acciones/:accionId/pendiente", requireAuth, requireAccesoAccionRecurso, firmaPendienteAccion);
 
 //RUTAS NUEVAS (certificado p12)
 // El certificado propio aplica tanto a firmantes institucionales
@@ -518,18 +523,22 @@ router.post(
         const siguiente = siguienteR.rows[0];
 
         // Insertar notificación
-        await pool.query(
+        const notifR = await pool.query(
           `INSERT INTO core.notificacion_firma (accion_id, cargo_id, rol_firma, orden)
-            VALUES ($1, $2, $3, $4)`,
+            VALUES ($1, $2, $3, $4)
+            RETURNING id`,
           [accionId, siguiente.cargo_id, siguiente.rol_firma, siguiente.orden],
         );
 
-        // Notificar por SSE
-        notifyCargoId(`firma-${siguiente.cargo_id}`, {
-          tipo: "NUEVA_FIRMA",
-          accion_id: accionId,
-          mensaje: "Tienes una nueva acción de personal pendiente de firma",
+        // Notificar por SSE (01B.4B, B-01): el aviso es la notificación
+        // persistida (id y datos de presentación), no un mensaje suelto.
+        // La firma ya está confirmada: un fallo al preparar el aviso no la
+        // convierte en error (la notificación persiste y se ve al recargar).
+        const aviso = await avisoNotificacionFirma(notifR.rows[0].id).catch((err) => {
+          console.error("Error preparando el aviso de firma:", err);
+          return null;
         });
+        if (aviso) notifyCargoId(`firma-${siguiente.cargo_id}`, aviso);
       }
 
       return res.json({

@@ -1128,6 +1128,42 @@
       "definicion": "NOT NULL rol_firma"
     },
     {
+      "tabla": "core.notificacion_firma_lectura",
+      "nombre": "fk_notificacion_firma_lectura_firmante",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (firmante_id) REFERENCES core.firmante(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.notificacion_firma_lectura",
+      "nombre": "fk_notificacion_firma_lectura_notificacion",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (notificacion_id) REFERENCES core.notificacion_firma(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.notificacion_firma_lectura",
+      "nombre": "notificacion_firma_lectura_firmante_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL firmante_id"
+    },
+    {
+      "tabla": "core.notificacion_firma_lectura",
+      "nombre": "notificacion_firma_lectura_leida_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL leida_en"
+    },
+    {
+      "tabla": "core.notificacion_firma_lectura",
+      "nombre": "notificacion_firma_lectura_notificacion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL notificacion_id"
+    },
+    {
+      "tabla": "core.notificacion_firma_lectura",
+      "nombre": "notificacion_firma_lectura_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (notificacion_id, firmante_id)"
+    },
+    {
       "tabla": "core.notificacion_permiso",
       "nombre": "chk_notif_destinatario",
       "tipo": "c",
@@ -2392,6 +2428,10 @@
       "definicion": "CREATE INDEX idx_notif_firma_cargo ON core.notificacion_firma USING btree (cargo_id, leida)"
     },
     {
+      "nombre": "core.idx_notificacion_firma_lectura_firmante",
+      "definicion": "CREATE INDEX idx_notificacion_firma_lectura_firmante ON core.notificacion_firma_lectura USING btree (firmante_id)"
+    },
+    {
       "nombre": "core.idx_proceso_institucional_nombre",
       "definicion": "CREATE INDEX idx_proceso_institucional_nombre ON core.proceso_institucional USING btree (nombre)"
     },
@@ -2414,6 +2454,10 @@
     {
       "nombre": "core.nivel_gestion_pkey",
       "definicion": "CREATE UNIQUE INDEX nivel_gestion_pkey ON core.nivel_gestion USING btree (id)"
+    },
+    {
+      "nombre": "core.notificacion_firma_lectura_pkey",
+      "definicion": "CREATE UNIQUE INDEX notificacion_firma_lectura_pkey ON core.notificacion_firma_lectura USING btree (notificacion_id, firmante_id)"
     },
     {
       "nombre": "core.notificacion_firma_pkey",
@@ -3905,6 +3949,26 @@
       },
       {
         "columna": "creada_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.notificacion_firma_lectura": [
+      {
+        "columna": "notificacion_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "firmante_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "leida_en",
         "tipo": "timestamp with time zone",
         "no_nulo": true,
         "por_defecto": "now()"

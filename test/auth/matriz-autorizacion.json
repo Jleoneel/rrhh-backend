@@ -224,7 +224,7 @@
     ],
     "pruebas": [],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS: global (supuesto A-04). JEFE: acciones de sus unidades o en las que participa. GER: participación + propias. SRV: no aplica (usa sus rutas propias).",
+    "politica_objetivo": "ADM, RESP, ASIS: global (P4-01). JEFE: acciones de sus unidades o en las que participa. GER: participación + propias. SRV: no aplica (usa sus rutas propias).",
     "decisiones": [
       "D-06",
       "D-05"
@@ -734,16 +734,19 @@
     "metodo": "GET",
     "ruta": "/api/firmas/acciones/:accionId",
     "cadena": [
-      "requireAuth"
+      "requireAuth",
+      "requireAccesoAccionRecurso"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Sin propiedad (SEC-10)",
-    "clasificacion": "actual",
-    "hallazgos": [
+    "acceso_actual": "ADM y cualquier FIRMANTE; SERVIDOR solo las de sus acciones (regla común puedeVerAccion, la misma que GET /acciones/:id)",
+    "control_objeto_estado": "Acción existente y accesible; ajena, inexistente o id inválido → 404 uniforme (P4-05)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-10"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/recursos-notificaciones"
+    ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que GET /acciones/:id (autorización por recurso, D-07; SEC-10).",
     "decisiones": [
@@ -751,39 +754,46 @@
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
     "prioridad": "P3",
-    "incompatibilidad": "Servidores y jefes dejan de ver las firmas de acciones ajenas.",
+    "incompatibilidad": "Los servidores dejan de ver las firmas de acciones ajenas (01B.4B). Jefes y firmantes, al aplicar D-06 (01B.4A).",
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:39"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:39",
+    "fase_implementacion": "01B.4",
+    "residual": "D-06 (01B.4A): JEFE, GER y FIRM sin jefatura siguen viendo las firmas de cualquier acción, como la acción misma; se restringen por unidad y participación al aplicar 01B.4A sobre la regla común puedeVerAccion"
   },
   {
     "metodo": "GET",
     "ruta": "/api/firmas/acciones/:accionId/pendiente",
     "cadena": [
-      "requireAuth"
+      "requireAuth",
+      "requireAccesoAccionRecurso"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Propia por tipo de usuario (token)",
-    "clasificacion": "actual",
-    "hallazgos": [
+    "acceso_actual": "ADM y cualquier FIRMANTE; SERVIDOR solo las de sus acciones (regla común puedeVerAccion, la misma que GET /acciones/:id)",
+    "control_objeto_estado": "Acción existente y accesible; ajena, inexistente o id inválido → 404 uniforme (P4-05)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-10"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/recursos-notificaciones"
+    ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que GET /acciones/:id.",
     "decisiones": [
       "D-07",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
     "prioridad": "P3",
-    "incompatibilidad": null,
+    "incompatibilidad": "Los servidores dejan de ver las firmas de acciones ajenas (01B.4B). Jefes y firmantes, al aplicar D-06 (01B.4A).",
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:40"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:40",
+    "fase_implementacion": "01B.4",
+    "residual": "D-06 (01B.4A): JEFE, GER y FIRM sin jefatura siguen viendo las firmas de cualquier acción, como la acción misma; se restringen por unidad y participación al aplicar 01B.4A sobre la regla común puedeVerAccion"
   },
   {
     "metodo": "POST",
@@ -1449,14 +1459,16 @@
     "cadena": [
       "requireAuth"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Canal por cargo_id VIGENTE (BD) al conectar (equivalentes); un cambio de cargo revoca la sesión y cierra el canal (sesion-revocada); revalidación cada 30 s; cierre al expirar o ante fallo (01B.3)",
+    "acceso_actual": "FIRMANTE titular del cargo de la sesión (más los cargos equivalentes en la publicación); sesión de SERVIDOR → 204",
+    "control_objeto_estado": "Suscripción a la clave firma-<cargo vigente>, la misma en la que se publican los avisos para el cargo y sus equivalentes (antes de 01B.4B la clave no coincidía y los avisos no llegaban). El aviso es la notificación PERSISTIDA (id, acción, paso, rol, código y fecha: los mismos campos que el listado), de modo que cada titular registra su propia lectura (B-01). Sesión de SERVIDOR → 204",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
     "pruebas": [
+      "regresion/notificaciones-firma-flujo",
+      "regresion/recursos-notificaciones",
       "regresion/sesiones"
     ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación",
@@ -1465,14 +1477,14 @@
       "D-05",
       "D-07"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": "A-10",
     "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:13",
-    "fase_implementacion": "01B.3",
-    "residual": "D-07: destinatarios por cargo (no por titular ni turno) pendiente de 01B.4."
+    "fase_implementacion": "01B.4",
+    "residual": null
   },
   {
     "metodo": "GET",
@@ -1480,26 +1492,31 @@
     "cadena": [
       "requireAuth"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Por cargo_id del token (equivalentes)",
-    "clasificacion": "actual",
+    "acceso_actual": "FIRMANTE titular vigente del cargo destinatario o de un cargo equivalente; sesión de SERVIDOR: lista vacía / sin efecto / 404",
+    "control_objeto_estado": "No leídas POR ESTE titular: Titulares VIGENTES del cargo destinatario o de sus equivalentes (cargo leído de la BD en cada petición); lectura INDIVIDUAL por firmante en core.notificacion_firma_lectura (P4-06); la marca histórica compartida `leida` ya no se escribe. Una sesión de SERVIDOR recibe []",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/notificaciones-firma-flujo",
+      "regresion/recursos-notificaciones"
+    ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Titulares vigentes del cargo (cargo de BD, no del token).",
+    "politica_objetivo": "Titulares vigentes del cargo, con estado de lectura individual (P4-06).",
     "decisiones": [
       "D-05",
       "D-07"
     ],
-    "conformidad": "parcial",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": "A-10",
-    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:16"
+    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:16",
+    "fase_implementacion": "01B.4",
+    "residual": null
   },
   {
     "metodo": "PATCH",
@@ -1507,26 +1524,31 @@
     "cadena": [
       "requireAuth"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Por cargo_id del token",
-    "clasificacion": "actual",
+    "acceso_actual": "FIRMANTE titular vigente del cargo destinatario o de un cargo equivalente; sesión de SERVIDOR: lista vacía / sin efecto / 404",
+    "control_objeto_estado": "Registra la lectura del propio titular para todas sus pendientes; no afecta a los demás titulares. Titulares VIGENTES del cargo destinatario o de sus equivalentes (cargo leído de la BD en cada petición); lectura INDIVIDUAL por firmante en core.notificacion_firma_lectura (P4-06); la marca histórica compartida `leida` ya no se escribe",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/notificaciones-firma-flujo",
+      "regresion/recursos-notificaciones"
+    ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Titulares vigentes del cargo.",
+    "politica_objetivo": "Titulares vigentes del cargo; marca solo la lectura propia (P4-06).",
     "decisiones": [
       "D-05",
       "D-07"
     ],
-    "conformidad": "parcial",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": "A-10",
-    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:17"
+    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:17",
+    "fase_implementacion": "01B.4",
+    "residual": null
   },
   {
     "metodo": "PATCH",
@@ -1534,26 +1556,31 @@
     "cadena": [
       "requireAuth"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "id AND cargo_id del token",
-    "clasificacion": "actual",
+    "acceso_actual": "FIRMANTE titular vigente del cargo destinatario o de un cargo equivalente; sesión de SERVIDOR: lista vacía / sin efecto / 404",
+    "control_objeto_estado": "Registra la lectura del propio titular (idempotente). No titular, inexistente o id inválido → 404 uniforme (P4-05). Titulares VIGENTES del cargo destinatario o de sus equivalentes (cargo leído de la BD en cada petición); lectura INDIVIDUAL por firmante en core.notificacion_firma_lectura (P4-06); la marca histórica compartida `leida` ya no se escribe",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/notificaciones-firma-flujo",
+      "regresion/recursos-notificaciones"
+    ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Titulares vigentes del cargo destinatario.",
+    "politica_objetivo": "Titulares vigentes del cargo destinatario; lectura propia (P4-06); ajena o inexistente → 404 (P4-05).",
     "decisiones": [
       "D-05",
       "D-07"
     ],
-    "conformidad": "parcial",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": "A-10",
-    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:18"
+    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:18",
+    "fase_implementacion": "01B.4",
+    "residual": null
   },
   {
     "metodo": "GET",
@@ -1610,22 +1637,26 @@
       "requireAuth"
     ],
     "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Propias",
-    "clasificacion": "actual",
+    "control_objeto_estado": "Propias; ajena, inexistente o id inválido → 404 uniforme (antes 200 sin efecto o 500)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/recursos-notificaciones"
+    ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Destinatario.",
+    "politica_objetivo": "Destinatario; ajena o inexistente → 404 (P4-05).",
     "decisiones": [
-      "D-05"
+      "D-05",
+      "D-07"
     ],
     "conformidad": "conforme",
-    "implementacion": "no-requerida",
+    "implementacion": "implementada",
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:48"
+    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:48",
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "PATCH",
@@ -1804,7 +1835,7 @@
       "regresion/sesiones"
     ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP. Jefes y GER sin acceso (D-06).",
+    "politica_objetivo": "CONSULTA: ADM, RESP y ASIS y equivalentes (P4-01). Jefes y GER sin acceso (D-06). La ADMINISTRACIÓN de saldos sigue reservada a ADM y RESP (D-02).",
     "decisiones": [
       "D-02",
       "D-06",
@@ -1813,7 +1844,7 @@
     "conformidad": "no-conforme",
     "implementacion": "pendiente",
     "prioridad": "P2",
-    "incompatibilidad": "Jefes, GER y ASIS dejan de consultar saldos ajenos (ASIS: A-04).",
+    "incompatibilidad": "Jefes y Gerente dejan de consultar saldos ajenos; ASIS conserva la consulta (P4-01).",
     "aclaracion": "A-04",
     "fuente": "src/modules/permisos/saldos.routes.js:31"
   },
@@ -2509,28 +2540,33 @@
     "metodo": "GET",
     "ruta": "/api/permisos/firmantes-disponibles",
     "cadena": [
-      "requireAuth"
+      "requireAuth",
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Ids y nombres de todos los firmantes activos (contexto SEC-01)",
-    "clasificacion": "actual",
+    "acceso_actual": "ADM y RESP (requireAdministracionUath)",
+    "control_objeto_estado": "Firmantes activos con los campos mínimos para asignar jefaturas: id, nombre, cargo",
+    "clasificacion": "comprobado",
     "hallazgos": [
       "SEC-01"
     ],
     "hallazgos_corregidos": [],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/recursos-notificaciones"
+    ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Según el consumidor (A-07); como mínimo, datos estrictamente necesarios.",
+    "politica_objetivo": "Exclusivamente ADM y RESP (P4-07; consumidor: Gestión de Jefes, asignación de jefaturas reservada por D-03); datos mínimos.",
     "decisiones": [
       "D-07",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P3",
-    "incompatibilidad": null,
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "ASIS, jefes, Gerente y servidores dejan de obtener la lista. Gestión de Jefes sigue cargando para el ASIS (B-02): crea unidades sin jefatura; no ve el selector de jefes ni la edición de jefaturas (ADM y RESP).",
     "aclaracion": "A-07",
-    "fuente": "src/modules/permisos/catalogos.routes.js:21"
+    "fuente": "src/modules/permisos/catalogos.routes.js:21",
+    "fase_implementacion": "01B.4",
+    "residual": null
   },
   {
     "metodo": "GET",
@@ -2653,25 +2689,29 @@
       "requireAuth"
     ],
     "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Sin propiedad: cualquier sesión marca cualquier notificación",
-    "clasificacion": "actual",
-    "hallazgos": [
+    "control_objeto_estado": "Solo el destinatario (FIRMANTE: firmante_id; SERVIDOR: servidor_id); ajena, inexistente o id inválido → 404 uniforme (P4-05)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "N-02"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/recursos-notificaciones"
+    ],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Exclusivamente el destinatario.",
+    "politica_objetivo": "Exclusivamente el destinatario; ajena o inexistente → 404 (P4-05).",
     "decisiones": [
       "D-07",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P3",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:73"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:73",
+    "fase_implementacion": "01B.4",
+    "residual": null
   },
   {
     "metodo": "PATCH",
@@ -2824,7 +2864,7 @@
     ],
     "pruebas": [],
     "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS: global (supuesto A-04). JEFE: sus unidades. GER: asignadas y propias.",
+    "politica_objetivo": "ADM, RESP, ASIS: global (P4-01). JEFE: sus unidades. GER: asignadas y propias.",
     "decisiones": [
       "D-06",
       "D-05"

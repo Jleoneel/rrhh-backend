@@ -42,8 +42,9 @@ const IMPLEMENTACION = {
 };
 // Hallazgos corregidos: no pueden seguir abiertos en ninguna entrada ni
 // conservar caracterizaciones en vulnerabilidades/. SEC-02 y SEC-12 en
-// 01B.1; SEC-03 (y N-03) en 01B.2; SEC-08 en 01B.3.
-const CORREGIDOS = new Set(["SEC-02", "SEC-12", "SEC-03", "N-03", "SEC-08"]);
+// 01B.1; SEC-03 (y N-03) en 01B.2; SEC-08 en 01B.3; SEC-10 y N-02 en 01B.4B
+// (SEC-10 con el residual D-06 de 01B.4A documentado en sus entradas).
+const CORREGIDOS = new Set(["SEC-02", "SEC-12", "SEC-03", "N-03", "SEC-08", "SEC-10", "N-02"]);
 const inventario = await inventarioRutas();
 
 test("inventario: rutas únicas, sin middlewares a nivel de router ni anónimos sin identificar", () => {

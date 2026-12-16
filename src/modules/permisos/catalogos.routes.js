@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { pool } from "../../db.js";
 import { requireAuth } from "../../shared/middleware/auth.middleware.js";
+import { requireAdministracionUath } from "../../shared/autorizacion/jerarquiaCuentas.js";
 
 const router = Router();
 
@@ -18,7 +19,10 @@ router.get("/tipos", requireAuth, async (req, res) => {
 });
 
 // GET /api/permisos/firmantes-disponibles
-router.get("/firmantes-disponibles", requireAuth, async (req, res) => {
+// 01B.4B (D-07, P4-07): exclusivamente ADM y RESP — su único consumidor es la
+// asignación de jefaturas (Gestión de Jefes), reservada a ellos por D-03.
+// Campos mínimos para elegir a la persona: id, nombre y cargo.
+router.get("/firmantes-disponibles", requireAuth, requireAdministracionUath, async (req, res) => {
   try {
     const { rows } = await pool.query(`
       SELECT 

@@ -48,14 +48,21 @@ router.get("/", requireAuth, async (req, res) => {
 router.patch("/:id/leer", requireAuth, async (req, res) => {
   const { id } = req.params;
   const { servidorId } = await resolverServidorPropio(req);
-  if (!servidorId) return res.status(404).json({ message: "No encontrado" });
+  // 01B.4B (P4-05): ajena, inexistente o identificador inválido → la misma
+  // respuesta 404 (antes: 200 aunque no se marcara nada, o 500 con un id no
+  // numérico). El control de destinatario no cambia.
+  const NO_ENCONTRADA = { message: "Notificación no encontrada" };
+  if (!servidorId || !/^[1-9]\d{0,9}$/.test(String(id)) || Number(id) > 2147483647) {
+    return res.status(404).json(NO_ENCONTRADA);
+  }
 
   try {
-    await pool.query(
+    const { rowCount } = await pool.query(
       `UPDATE core.notificacion_recibido_servidor
        SET leida = true WHERE id = $1 AND servidor_id = $2`,
-      [id, servidorId],
+      [Number(id), servidorId],
     );
+    if (!rowCount) return res.status(404).json(NO_ENCONTRADA);
     return res.json({ ok: true });
   } catch (err) {
     console.error("Error marcando notificación de recepción como leída:", err);

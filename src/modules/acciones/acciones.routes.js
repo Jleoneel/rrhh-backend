@@ -13,7 +13,7 @@ import { requireCargo } from "../../shared/middleware/requireCargo.middleware.js
 import { CARGO_IDS } from "../../shared/constants/cargos.js";
 import { conManejoErrorMulter } from "../../shared/middleware/manejarErrorMulter.middleware.js";
 import { lockTimeoutMs } from "../../shared/autorizacion/transaccionAdministrativa.js";
-import { RespuestaControlada } from "../../shared/autorizacion/jerarquiaCuentas.js";
+import { RespuestaControlada, esUuid } from "../../shared/autorizacion/jerarquiaCuentas.js";
 import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../shared/autorizacion/sesiones.js";
 import {
   CARGOS_ELABORACION,
@@ -861,9 +861,24 @@ router.put("/:id/propuesta", requireAuth, requireCargo(CARGOS_EDICION), async (r
 // admin también sea FIRMANTE: si esa relación cambia, este bypass no debe
 // depender de ella). Subir/eliminar ya estaban bien: requireCargo(
 // ASISTENTE_UATH) ya deja pasar admin igual de explícito.
+//
+// 01B.4B: la REGLA de acceso a una acción queda en `puedeVerAccion`, común a
+// este control y a `requireAccesoAccionRecurso` (firmas de la acción, SEC-10).
+// La restricción por unidad y participación (D-06) es de 01B.4A y se aplicará
+// aquí: mientras tanto cualquier FIRMANTE sigue viendo cualquier acción.
+// `accion` = fila con `servidor_id`, o null si aún no se ha consultado.
+export function puedeVerAccion(user, accion) {
+  if (user?.es_admin === true) return true;
+  if (user?.tipo_usuario === "FIRMANTE") return true;
+  return (
+    user?.tipo_usuario === "SERVIDOR" &&
+    accion != null &&
+    user.servidor_id === accion.servidor_id
+  );
+}
+
 export async function requireAccesoAccion(req, res, next) {
-  if (req.user?.es_admin === true) return next();
-  if (req.user?.tipo_usuario === "FIRMANTE") return next();
+  if (puedeVerAccion(req.user, null)) return next();
 
   // Según la ruta donde se monte, el param llega como :accionId (rutas de
   // anexos) o como :id (detalle, propuesta, firma-pendiente, PDF).
@@ -876,15 +891,33 @@ export async function requireAccesoAccion(req, res, next) {
     if (!rows.length) {
       return res.status(404).json({ message: "Acción no encontrada" });
     }
-    if (
-      req.user?.tipo_usuario === "SERVIDOR" &&
-      req.user.servidor_id === rows[0].servidor_id
-    ) {
-      return next();
-    }
+    if (puedeVerAccion(req.user, rows[0])) return next();
     return res.status(403).json({
       message: "No autorizado para ver los documentos de esta acción",
     });
+  } catch (err) {
+    console.error("Error validando acceso a la acción:", err);
+    return res.status(500).json({
+      message: "Error validando acceso a la acción",
+    });
+  }
+}
+
+// 01B.4B (D-07, SEC-10; P4-05) — Acceso a un recurso subordinado de la acción
+// (sus firmas): la MISMA regla que la acción (`puedeVerAccion`), comprobando
+// siempre que la acción exista. Acción ajena, inexistente o identificador
+// inválido → la misma respuesta 404, sin revelar si existe.
+export async function requireAccesoAccionRecurso(req, res, next) {
+  const accionId = req.params.accionId || req.params.id;
+  const noEncontrada = () => res.status(404).json({ message: "Acción no encontrada" });
+  if (!esUuid(accionId)) return noEncontrada();
+  try {
+    const { rows } = await pool.query(
+      `SELECT servidor_id FROM core.accion_personal WHERE id = $1`,
+      [accionId],
+    );
+    if (!rows.length || !puedeVerAccion(req.user, rows[0])) return noEncontrada();
+    return next();
   } catch (err) {
     console.error("Error validando acceso a la acción:", err);
     return res.status(500).json({
