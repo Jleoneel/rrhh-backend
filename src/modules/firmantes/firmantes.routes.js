@@ -4,6 +4,7 @@ import {
   createFirmanteUath,
   updateFirmante,
   resetPasswordFirmante,
+  revocarSesionesFirmante,
 } from "./firmantes.controller.js";
 
 import { requireAuth } from "../../shared/middleware/auth.middleware.js";
@@ -24,5 +25,7 @@ router.get("/uath", requireAuth, requireAdministracionUath, listFirmantesUath);
 router.post("/uath", requireAuth, requireAdministracionUath, createFirmanteUath);
 router.put("/:id", requireAuth, requireAdministracionUath, updateFirmante);
 router.patch("/:id/reset-password", requireAuth, requireAdministracionUath, resetPasswordFirmante);
+// 01B.3 (T9): revocación administrativa de las sesiones (D-01 en el controlador).
+router.post("/:id/revocar-sesiones", requireAuth, requireAdministracionUath, revocarSesionesFirmante);
 
 export default router;

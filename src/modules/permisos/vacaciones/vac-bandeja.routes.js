@@ -11,6 +11,7 @@ import { generarPdfVacacionBuffer } from "./vacacionesPdf.controller.js";
 import { CARGO_IDS, cargoPuedeActuarComo } from "../../../shared/constants/cargos.js";
 import { registrarAuditoria } from "../../../shared/utils/auditoria.service.js";
 import { ACCION_AUDITORIA } from "../../../shared/constants/auditoria.js";
+import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../../shared/autorizacion/sesiones.js";
 
 const router = Router();
 
@@ -335,6 +336,8 @@ router.put("/:id/responder-vacacion", requireAuth, requireFirmante, async (req, 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // 01B.3 (CA-2): sesión del actor revalidada bajo bloqueo (cuenta → sesión → solicitud).
+    await verificarSesionEnTransaccion(client, req);
 
     const solicitudR = await client.query(`SELECT * FROM core.vacacion_solicitud WHERE id = $1`, [id]);
 
@@ -459,8 +462,9 @@ router.put("/:id/responder-vacacion", requireAuth, requireFirmante, async (req, 
 
     return res.json({ message: "Solicitud procesada correctamente" });
   } catch (err) {
-    console.error("Error procesando solicitud de vacaciones:", err);
     await client.query("ROLLBACK");
+    if (responderSesionNoValida(err, res)) return;
+    console.error("Error procesando solicitud de vacaciones:", err);
     return res.status(500).json({ message: "Error procesando solicitud" });
   } finally {
     client.release();

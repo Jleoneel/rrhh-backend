@@ -50,9 +50,13 @@ export function tokenFicticio(payload) {
   return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "5m" });
 }
 
-// Identidades ficticias, con la forma de los payloads que emite auth.controller.
+// Identidades ficticias. Desde 01B.3 el token solo identifica una sesión
+// (sub, tipo_usuario, sid): los claims de privilegio que siguen aquí sirven
+// para comprobar que se IGNORAN. Sin la fila de sesión en una BD, requireAuth
+// responde 503 (BD inalcanzable) o 401 (sesión inexistente): nunca autoriza.
 export const IDENTIDADES = {
   adminUath: {
+    sid: "aaaaaaaa-0000-4000-8000-000000000001",
     sub: "11111111-1111-4111-8111-111111111111",
     cargo_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     nombre: "ADMIN FICTICIO",
@@ -60,6 +64,7 @@ export const IDENTIDADES = {
     tipo_usuario: "FIRMANTE",
   },
   firmanteUath: {
+    sid: "aaaaaaaa-0000-4000-8000-000000000002",
     sub: "22222222-2222-4222-8222-222222222222",
     cargo_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     nombre: "FIRMANTE FICTICIO",
@@ -67,11 +72,12 @@ export const IDENTIDADES = {
     tipo_usuario: "FIRMANTE",
   },
   servidor: {
-    sub: null,
+    sid: "aaaaaaaa-0000-4000-8000-000000000003",
+    sub: 900001,
     nombre: "SERVIDOR FICTICIO",
     es_admin: false,
     tipo_usuario: "SERVIDOR",
-    servidor_id: 900001,
+    servidor_id: "33333333-3333-4333-8333-333333333333",
     unidad_organica_id: 900,
   },
 };

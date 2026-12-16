@@ -65,6 +65,8 @@ describe("01B.2 — integridad de las Acciones de Personal (D-04)", () => {
     // Restaura las cuentas que alguna prueba altera.
     await e.sql("UPDATE core.firmante SET cargo_id = $2, activo = true WHERE id = $1", [ID.asistente.id, CARGO.ASISTENTE_UATH]);
     await e.sql("UPDATE core.firmante SET cargo_id = $2, activo = true WHERE id = $1", [ID.asistente2.id, CARGO.ASISTENTE_UATH]);
+    // 01B.3: la desactivación (y la reactivación) revoca las sesiones de la cuenta.
+    await e.renovarRevocadas(t);
   });
 
   const pedir = (method, ruta, token, body) => e.pedir(method, ruta, { token, body });
@@ -344,18 +346,29 @@ describe("01B.2 — integridad de las Acciones de Personal (D-04)", () => {
   // ── Cargo vigente y concurrencia ─────────────────────────────────────
   test("cargo vigente: el elaborador que pierde el cargo autorizado o se desactiva pierde la edición; al recuperarlo, la recupera", { skip: sinPg }, async () => {
     const id = await crear(t.asistente2);
+    // 01B.3: un cambio de cargo revoca las sesiones de la cuenta (401); la nueva sesión aplica el cargo vigente.
     await e.sql("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.asistente2.id, CARGO.JEFE_AREA]);
-    assert.equal((await pedir("PUT", `/api/acciones/${id}/propuesta`, t.asistente2, { grado: "9" })).status, 403);
+    assert.equal((await pedir("PUT", `/api/acciones/${id}/propuesta`, t.asistente2, { grado: "9" })).status, 401, "sesión revocada por el cambio de cargo");
+    t.asistente2 = await e.sesion(ID.asistente2);
+    assert.equal((await pedir("PUT", `/api/acciones/${id}/propuesta`, t.asistente2, { grado: "9" })).status, 403, "cargo vigente sin edición");
     await e.sql("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.asistente2.id, CARGO.RESPONSABLE_UATH]);
+    t.asistente2 = await e.sesion(ID.asistente2);
     assert.equal((await pedir("PUT", `/api/acciones/${id}/propuesta`, t.asistente2, { grado: "9" })).status, 200, "RESP elaborador: cargo de edición");
     await e.sql("UPDATE core.firmante SET cargo_id = $2, activo = false WHERE id = $1", [ID.asistente2.id, CARGO.ASISTENTE_UATH]);
-    assert.equal((await pedir("PUT", `/api/acciones/${id}`, t.asistente2, edicionCompleta())).status, 403);
+    // 01B.3: la desactivación revoca la sesión (401) y la reactivación NO la restablece.
+    const desactivado = await pedir("PUT", `/api/acciones/${id}`, t.asistente2, edicionCompleta());
+    assert.equal(desactivado.status, 401);
+    assert.equal(desactivado.json.codigo, "SESION_REVOCADA");
     await e.sql("UPDATE core.firmante SET activo = true WHERE id = $1", [ID.asistente2.id]);
+    assert.equal((await pedir("PUT", `/api/acciones/${id}`, t.asistente2, edicionCompleta())).status, 401, "sesión anterior sigue revocada");
+    t.asistente2 = await e.sesion(ID.asistente2);
     assert.equal((await pedir("PUT", `/api/acciones/${id}`, t.asistente2, edicionCompleta({ motivo: "RECUPERADA" }))).status, 200);
     assert.equal((await fila(id)).motivo, "RECUPERADA");
   });
 
-  test("concurrencia: un cambio de cargo del elaborador confirmado mientras la edición espera su bloqueo se respeta (403, sin efectos)", { skip: sinPg }, async () => {
+  // 01B.3: el cambio de cargo revoca además la sesión; bajo el bloqueo del actor
+  // se revalida la sesión → 401 SESION_REVOCADA (antes 403), sin efectos.
+  test("concurrencia: un cambio de cargo del elaborador confirmado mientras la edición espera su bloqueo se respeta (401 sesión revocada, sin efectos)", { skip: sinPg }, async () => {
     const id = await crear(t.asistente2);
     const antes = await propuesta(id);
     await barrera.query("BEGIN");
@@ -365,7 +378,9 @@ describe("01B.2 — integridad de las Acciones de Personal (D-04)", () => {
     await esperarBloqueadas(ESPERA_ACTOR);
     await barrera.query("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.asistente2.id, CARGO.JEFE_AREA]);
     await barrera.query("COMMIT");
-    assert.equal((await p).status, 403);
+    const r = await p;
+    assert.equal(r.status, 401);
+    assert.equal(r.json.codigo, "SESION_REVOCADA");
     assert.deepEqual(await propuesta(id), antes);
   });
 

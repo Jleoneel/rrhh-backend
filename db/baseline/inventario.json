@@ -973,6 +973,12 @@
     },
     {
       "tabla": "core.firmante",
+      "nombre": "ck_firmante_version_sesion",
+      "tipo": "c",
+      "definicion": "CHECK ((version_sesion >= 0))"
+    },
+    {
+      "tabla": "core.firmante",
       "nombre": "firmante_activo_not_null",
       "tipo": "n",
       "definicion": "NOT NULL activo"
@@ -1006,6 +1012,12 @@
       "nombre": "firmante_pkey",
       "tipo": "p",
       "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.firmante",
+      "nombre": "firmante_version_sesion_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL version_sesion"
     },
     {
       "tabla": "core.firmante",
@@ -1710,6 +1722,84 @@
       "definicion": "UNIQUE (numero_identificacion)"
     },
     {
+      "tabla": "core.sesion",
+      "nombre": "ck_sesion_cuenta",
+      "tipo": "c",
+      "definicion": "CHECK ((((tipo_usuario = 'FIRMANTE'::text) AND (firmante_id IS NOT NULL) AND (usuario_servidor_id IS NULL)) OR ((tipo_usuario = 'SERVIDOR'::text) AND (usuario_servidor_id IS NOT NULL) AND (firmante_id IS NULL))))"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "ck_sesion_revocacion",
+      "tipo": "c",
+      "definicion": "CHECK (((revocada_en IS NULL) = (motivo_revocacion IS NULL)))"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "ck_sesion_tipo",
+      "tipo": "c",
+      "definicion": "CHECK ((tipo_usuario = ANY (ARRAY['FIRMANTE'::text, 'SERVIDOR'::text])))"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "ck_sesion_version",
+      "tipo": "c",
+      "definicion": "CHECK ((version_cuenta >= 0))"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "ck_sesion_vigencia",
+      "tipo": "c",
+      "definicion": "CHECK ((expira_en > creada_en))"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "sesion_creada_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL creada_en"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "sesion_expira_en_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL expira_en"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "sesion_firmante_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (firmante_id) REFERENCES core.firmante(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "sesion_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL id"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "sesion_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (id)"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "sesion_tipo_usuario_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL tipo_usuario"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "sesion_usuario_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (usuario_servidor_id) REFERENCES core.usuario_servidor(id) ON DELETE CASCADE"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "sesion_version_cuenta_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL version_cuenta"
+    },
+    {
       "tabla": "core.tipo_accion",
       "nombre": "tipo_accion_activo_not_null",
       "tipo": "n",
@@ -1945,6 +2035,12 @@
     },
     {
       "tabla": "core.usuario_servidor",
+      "nombre": "ck_usuario_servidor_version_sesion",
+      "tipo": "c",
+      "definicion": "CHECK ((version_sesion >= 0))"
+    },
+    {
+      "tabla": "core.usuario_servidor",
       "nombre": "uq_usuario_servidor",
       "tipo": "u",
       "definicion": "UNIQUE (servidor_id)"
@@ -1996,6 +2092,12 @@
       "nombre": "usuario_servidor_servidor_id_not_null",
       "tipo": "n",
       "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "usuario_servidor_version_sesion_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL version_sesion"
     },
     {
       "tabla": "core.vacacion_solicitud",
@@ -2294,6 +2396,14 @@
       "definicion": "CREATE INDEX idx_proceso_institucional_nombre ON core.proceso_institucional USING btree (nombre)"
     },
     {
+      "nombre": "core.idx_sesion_firmante_id",
+      "definicion": "CREATE INDEX idx_sesion_firmante_id ON core.sesion USING btree (firmante_id)"
+    },
+    {
+      "nombre": "core.idx_sesion_usuario_servidor_id",
+      "definicion": "CREATE INDEX idx_sesion_usuario_servidor_id ON core.sesion USING btree (usuario_servidor_id)"
+    },
+    {
       "nombre": "core.ix_notificacion_recibido_servidor",
       "definicion": "CREATE INDEX ix_notificacion_recibido_servidor ON core.notificacion_recibido_servidor USING btree (servidor_id, leida)"
     },
@@ -2368,6 +2478,10 @@
     {
       "nombre": "core.servidor_pkey",
       "definicion": "CREATE UNIQUE INDEX servidor_pkey ON core.servidor USING btree (id)"
+    },
+    {
+      "nombre": "core.sesion_pkey",
+      "definicion": "CREATE UNIQUE INDEX sesion_pkey ON core.sesion USING btree (id)"
     },
     {
       "nombre": "core.tipo_accion_firma_pkey",
@@ -2638,10 +2752,34 @@
       "huella_cuerpo": "29c3fedfc1f8374bb8f8124fc65b639b"
     },
     {
+      "firma": "core.fn_proteger_sesion()",
+      "resultado": "trigger",
+      "lenguaje": "plpgsql",
+      "huella_cuerpo": "9c429fb40085d6df1932abbd49c98c6f"
+    },
+    {
+      "firma": "core.fn_revocar_sesiones_baja_servidor()",
+      "resultado": "trigger",
+      "lenguaje": "plpgsql",
+      "huella_cuerpo": "fd32913fe765830985e7a69f01b2e223"
+    },
+    {
       "firma": "core.fn_set_numero_elaboracion()",
       "resultado": "trigger",
       "lenguaje": "plpgsql",
       "huella_cuerpo": "294818ff2e1055b9fe88dbcddc37ace8"
+    },
+    {
+      "firma": "core.fn_version_sesion_firmante()",
+      "resultado": "trigger",
+      "lenguaje": "plpgsql",
+      "huella_cuerpo": "87791ca6ad7828fb293671565cc4dc82"
+    },
+    {
+      "firma": "core.fn_version_sesion_usuario_servidor()",
+      "resultado": "trigger",
+      "lenguaje": "plpgsql",
+      "huella_cuerpo": "0fc06fe32abc7cf452df90861b9f5e41"
     },
     {
       "firma": "core.set_updated_at()",
@@ -2673,9 +2811,29 @@
       "definicion": "CREATE TRIGGER trg_accion_situacion_propuesta_updated BEFORE UPDATE ON core.accion_situacion_propuesta FOR EACH ROW EXECUTE FUNCTION core.set_updated_at()"
     },
     {
+      "tabla": "core.firmante",
+      "nombre": "trg_version_sesion_firmante",
+      "definicion": "CREATE TRIGGER trg_version_sesion_firmante BEFORE UPDATE ON core.firmante FOR EACH ROW EXECUTE FUNCTION core.fn_version_sesion_firmante()"
+    },
+    {
       "tabla": "core.saldo_permiso",
       "nombre": "trg_saldo_permiso_updated_at",
       "definicion": "CREATE TRIGGER trg_saldo_permiso_updated_at BEFORE UPDATE ON core.saldo_permiso FOR EACH ROW EXECUTE FUNCTION core.set_updated_at()"
+    },
+    {
+      "tabla": "core.servidor",
+      "nombre": "trg_revocar_sesiones_baja_servidor",
+      "definicion": "CREATE TRIGGER trg_revocar_sesiones_baja_servidor AFTER UPDATE OF activo ON core.servidor FOR EACH ROW EXECUTE FUNCTION core.fn_revocar_sesiones_baja_servidor()"
+    },
+    {
+      "tabla": "core.sesion",
+      "nombre": "trg_proteger_sesion",
+      "definicion": "CREATE TRIGGER trg_proteger_sesion BEFORE UPDATE ON core.sesion FOR EACH ROW EXECUTE FUNCTION core.fn_proteger_sesion()"
+    },
+    {
+      "tabla": "core.usuario_servidor",
+      "nombre": "trg_version_sesion_usuario_servidor",
+      "definicion": "CREATE TRIGGER trg_version_sesion_usuario_servidor BEFORE UPDATE ON core.usuario_servidor FOR EACH ROW EXECUTE FUNCTION core.fn_version_sesion_usuario_servidor()"
     }
   ],
   "vistas": [],
@@ -3662,6 +3820,12 @@
         "tipo": "boolean",
         "no_nulo": true,
         "por_defecto": "true"
+      },
+      {
+        "columna": "version_sesion",
+        "tipo": "bigint",
+        "no_nulo": true,
+        "por_defecto": "0"
       }
     ],
     "core.nivel_gestion": [
@@ -4314,6 +4478,62 @@
         "por_defecto": "true"
       }
     ],
+    "core.sesion": [
+      {
+        "columna": "id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": "gen_random_uuid()"
+      },
+      {
+        "columna": "tipo_usuario",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "firmante_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "usuario_servidor_id",
+        "tipo": "integer",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "version_cuenta",
+        "tipo": "bigint",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "creada_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      },
+      {
+        "columna": "expira_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "revocada_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
+      },
+      {
+        "columna": "motivo_revocacion",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
+      }
+    ],
     "core.tipo_accion": [
       {
         "columna": "id",
@@ -4508,6 +4728,12 @@
         "tipo": "boolean",
         "no_nulo": true,
         "por_defecto": "true"
+      },
+      {
+        "columna": "version_sesion",
+        "tipo": "bigint",
+        "no_nulo": true,
+        "por_defecto": "0"
       }
     ],
     "core.vacacion_solicitud": [

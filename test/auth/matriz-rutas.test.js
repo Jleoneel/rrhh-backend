@@ -42,8 +42,8 @@ const IMPLEMENTACION = {
 };
 // Hallazgos corregidos: no pueden seguir abiertos en ninguna entrada ni
 // conservar caracterizaciones en vulnerabilidades/. SEC-02 y SEC-12 en
-// 01B.1; SEC-03 (y N-03) en 01B.2.
-const CORREGIDOS = new Set(["SEC-02", "SEC-12", "SEC-03", "N-03"]);
+// 01B.1; SEC-03 (y N-03) en 01B.2; SEC-08 en 01B.3.
+const CORREGIDOS = new Set(["SEC-02", "SEC-12", "SEC-03", "N-03", "SEC-08"]);
 const inventario = await inventarioRutas();
 
 test("inventario: rutas únicas, sin middlewares a nivel de router ni anónimos sin identificar", () => {
@@ -117,10 +117,11 @@ test("cada entrada distingue comportamiento actual, política objetivo e impleme
 test("separación: caracterización de vulnerabilidades y regresión legítima no se mezclan", () => {
   const titulos = (archivo) =>
     [...fs.readFileSync(archivo, "utf8").matchAll(/\btest\(\s*"([^"]+)"/g)].map((m) => m[1]);
-  const vulns = fs.readdirSync(path.join(DIR, "vulnerabilidades")).filter((f) => f.endsWith(".test.js"));
-  // 01B.1: SEC-02 y SEC-12 corregidas; 01B.2: SEC-03 corregida (sus
-  // caracterizaciones se sustituyeron por regresiones); sigue abierta SEC-08.
-  assert.ok(vulns.length >= 1);
+  // 01B.1: SEC-02 y SEC-12 corregidas; 01B.2: SEC-03; 01B.3: SEC-08 (sus
+  // caracterizaciones se sustituyeron por regresiones). El directorio puede
+  // no existir (git no conserva directorios vacíos) o quedar vacío.
+  const dirVulns = path.join(DIR, "vulnerabilidades");
+  const vulns = fs.existsSync(dirVulns) ? fs.readdirSync(dirVulns).filter((f) => f.endsWith(".test.js")) : [];
   for (const f of vulns) {
     for (const h of CORREGIDOS) assert.ok(!f.startsWith(h.toLowerCase()), `${f}: caracterización de un hallazgo corregido`);
   }

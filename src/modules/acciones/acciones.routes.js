@@ -14,6 +14,7 @@ import { CARGO_IDS } from "../../shared/constants/cargos.js";
 import { conManejoErrorMulter } from "../../shared/middleware/manejarErrorMulter.middleware.js";
 import { lockTimeoutMs } from "../../shared/autorizacion/transaccionAdministrativa.js";
 import { RespuestaControlada } from "../../shared/autorizacion/jerarquiaCuentas.js";
+import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../shared/autorizacion/sesiones.js";
 import {
   CARGOS_ELABORACION,
   CARGOS_EDICION,
@@ -238,7 +239,7 @@ router.post(
       // 0) 01B.2 (D-04): el elaborador es el firmante autenticado, releído y
       // bloqueado en esta transacción (activo y con cargo de elaboración
       // vigente; el ADM por bypass explícito). requireCargo fue el filtro previo.
-      const elaborador = await bloquearActor(client, req.user?.firmante_id, CARGOS_ELABORACION);
+      const elaborador = await bloquearActor(client, req.user?.firmante_id, CARGOS_ELABORACION, req);
 
       // 1) Resolver servidor + puesto ACTIVO por cédula
       const baseQ = `
@@ -545,6 +546,8 @@ router.delete(
 
     try {
       await client.query("BEGIN");
+      // 01B.3 (CA-2): sesión del actor revalidada bajo bloqueo (cuenta → sesión → acción).
+      await verificarSesionEnTransaccion(client, req);
 
       const accionR = await client.query(
         `
@@ -589,6 +592,7 @@ router.delete(
       accionEliminada = accion;
     } catch (error) {
       await client.query("ROLLBACK");
+      if (responderSesionNoValida(error, res)) return;
       console.error("Error eliminando acción de personal:", error);
       return res.status(500).json({
         message: "No se pudo eliminar la Acción de Personal",
@@ -934,6 +938,8 @@ router.put(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      // 01B.3 (CA-2): sesión del actor revalidada bajo bloqueo (cuenta → sesión → acción).
+      await verificarSesionEnTransaccion(client, req);
 
       // Verificar que existe
       const accionR = await client.query(
@@ -971,8 +977,9 @@ router.put(
         message: `Acción ${accion.numero_elaboracion} marcada como insubsistente correctamente`,
       });
     } catch (err) {
-      console.error("Error marcando acción como insubsistente:", err);
       await client.query("ROLLBACK");
+      if (responderSesionNoValida(err, res)) return;
+      console.error("Error marcando acción como insubsistente:", err);
       return res
         .status(500)
         .json({ message: "Error procesando solicitud" });

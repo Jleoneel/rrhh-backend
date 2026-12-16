@@ -1,6 +1,12 @@
-import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import { pool } from "../../db.js";
+import { esCargoAdmin, RespuestaControlada } from "../../shared/autorizacion/jerarquiaCuentas.js";
+import {
+  crearSesion,
+  revocarSesion,
+  verificarSesionEnTransaccion,
+} from "../../shared/autorizacion/sesiones.js";
+import { cerrarConexionesDeSesion } from "../../shared/utils/sseManager.js";
 
 function esHashValido(hash) {
   return (
@@ -23,6 +29,7 @@ export async function loginByCedula(req, res) {
       SELECT
         f.id, f.numero_identificacion, f.nombre,
         f.cargo_id, f.activo, f.password_hash, f.debe_cambiar_password,
+        f.version_sesion::text AS version_sesion,
         c.nombre AS cargo_nombre
       FROM core.firmante f
       LEFT JOIN core.cargo c ON c.id = f.cargo_id
@@ -61,8 +68,9 @@ export async function loginByCedula(req, res) {
         });
       }
 
-      const ADMIN_CARGO_ID = (process.env.ADMIN_CARGO_ID || "").trim();
-      const es_admin = ADMIN_CARGO_ID !== "" && firmante.cargo_id === ADMIN_CARGO_ID;
+      // Informativo para la interfaz; la autorización se recalcula con la BD
+      // en cada petición (01B.3, T4) con la misma regla.
+      const es_admin = esCargoAdmin(firmante.cargo_id);
 
       const jefeR = await pool.query(
         `SELECT id FROM core.unidad_organica 
@@ -71,18 +79,15 @@ export async function loginByCedula(req, res) {
       );
       const es_jefe = jefeR.rowCount > 0;
 
-      const token = jwt.sign(
-        {
-          sub: firmante.id,
-          cargo_id: firmante.cargo_id,
-          nombre: firmante.nombre,
-          es_admin,
-          tipo_usuario: "FIRMANTE",
-          es_jefe,
-        },
-        process.env.JWT_SECRET,
-        { expiresIn: "8h" }
-      );
+      // 01B.3: sesión individual en la BD; el token solo la identifica. La
+      // versión es la leída junto con el hash: un cambio concurrente de
+      // contraseña o estado deja esta sesión inválida desde su primer uso.
+      const { token } = await crearSesion({
+        tipo: "FIRMANTE",
+        cuentaId: firmante.id,
+        version: firmante.version_sesion,
+        claims: { sub: firmante.id, tipo_usuario: "FIRMANTE" },
+      });
 
       return res.json({
         token,
@@ -104,6 +109,7 @@ export async function loginByCedula(req, res) {
     const qServidor = `
       SELECT
         us.id, us.password_hash, us.activo, us.debe_cambiar_password,
+        us.version_sesion::text AS version_sesion,
         sv.id AS servidor_id, sv.activo AS servidor_activo,
         sv.nombres, sv.numero_identificacion,
         u.id AS unidad_organica_id,
@@ -153,18 +159,12 @@ export async function loginByCedula(req, res) {
       });
     }
 
-    const token = jwt.sign(
-      {
-        sub: servidor.id,
-        servidor_id: servidor.servidor_id,
-        nombre: servidor.nombres,
-        unidad_organica_id: servidor.unidad_organica_id,
-        es_admin: false,
-        tipo_usuario: "SERVIDOR",
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: "8h" }
-    );
+    const { token } = await crearSesion({
+      tipo: "SERVIDOR",
+      cuentaId: servidor.id,
+      version: servidor.version_sesion,
+      claims: { sub: servidor.id, servidor_id: servidor.servidor_id, tipo_usuario: "SERVIDOR" },
+    });
 
     return res.json({
       token,
@@ -191,61 +191,78 @@ export async function loginByCedula(req, res) {
   }
 }
 
+// 01B.3 (T8): el cambio se aplica en una transacción con la cuenta bloqueada y
+// la sesión revalidada; el trigger incrementa version_sesion y con ello revoca
+// TODAS las sesiones de la cuenta, también la actual: se exige un nuevo inicio
+// de sesión. No se emite token nuevo.
 export async function cambiarPassword(req, res) {
-  const { passwordActual, passwordNueva } = req.body;
-  const firmanteId = req.user.firmante_id;
+  const { passwordActual, passwordNueva } = req.body ?? {};
 
   if (!passwordActual || !passwordNueva) {
     return res.status(400).json({ message: "Todos los campos son requeridos" });
   }
-
+  if (typeof passwordActual !== "string" || typeof passwordNueva !== "string") {
+    return res.status(400).json({ message: "Datos inválidos" });
+  }
   if (passwordNueva.length < 6) {
     return res.status(400).json({
       message: "La nueva contraseña debe tener al menos 6 caracteres",
     });
   }
 
+  const esServidor = req.sesion?.tipo === "SERVIDOR";
+  const tabla = esServidor ? "core.usuario_servidor" : "core.firmante";
+  const cuentaId = req.sesion?.cuentaId;
+  // El hash nuevo se calcula ANTES de abrir la transacción (no prolongar bloqueos).
+  const nuevoHash = await bcrypt.hash(passwordNueva.trim(), 10);
+
+  let client;
   try {
-    const tipoUsuario = req.user.tipo_usuario;
-    let hash;
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await client.query("SET LOCAL lock_timeout = '5s'");
+    // Orden de bloqueo: cuenta → sesión (como el resto de escrituras críticas).
+    const r = await client.query(`SELECT password_hash FROM ${tabla} WHERE id = $1 FOR UPDATE`, [cuentaId]);
+    await verificarSesionEnTransaccion(client, req);
+    if (r.rowCount === 0) throw new RespuestaControlada(404, "Usuario no encontrado");
+    const hash = r.rows[0].password_hash?.trim();
+    const valida = hash ? await bcrypt.compare(passwordActual.trim(), hash) : false;
+    if (!valida) throw new RespuestaControlada(401, "La contraseña actual es incorrecta", { codigo: "PASSWORD_ACTUAL_INCORRECTA" });
 
-    if (tipoUsuario === "SERVIDOR") {
-      const r = await pool.query(
-        `SELECT password_hash FROM core.usuario_servidor WHERE id = $1`,
-        [firmanteId]
-      );
-      if (r.rowCount === 0) return res.status(404).json({ message: "Usuario no encontrado" });
-      hash = r.rows[0].password_hash?.trim();
-    } else {
-      const r = await pool.query(
-        `SELECT password_hash FROM core.firmante WHERE id = $1`,
-        [firmanteId]
-      );
-      if (r.rowCount === 0) return res.status(404).json({ message: "Usuario no encontrado" });
-      hash = r.rows[0].password_hash?.trim();
-    }
-
-    const passwordValida = await bcrypt.compare(passwordActual.trim(), hash);
-    if (!passwordValida) {
-      return res.status(401).json({ message: "La contraseña actual es incorrecta" });
-    }
-
-    const nuevoHash = await bcrypt.hash(passwordNueva.trim(), 10);
-
-    if (tipoUsuario === "SERVIDOR") {
-      await pool.query(
-        `UPDATE core.usuario_servidor SET password_hash = $1, debe_cambiar_password = false WHERE id = $2`,
-        [nuevoHash, firmanteId]
-      );
-    } else {
-      await pool.query(
-        `UPDATE core.firmante SET password_hash = $1, debe_cambiar_password = false WHERE id = $2`,
-        [nuevoHash, firmanteId]
-      );
-    }
-
-    return res.json({ message: "Contraseña actualizada correctamente" });
+    await client.query(
+      `UPDATE ${tabla} SET password_hash = $1, debe_cambiar_password = false WHERE id = $2`,
+      [nuevoHash, cuentaId],
+    );
+    await client.query("COMMIT");
+    return res.json({
+      message: "Contraseña actualizada correctamente. Inicie sesión nuevamente.",
+      reautenticacion_requerida: true,
+    });
   } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    if (error instanceof RespuestaControlada) return res.status(error.status).json(error.cuerpo);
+    console.error("Error cambiando la contraseña:", error?.code ?? error?.message);
+    if (error?.code === "55P03" || error?.code === "40P01") {
+      return res.status(409).json({ message: "La cuenta está siendo modificada; intente nuevamente" });
+    }
     return res.status(500).json({ message: "Error interno del servidor" });
+  } finally {
+    client?.release();
+  }
+}
+
+// 01B.3 (T3): cierra ÚNICAMENTE la sesión actual; las de otros dispositivos
+// siguen vigentes. Idempotente.
+export async function logout(req, res) {
+  try {
+    await revocarSesion(req.sesion.sid, "LOGOUT");
+    cerrarConexionesDeSesion(req.sesion.sid);
+    return res.status(204).end();
+  } catch (error) {
+    console.error("Error cerrando la sesión:", error?.code ?? error?.message);
+    return res.status(503).json({
+      message: "No se pudo cerrar la sesión en el servidor. Intente nuevamente.",
+      codigo: "SESION_NO_VERIFICABLE",
+    });
   }
 }

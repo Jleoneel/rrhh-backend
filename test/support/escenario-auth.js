@@ -172,6 +172,37 @@ export async function iniciarEscenario() {
     return r.token;
   }
 
+  /**
+   * 01B.3: ¿sigue vigente la sesión de este token? (misma regla que
+   * requireAuth, consultada directamente en la BD de la prueba).
+   */
+  async function vigente(token) {
+    const sid = jwt.decode(token)?.sid;
+    if (!sid) return false;
+    const { rows } = await consulta.query(
+      `SELECT 1 FROM core.sesion s
+         LEFT JOIN core.firmante f ON f.id = s.firmante_id
+         LEFT JOIN core.usuario_servidor us ON us.id = s.usuario_servidor_id
+         LEFT JOIN core.servidor sv ON sv.id = us.servidor_id
+        WHERE s.id = $1 AND s.revocada_en IS NULL AND s.expira_en > now()
+          AND CASE WHEN s.tipo_usuario = 'FIRMANTE' THEN f.activo AND f.version_sesion = s.version_cuenta
+                   ELSE us.activo AND sv.activo AND us.version_sesion = s.version_cuenta END`,
+      [sid],
+    );
+    return rows.length === 1;
+  }
+
+  /**
+   * Renueva (nuevo login) SOLO las sesiones de `tokens` que una prueba anterior
+   * revocó de forma legítima (cambio de contraseña o de estado de la cuenta y
+   * su restauración). Se usa entre pruebas, nunca dentro de una aserción.
+   */
+  async function renovarRevocadas(tokens, identidades = ID) {
+    for (const k of Object.keys(tokens)) {
+      if (!(await vigente(tokens[k]))) tokens[k] = await sesion(identidades[k]);
+    }
+  }
+
   return {
     port: srv.port,
     bd,
@@ -179,6 +210,8 @@ export async function iniciarEscenario() {
     pedir,
     login,
     sesion,
+    vigente,
+    renovarRevocadas,
     async cerrar() {
       await srv.cerrar();
       await pool.end();

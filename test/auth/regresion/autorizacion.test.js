@@ -133,16 +133,18 @@ describe("02C.1 autorización — regresión", () => {
     assert.equal(await status("GET", R.cargoNumeracion, t.servidor1), 403);
   });
 
-  test("cambio de cargo en la BD: requireCargo lo aplica de inmediato (retira y concede)", { skip: sinPg }, async () => {
+  // 01B.3: un cambio de cargo revoca las sesiones de la cuenta (401); la nueva sesión aplica el cargo vigente.
+  test("cambio de cargo en la BD: se aplica de inmediato (retira y concede)", { skip: sinPg }, async () => {
     const token = await e.sesion(ID.asistente2);
     assert.equal(await status("GET", R.cargoAsistente, token), 200);
     await e.sql("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.asistente2.id, CARGO.JEFE_AREA]);
     try {
-      assert.equal(await status("GET", R.cargoAsistente, token), 403, "cargo retirado: denegado con el mismo token");
+      assert.equal(await status("GET", R.cargoAsistente, token), 401, "cargo retirado: la sesión anterior queda revocada");
+      assert.equal(await status("GET", R.cargoAsistente, await e.sesion(ID.asistente2)), 403, "cargo retirado: requireCargo deniega");
     } finally {
       await e.sql("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.asistente2.id, CARGO.ASISTENTE_UATH]);
     }
-    assert.equal(await status("GET", R.cargoAsistente, token), 200, "cargo restituido");
+    assert.equal(await status("GET", R.cargoAsistente, await e.sesion(ID.asistente2)), 200, "cargo restituido");
   });
 
   test("firmante desactivado en la BD: requireCargo lo deniega de inmediato y el login se rechaza", { skip: sinPg }, async () => {

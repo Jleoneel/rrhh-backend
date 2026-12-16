@@ -122,11 +122,15 @@ for (const [nombre, construir] of Object.entries(VARIANTES_CERT)) {
   });
 }
 
-test("app real: un documento legítimo de /uploads se sirve con sesión y exige autenticación", async () => {
+// 01B.3: el servicio de un documento legítimo con sesión válida se prueba con
+// BD efímera en test/security/certificados-http.test.js. Aquí, sin BD, un token
+// bien firmado no basta: la sesión no es verificable → 503 y nada se sirve.
+test("app real: /uploads exige una sesión verificable (sin BD → 503, sin contenido) y autenticación", async () => {
   const ruta = `/uploads/evidencias/${ID_EVIDENCIA}/certificado_medico.pdf`;
-  const conSesion = await peticion(srv.port, { path: ruta, headers: auth("firmanteUath") });
-  assert.equal(conSesion.status, 200);
-  assert.equal(conSesion.texto, CONTENIDO_EVIDENCIA);
+  const conToken = await peticion(srv.port, { path: ruta, headers: auth("firmanteUath") });
+  assert.equal(conToken.status, 503);
+  assert.equal(conToken.json?.codigo, "SESION_NO_VERIFICABLE");
+  assert.ok(!conToken.texto.includes(CONTENIDO_EVIDENCIA));
 
   const anonimo = await peticion(srv.port, { path: ruta });
   assert.equal(anonimo.status, 401);
@@ -144,19 +148,30 @@ test("ruta protegida sin token → 401 Token requerido", async () => {
 test("ruta protegida con token inválido → 401 Token inválido o expirado", async () => {
   const r = await peticion(srv.port, { path: "/api/acciones", headers: { Authorization: "Bearer no-es-un-jwt" } });
   assert.equal(r.status, 401);
-  assert.deepEqual(r.json, { message: "Token inválido o expirado" });
+  assert.deepEqual(r.json, { message: "Token inválido o expirado", codigo: "SESION_INVALIDA" });
 });
 
-test("ruta de personal UATH con token de SERVIDOR → 403", async () => {
-  const r = await peticion(srv.port, { path: "/api/acciones", headers: auth("servidor") });
-  assert.equal(r.status, 403);
-  assert.deepEqual(r.json, { message: "Acceso restringido al personal UATH" });
+// 01B.3 (D-05): los claims nunca autorizan. Con la BD inalcanzable, ni un
+// token bien firmado con es_admin=true accede: 503 (fallo seguro). Las
+// denegaciones por rol (403) se prueban con BD en test/auth/regresion/.
+test("BD inalcanzable: un token bien firmado con claims de administrador no accede (503 SESION_NO_VERIFICABLE)", async () => {
+  for (const [identidad, ruta] of [["adminUath", "/api/auditoria"], ["servidor", "/api/acciones"], ["firmanteUath", "/api/acciones"]]) {
+    const r = await peticion(srv.port, { path: ruta, headers: auth(identidad) });
+    assert.equal(r.status, 503, identidad);
+    assert.deepEqual(r.json, {
+      message: "No se pudo verificar la sesión. Intente nuevamente en unos momentos.",
+      codigo: "SESION_NO_VERIFICABLE",
+    });
+    assert.equal(r.headers["retry-after"], "5");
+  }
 });
 
-test("ruta de administración con firmante no administrador → 403", async () => {
-  const r = await peticion(srv.port, { path: "/api/auditoria", headers: auth("firmanteUath") });
-  assert.equal(r.status, 403);
-  assert.deepEqual(r.json, { message: "No autorizado (admin requerido)" });
+test("token sin sesión (formato anterior a 01B.3) → 401 SESION_INVALIDA sin consultar la BD (T1)", async () => {
+  const { sid, ...sinSid } = IDENTIDADES.adminUath;
+  assert.ok(sid);
+  const r = await peticion(srv.port, { path: "/api/auditoria", headers: { Authorization: `Bearer ${tokenFicticio(sinSid)}` } });
+  assert.equal(r.status, 401);
+  assert.equal(r.json.codigo, "SESION_INVALIDA");
 });
 
 // ── Manejo de errores ─────────────────────────────────────────────────────
@@ -184,10 +199,10 @@ test("login con BD inalcanzable → 500 controlado y límite de intentos activo"
   assert.ok(r.headers["ratelimit-limit"] || r.headers["ratelimit"], "faltan cabeceras de rate limit");
 });
 
-test("ruta autenticada con BD inalcanzable → 500 JSON del controlador", async () => {
+test("ruta autenticada con BD inalcanzable → 503 JSON de requireAuth (la verificación de sesión falla antes del controlador)", async () => {
   const r = await peticion(srv.port, { path: "/api/tipos-accion", headers: auth("firmanteUath") });
-  assert.equal(r.status, 500);
-  assert.equal(r.json?.message, "Error obteniendo tipos de acción");
+  assert.equal(r.status, 503);
+  assert.equal(r.json?.codigo, "SESION_NO_VERIFICABLE");
 });
 
 test("ruta inexistente → 404", async () => {

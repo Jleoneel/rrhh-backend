@@ -8,6 +8,7 @@ import { notifyCargoId } from "../../shared/utils/sseManager.js";
 import { enviarCorreo, formatearFecha } from "../../shared/utils/email.service.js";
 import { registrarAuditoria } from "../../shared/utils/auditoria.service.js";
 import { ACCION_AUDITORIA } from "../../shared/constants/auditoria.js";
+import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../shared/autorizacion/sesiones.js";
 
 const router = Router();
 
@@ -61,6 +62,8 @@ router.put("/:id/responder", requireAuth, requireFirmante, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // 01B.3 (CA-2): sesión del actor revalidada bajo bloqueo (cuenta → sesión → solicitud).
+    await verificarSesionEnTransaccion(client, req);
 
     const solicitudR = await client.query(
       `SELECT * FROM core.permiso_solicitud WHERE id = $1 AND jefe_firmante_id = $2`,
@@ -280,8 +283,9 @@ router.put("/:id/responder", requireAuth, requireFirmante, async (req, res) => {
       message: `Permiso ${estado.toLowerCase()} correctamente`,
     });
   } catch (err) {
-    console.error("Error procesando solicitud de permiso:", err);
     await client.query("ROLLBACK");
+    if (responderSesionNoValida(err, res)) return;
+    console.error("Error procesando solicitud de permiso:", err);
     return res
       .status(500)
       .json({ message: "Error procesando solicitud" });

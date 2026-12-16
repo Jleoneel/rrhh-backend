@@ -1,6 +1,12 @@
 import fs from "fs";
 import path from "path";
 import { pool } from "../../db.js";
+import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../shared/autorizacion/sesiones.js";
+import {
+  descartarNoPublicado,
+  confirmarTransaccion,
+  responderResultadoIncierto,
+} from "../../shared/utils/publicacionArchivos.js";
 
 const baseUploads = path.resolve(process.env.UPLOADS_DIR || "uploads");
 
@@ -52,9 +58,17 @@ export const subir = async (req, res) => {
     return res.status(400).json({ message: "Archivo requerido" });
   }
 
-  const client = await pool.connect();
+  // 01B.3 (F-02), criterio de publicacionArchivos.js (01B.2): el anexo llega
+  // con un nombre único (upload.js); fallo antes del COMMIT → ROLLBACK y se
+  // descarta; COMMIT incierto → se CONSERVA (puede estar referenciado).
+  let client = null;
+  let enCommit = false;
+  let incierto = false;
   try {
+    client = await pool.connect();
     await client.query("BEGIN");
+    // 01B.3 (CA-2): sesión del actor revalidada bajo bloqueo antes de registrar el anexo.
+    await verificarSesionEnTransaccion(client, req);
 
     const { rows: accion } = await client.query(
       `SELECT estado, codigo_elaboracion FROM core.accion_personal WHERE id = $1`,
@@ -87,17 +101,27 @@ export const subir = async (req, res) => {
       ]
     );
 
-    await client.query("COMMIT");
+    enCommit = true;
+    await confirmarTransaccion(client);
     res.status(201).json({
       ...rows[0],
       codigo_elaboracion: codigo 
     });
   } catch (e) {
-    await client.query("ROLLBACK");
-    try { fs.unlinkSync(req.file.path); } catch (_) {}
+    if (enCommit) {
+      incierto = true;
+      console.error("Resultado incierto al registrar el anexo; se conserva el archivo:", e?.code);
+      return responderResultadoIncierto(
+        res,
+        "No se pudo confirmar si el anexo quedó registrado. Consulte los anexos de la acción antes de volver a subirlo.",
+      );
+    }
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    descartarNoPublicado(req.file.path);
+    if (responderSesionNoValida(e, res)) return;
     res.status(400).json({ message: e.message });
   } finally {
-    client.release();
+    client?.release(incierto || undefined);
   }
 };
 
@@ -105,29 +129,67 @@ export const subir = async (req, res) => {
 export const eliminar = async (req, res) => {
   const { accionId, anexoId } = req.params;
 
-  const { rows: accion } = await pool.query(
-    `SELECT estado, codigo_elaboracion FROM core.accion_personal WHERE id = $1`,
-    [accionId]
-  );
+  // 01B.3 (CA-2): mismas lecturas y reglas que antes, ahora en una transacción
+  // con la sesión del actor revalidada bajo bloqueo; el archivo se borra
+  // solo después del COMMIT.
+  // 01B.3 (F-02): el archivo solo se borra tras un COMMIT confirmado; ante un
+  // COMMIT incierto se conserva (la fila pudo no borrarse).
+  const client = await pool.connect();
+  let accion;
+  let rows;
+  let enCommit = false;
+  let incierto = false;
+  try {
+    await client.query("BEGIN");
+    await verificarSesionEnTransaccion(client, req);
 
-  if (!accion.length) return res.status(404).json({ message: "Acción no existe" });
+    ({ rows: accion } = await client.query(
+      `SELECT estado, codigo_elaboracion FROM core.accion_personal WHERE id = $1`,
+      [accionId]
+    ));
 
-  if (!ESTADOS_ANEXOS_EDITABLES.includes(accion[0].estado)) {
-    return res.status(409).json({
-      message: "No se pueden eliminar anexos en el estado actual de la acción",
-    });
+    if (!accion.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Acción no existe" });
+    }
+
+    if (!ESTADOS_ANEXOS_EDITABLES.includes(accion[0].estado)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        message: "No se pueden eliminar anexos en el estado actual de la acción",
+      });
+    }
+
+    ({ rows } = await client.query(
+      `
+      DELETE FROM core.accion_personal_anexo
+      WHERE id = $1 AND accion_personal_id = $2
+      RETURNING nombre_archivo
+      `,
+      [anexoId, accionId]
+    ));
+
+    if (!rows.length) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Anexo no encontrado" });
+    }
+    enCommit = true;
+    await confirmarTransaccion(client);
+  } catch (e) {
+    if (enCommit) {
+      incierto = true;
+      console.error("Resultado incierto al eliminar el anexo; se conserva el archivo:", e?.code);
+      return responderResultadoIncierto(
+        res,
+        "No se pudo confirmar si el anexo quedó eliminado. Consulte los anexos de la acción.",
+      );
+    }
+    await client.query("ROLLBACK").catch(() => {});
+    if (responderSesionNoValida(e, res)) return;
+    throw e;
+  } finally {
+    client.release(incierto || undefined);
   }
-
-  const { rows } = await pool.query(
-    `
-    DELETE FROM core.accion_personal_anexo
-    WHERE id = $1 AND accion_personal_id = $2
-    RETURNING nombre_archivo
-    `,
-    [anexoId, accionId]
-  );
-
-  if (!rows.length) return res.status(404).json({ message: "Anexo no encontrado" });
 
   try {
     const anexosDir = path.join(baseUploads, "acciones", accion[0].codigo_elaboracion, "anexos");

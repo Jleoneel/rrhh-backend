@@ -5,48 +5,21 @@ import {
   requireFirmante,
   requireServidor,
 } from "../../shared/middleware/auth.middleware.js";
-import {
-  addConnection,
-  removeConnection,
-} from "../../shared/utils/sseManager.js";
+import { abrirStream } from "../../shared/utils/sseManager.js";
 
 const router = Router();
 // SSE para firmantes (jefes)
 router.get("/stream-firmante", requireAuth, requireFirmante, (req, res) => {
   const { firmante_id } = req.user;
 
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders();
-
-  const ping = setInterval(() => res.write(": ping\n\n"), 30000);
-  const key = `permiso-firmante-${firmante_id}`;
-  addConnection(key, res);
-
-  req.on("close", () => {
-    clearInterval(ping);
-    removeConnection(key, res);
-  });
+  abrirStream(req, res, `permiso-firmante-${firmante_id}`);
 });
 
 // SSE para servidores
 router.get("/stream-servidor", requireAuth, requireServidor, (req, res) => {
   const { servidor_id } = req.user;
 
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders();
-
-  const ping = setInterval(() => res.write(": ping\n\n"), 30000);
-  const key = `permiso-servidor-${servidor_id}`;
-  addConnection(key, res);
-
-  req.on("close", () => {
-    clearInterval(ping);
-    removeConnection(key, res);
-  });
+  abrirStream(req, res, `permiso-servidor-${servidor_id}`);
 });
 
 // GET notificaciones no leídas

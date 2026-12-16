@@ -19,7 +19,7 @@
 // backend (D-08, SEC-09).
 import "../../support/aislamiento.js";
 
-import { describe, test, before, after } from "node:test";
+import { describe, test, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { sinPg } from "../../support/bd.js";
 import { iniciarEscenario, ID, CARGO, UNIDAD, CLAVE } from "../../support/escenario-auth.js";
@@ -38,6 +38,9 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
     }
   });
   after(async () => { await e?.cerrar(); });
+  // 01B.3: un reset/desactivación (y su restauración) revoca legítimamente las
+  // sesiones de la cuenta; la prueba siguiente parte de sesiones vigentes.
+  afterEach(async () => { if (!sinPg) await e.renovarRevocadas(t); });
 
   const pedir = (m, ruta, token, body) => e.pedir(m, ruta, { token, body });
   const status = async (m, ruta, token, body) => (await pedir(m, ruta, token, body)).status;
@@ -76,15 +79,18 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
     assert.equal(await status("GET", "/api/firmantes/uath", t.admin), 200);
   });
 
-  test("privilegio vigente: un Responsable UATH degradado en la BD pierde la administración con el mismo token", { skip: sinPg }, async () => {
+  // 01B.3: un cambio de cargo revoca las sesiones de la cuenta (401); la nueva sesión aplica el cargo vigente.
+  test("privilegio vigente: un Responsable UATH degradado en la BD pierde la administración (su sesión se revoca; una nueva recibe 403)", { skip: sinPg }, async () => {
     const antes = await firmante(ID.responsable.id);
     await e.sql("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.responsable.id, CARGO.JEFE_AREA]);
     try {
-      assert.equal(await status("GET", "/api/firmantes/uath", t.responsable), 403);
+      assert.equal(await status("GET", "/api/firmantes/uath", t.responsable), 401);
+      assert.equal(await status("GET", "/api/firmantes/uath", await e.sesion(ID.responsable)), 403);
     } finally {
       await restaurarFirmante(ID.responsable.id, antes);
     }
-    assert.equal(await status("GET", "/api/firmantes/uath", t.responsable), 200);
+    assert.equal(await status("GET", "/api/firmantes/uath", t.responsable), 401, "restaurar no reactiva la sesión");
+    assert.equal(await status("GET", "/api/firmantes/uath", await e.sesion(ID.responsable)), 200);
   });
 
   // ── SEC-02 (D-01): firmantes ─────────────────────────────────────────
@@ -94,7 +100,7 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
     assert.equal((await firmante(ID.jefeArea.id)).cargo_id, CARGO.JEFE_AREA);
     assert.equal(await status("GET", RUTA_UATH, t.jefeArea), 403);
     const nuevo = await e.login(ID.jefeArea);
-    assert.equal(nuevo.claims.es_admin, false);
+    assert.equal(nuevo.json.firmante.es_admin, false); // 01B.3: el token ya no lleva privilegios
     assert.equal(await status("GET", "/api/auditoria", nuevo.token), 403);
   });
 

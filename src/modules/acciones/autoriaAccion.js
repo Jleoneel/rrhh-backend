@@ -31,6 +31,7 @@ import { pool } from "../../db.js";
 import { CARGO_IDS, cargoPuedeActuarComo } from "../../shared/constants/cargos.js";
 import { RespuestaControlada, esUuid, esCargoAdmin } from "../../shared/autorizacion/jerarquiaCuentas.js";
 import { INTENTOS, lockTimeoutMs, responderError } from "../../shared/autorizacion/transaccionAdministrativa.js";
+import { verificarSesionEnTransaccion } from "../../shared/autorizacion/sesiones.js";
 
 /** Cargos que elaboran (crean) acciones: Asistente UATH y equivalentes; el ADM por bypass explícito. */
 export const CARGOS_ELABORACION = Object.freeze([CARGO_IDS.ASISTENTE_UATH]);
@@ -56,14 +57,17 @@ export function cargoAutorizado(cargoId, cargos) {
  * Relee y bloquea (FOR SHARE) al actor dentro de la transacción: debe ser un
  * firmante activo con cargo autorizado. Un cambio concurrente de su cargo o
  * estado espera a que esta transacción termine.
+ * 01B.3: con el actor bloqueado, su sesión (`req.sesion`) debe seguir vigente
+ * (orden de bloqueo: firmante → sesión → acción).
  */
-export async function bloquearActor(client, actorId, cargos) {
+export async function bloquearActor(client, actorId, cargos, req) {
   const noAutorizado = new RespuestaControlada(403, "No autorizado para realizar esta operación");
   if (!esUuid(actorId)) throw noAutorizado;
   const { rows } = await client.query(
     `SELECT id, activo, cargo_id FROM core.firmante WHERE id = $1 FOR SHARE`,
     [actorId],
   );
+  await verificarSesionEnTransaccion(client, req);
   const actor = rows[0];
   if (!actor || actor.activo !== true) throw new RespuestaControlada(403, "Firmante no válido");
   if (!cargoAutorizado(actor.cargo_id, cargos)) throw noAutorizado;
@@ -98,7 +102,7 @@ export async function ejecutarEdicionAccion(req, accionId, fn) {
     try {
       await client.query("BEGIN");
       await client.query(`SELECT set_config('lock_timeout', $1, true)`, [`${lockTimeoutMs()}ms`]);
-      const actor = await bloquearActor(client, req.user?.firmante_id, CARGOS_EDICION);
+      const actor = await bloquearActor(client, req.user?.firmante_id, CARGOS_EDICION, req);
       const { rows } = await client.query(
         `SELECT id, estado, tipo_accion_id, elaborado_por FROM core.accion_personal WHERE id = $1 FOR UPDATE`,
         [accionId],

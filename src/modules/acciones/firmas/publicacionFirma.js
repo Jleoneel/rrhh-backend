@@ -35,6 +35,7 @@
 import { pool } from "../../../db.js";
 import { lockTimeoutMs, INTENTOS } from "../../../shared/autorizacion/transaccionAdministrativa.js";
 import { RespuestaControlada } from "../../../shared/autorizacion/jerarquiaCuentas.js";
+import { verificarSesionEnTransaccion } from "../../../shared/autorizacion/sesiones.js";
 
 export const CODIGO_FIRMA = {
   ACCION_MODIFICADA: "ACCION_MODIFICADA_DURANTE_FIRMA",
@@ -76,8 +77,11 @@ export async function versionAccion(db, accionId) {
  * Publica una firma ya producida (paso 3). Devuelve el estado resultante de la
  * acción. Lanza RespuestaControlada (404/409) o el error de BD; en ese caso no
  * se escribió nada. `err.commitIncierto = true` si falló el COMMIT.
+ * 01B.3: antes de bloquear la acción se bloquean la cuenta del firmante y su
+ * sesión (`req`), que deben seguir vigentes (orden firmante → sesión → acción
+ * → firma); una sesión revocada antes no publica nada (401).
  */
-export async function publicarFirma({ accionId, firmaId, firmanteId, columna, archivoPath, version }) {
+export async function publicarFirma({ accionId, firmaId, firmanteId, columna, archivoPath, version, req }) {
   if (!COLUMNAS_DOCUMENTO.has(columna)) throw new Error(`Columna de documento no admitida: ${columna}`);
 
   for (let intento = 1; ; intento++) {
@@ -87,6 +91,7 @@ export async function publicarFirma({ accionId, firmaId, firmanteId, columna, ar
     try {
       await client.query("BEGIN");
       await client.query(`SELECT set_config('lock_timeout', $1, true)`, [`${lockTimeoutMs()}ms`]);
+      await verificarSesionEnTransaccion(client, req);
 
       const accion = await client.query(
         `SELECT id FROM core.accion_personal WHERE id = $1 FOR UPDATE`,

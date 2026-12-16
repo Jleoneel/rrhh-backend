@@ -137,8 +137,12 @@ test("entrypoint src/server.js: arranca, programa los jobs y la app real niega c
       assert.ok(!r.texto.includes(marca));
     }
 
+    // 01B.3: la cadena de /uploads llega a requireAuth; sin BD la sesión no es
+    // verificable (503, sin contenido) y sin token → 401.
     const legitimo = await peticion(port, { path: "/uploads/evidencias/nota.pdf", headers: { Authorization: `Bearer ${token}` } });
-    assert.equal(legitimo.status, 200);
+    assert.equal(legitimo.status, 503);
+    assert.equal(legitimo.json?.codigo, "SESION_NO_VERIFICABLE");
+    assert.equal((await peticion(port, { path: "/uploads/evidencias/nota.pdf" })).status, 401);
 
     assert.ok(stdout.includes("[CRON] Job de acumulación de saldos iniciado"), stdout);
     assert.ok(stdout.includes("[PURGE] Job de purga de firmas iniciado"), stdout);

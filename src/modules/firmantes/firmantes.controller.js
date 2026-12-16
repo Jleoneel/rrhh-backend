@@ -208,3 +208,36 @@ export async function resetPasswordFirmante(req, res) {
     return responderError(res, error, "el restablecimiento de contraseña");
   }
 }
+
+// 01B.3 (T9): revocación administrativa de TODAS las sesiones de un firmante.
+// Solo Administrador del Sistema y Responsable UATH, con la jerarquía D-01
+// (nunca la propia ni la de una cuenta de rango igual o superior). Incrementa
+// version_sesion en 1 (el trigger solo admite +1).
+const MENSAJES_REVOCAR = {
+  propia: "Use «Cerrar sesión» para su propia cuenta",
+  superior: "No puede revocar las sesiones de una cuenta de rango igual o superior",
+};
+
+export async function revocarSesionesFirmante(req, res) {
+  const { id } = req.params;
+  try {
+    const firmante = await ejecutarAdministrativa(
+      req,
+      { autorizarActor: exigirActorAdministrativo, firmantes: [id] },
+      async ({ client, jer, actor, firmantes }) => {
+        const objetivo = firmantes.porId.get(id);
+        if (!objetivo) throw new RespuestaControlada(404, "Firmante no encontrado");
+        exigirAdministrable(actor, objetivo, jer, MENSAJES_REVOCAR);
+        const { rows } = await client.query(
+          `UPDATE core.firmante SET version_sesion = version_sesion + 1 WHERE id = $1
+           RETURNING id, nombre`,
+          [objetivo.id],
+        );
+        return rows[0];
+      },
+    );
+    return res.json({ message: "Sesiones revocadas", firmante });
+  } catch (error) {
+    return responderError(res, error, "la revocación de sesiones");
+  }
+}

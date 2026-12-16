@@ -20,6 +20,7 @@ import {
 import { resolverServidorPropio } from "../../../shared/utils/resolverServidorPropio.js";
 import { registrarAuditoria } from "../../../shared/utils/auditoria.service.js";
 import { ACCION_AUDITORIA } from "../../../shared/constants/auditoria.js";
+import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../../shared/autorizacion/sesiones.js";
 
 const router = Router();
 
@@ -78,6 +79,8 @@ router.post(
     let solicitud, notificarId;
     try {
       await client.query("BEGIN");
+      // 01B.3 (CA-2): sesión del actor revalidada bajo bloqueo (cuenta → sesión → solicitud).
+      await verificarSesionEnTransaccion(client, req);
 
       const { rows } = await client.query(
         `
@@ -236,6 +239,7 @@ router.post(
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK");
+      if (responderSesionNoValida(err, res)) return;
       console.error("Error firmando solicitud:", err);
       return res.status(500).json({ message: "Error firmando solicitud" });
     } finally {
@@ -322,6 +326,8 @@ router.post(
     let solicitud, uath_id;
     try {
       await client.query("BEGIN");
+      // 01B.3 (CA-2): sesión del actor revalidada bajo bloqueo (cuenta → sesión → solicitud).
+      await verificarSesionEnTransaccion(client, req);
 
       const { rows } = await client.query(
         `
@@ -464,6 +470,7 @@ router.post(
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK");
+      if (responderSesionNoValida(err, res)) return;
       console.error("Error firmando solicitud:", err);
       return res.status(500).json({ message: "Error firmando solicitud" });
     } finally {
@@ -543,6 +550,8 @@ router.post(
     let solicitud, firmanteVinculado;
     try {
       await client.query("BEGIN");
+      // 01B.3 (CA-2): sesión del actor revalidada bajo bloqueo (cuenta → sesión → solicitud).
+      await verificarSesionEnTransaccion(client, req);
 
       const { rows } = await client.query(`
         SELECT vs.*, f.nombre AS uath_nombre, c.nombre AS uath_cargo
@@ -677,6 +686,7 @@ router.post(
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK");
+      if (responderSesionNoValida(err, res)) return;
       console.error("Error confirmando certificación:", err);
       return res.status(500).json({ message: "Error confirmando certificación" });
     } finally {

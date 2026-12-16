@@ -275,4 +275,55 @@ router.put(
   },
 );
 
+// POST /api/permisos/usuarios-servidor/:id/revocar-sesiones
+// 01B.3 (T9): revoca TODAS las sesiones de la cuenta de servidor. Mismo
+// patrón y jerarquía (D-01, cuentas vinculadas) que PUT /usuarios-servidor/:id.
+router.post(
+  "/usuarios-servidor/:id/revocar-sesiones",
+  requireAuth,
+  requireAdministracionUath,
+  async (req, res) => {
+    const { id } = req.params;
+    if (!/^\d+$/.test(String(id))) {
+      return res.status(404).json({ message: "Usuario no encontrado" });
+    }
+    try {
+      const cuenta = await ejecutarAdministrativa(
+        req,
+        {
+          autorizarActor: exigirActorAdministrativo,
+          cedulas: async (client) =>
+            (await client.query(
+              `SELECT sv.numero_identificacion FROM core.usuario_servidor us
+                 JOIN core.servidor sv ON sv.id = us.servidor_id WHERE us.id = $1`,
+              [id],
+            )).rows.map((r) => r.numero_identificacion),
+        },
+        async ({ client, jer, actor, firmantes, cedulas }) => {
+          const r = await client.query(
+            `SELECT us.id, sv.numero_identificacion
+               FROM core.usuario_servidor us
+               JOIN core.servidor sv ON sv.id = us.servidor_id
+              WHERE us.id = $1
+                FOR UPDATE OF sv, us`,
+            [id],
+          );
+          if (!r.rows.length) throw new RespuestaControlada(404, "Usuario no encontrado");
+          const cedula = r.rows[0].numero_identificacion;
+          if (!cedulas.includes(cedula)) throw new ConflictoReintentable("la cédula del servidor cambió");
+          exigirVinculadasAdministrables(actor, jer, firmantes, cedula);
+          const { rows } = await client.query(
+            `UPDATE core.usuario_servidor SET version_sesion = version_sesion + 1 WHERE id = $1 RETURNING id, servidor_id`,
+            [id],
+          );
+          return rows[0];
+        },
+      );
+      return res.json({ message: "Sesiones revocadas", cuenta });
+    } catch (err) {
+      return responderError(res, err, "la revocación de sesiones");
+    }
+  },
+);
+
 export default router;

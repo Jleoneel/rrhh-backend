@@ -22,6 +22,7 @@
 //      concurrentes) hasta el COMMIT;
 //   1. core.firmante — actor y firmantes implicados, en UNA sentencia
 //      ordenada por id (FOR UPDATE).
+//   1b. core.sesion — la sesión del actor (FOR SHARE; 01B.3).
 //   2. core.servidor / core.usuario_servidor — ordenados por id.
 //   3. core.unidad_organica — ordenadas por id.
 //   4. core.saldo_permiso y resto de escrituras.
@@ -37,6 +38,7 @@ import {
   denegar,
 } from "./jerarquiaCuentas.js";
 import { TODAS, bloquearIdentificaciones } from "./identificaciones.js";
+import { verificarSesionEnTransaccion } from "./sesiones.js";
 
 export const INTENTOS = 3;
 const CODIGOS_REINTENTABLES = new Set(["40P01", "40001", "55P03"]);
@@ -83,6 +85,9 @@ export async function ejecutarAdministrativa(req, { autorizarActor, firmantes = 
       const ids = [...new Set([actorId, ...firmantes.filter(esUuid)])];
       const bloqueados = await bloquearFirmantes(client, ids, listaCedulas.filter(Boolean));
       const actor = bloqueados.porId.get(actorId) ?? null;
+      // 01B.3: con la cuenta del actor ya bloqueada, su sesión debe seguir
+      // vigente (bloqueo de la sesión FOR SHARE; orden cuenta → sesión).
+      await verificarSesionEnTransaccion(client, req);
       autorizarActor(actor, jer);
       const resultado = await fn({ client, jer, actor, firmantes: bloqueados, cedulas: listaCedulas });
       await client.query("COMMIT");

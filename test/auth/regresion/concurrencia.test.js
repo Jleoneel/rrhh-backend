@@ -78,6 +78,8 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     if (sinPg) return;
     for (const c of [barrera, tercera]) await c.query("ROLLBACK").catch(() => {});
     for (const [k, f] of Object.entries(inicial)) await restaurar(ID[k].id, f);
+    // 01B.3: desactivar o cambiar la contraseña (y restaurarlas) revoca las sesiones.
+    await e.renovarRevocadas(t);
   });
 
   const pedir = (m, ruta, token, body) => e.pedir(m, ruta, { token, body });
@@ -146,7 +148,9 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
   }
 
   // ── Revocación del ACTOR mientras la operación espera ─────────────────
-  test("degradación del Responsable confirmada mientras su reset espera → 403 y sin efectos", { skip: sinPg }, async () => {
+  // 01B.3: la degradación (cambio de cargo) revoca además la sesión del actor:
+  // con la cuenta bloqueada se revalida la sesión → 401 (antes 403), sin efectos.
+  test("degradación del Responsable confirmada mientras su reset espera → 401 (sesión revocada) y sin efectos", { skip: sinPg }, async () => {
     const resp = await firmante(ID.responsable.id);
     const objetivo = await firmante(ID.jefeArea.id);
     await bloquearEnBarrera([ID.responsable.id]);
@@ -155,12 +159,15 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     await barrera.query("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.responsable.id, CARGO.JEFE_AREA]);
     await barrera.query("COMMIT");
     const r = await peticion;
-    assert.equal(r.status, 403, r.texto);
+    assert.equal(r.status, 401, r.texto);
+    assert.equal(r.json.codigo, "SESION_REVOCADA");
     assert.deepEqual(await firmante(ID.jefeArea.id), objetivo);
     await restaurar(ID.responsable.id, resp);
   });
 
-  test("desactivación del Responsable confirmada mientras su alta de firmante espera → 403 y sin alta", { skip: sinPg }, async () => {
+  // 01B.3: la desactivación revoca además la sesión del actor; con la cuenta
+  // bloqueada se revalida la sesión → 401 SESION_REVOCADA (antes 403), sin alta.
+  test("desactivación del Responsable confirmada mientras su alta de firmante espera → 401 (sesión revocada) y sin alta", { skip: sinPg }, async () => {
     const resp = await firmante(ID.responsable.id);
     await bloquearEnBarrera([ID.responsable.id]);
     const peticion = pedir("POST", "/api/firmantes/uath", t.responsable, { cedula: "9999999971", nombre: "ALTA CONCURRENTE", password: CLAVE_A, cargo: "JEFE DE AREA" });
@@ -168,12 +175,13 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     await barrera.query("UPDATE core.firmante SET activo = false WHERE id = $1", [ID.responsable.id]);
     await barrera.query("COMMIT");
     const r = await peticion;
-    assert.equal(r.status, 403, r.texto);
+    assert.equal(r.status, 401, r.texto);
+    assert.equal(r.json.codigo, "SESION_REVOCADA");
     assert.equal((await e.sql("SELECT 1 FROM core.firmante WHERE numero_identificacion = '9999999971'")).rowCount, 0);
     await restaurar(ID.responsable.id, resp);
   });
 
-  test("degradación concurrente en saldos y jefaturas → 403 y sin efectos", { skip: sinPg }, async () => {
+  test("degradación concurrente en saldos y jefaturas → 401 (sesión revocada) y sin efectos", { skip: sinPg }, async () => {
     const resp = await firmante(ID.responsable.id);
     const saldo = await uno("SELECT id, horas_totales, horas_usadas FROM core.saldo_permiso WHERE servidor_id = $1", [ID.servidor3.servidorId]);
     const movs = (await uno("SELECT count(*)::int AS n FROM core.permiso_movimiento")).n;
@@ -189,8 +197,10 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
       await barrera.query("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.responsable.id, CARGO.JEFE_AREA]);
       await barrera.query("COMMIT");
       const r = await peticion;
-      assert.equal(r.status, 403, `${m} ${ruta}: ${r.texto}`);
+      assert.equal(r.status, 401, `${m} ${ruta}: ${r.texto}`);
+      assert.equal(r.json.codigo, "SESION_REVOCADA");
       await restaurar(ID.responsable.id, resp);
+      t.responsable = await e.sesion(ID.responsable); // 01B.3: restaurar no reactiva la sesión
     }
     assert.deepEqual(await uno("SELECT id, horas_totales, horas_usadas FROM core.saldo_permiso WHERE servidor_id = $1", [ID.servidor3.servidorId]), saldo);
     assert.equal((await uno("SELECT count(*)::int AS n FROM core.permiso_movimiento")).n, movs);
@@ -247,9 +257,12 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     await degradacion;
     assert.notEqual(await hashServidor(ID.servidor3.servidorId), hashSv3);
     assert.equal((await firmante(ID.responsable.id)).cargo_id, CARGO.JEFE_AREA);
-    // Iniciada después de la revocación: denegada.
+    // Iniciada después de la revocación: denegada (01B.3: la sesión quedó
+    // revocada → 401; con una sesión nueva, el cargo vigente → 403).
     const despues = await pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, t.responsable, { password: CLAVE_B });
-    assert.equal(despues.status, 403);
+    assert.equal(despues.status, 401);
+    const nueva = await pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, await e.sesion(ID.responsable), { password: CLAVE_B });
+    assert.equal(nueva.status, 403);
     await restaurar(ID.responsable.id, resp);
     await e.sql("UPDATE core.usuario_servidor SET password_hash = $2 WHERE servidor_id = $1", [ID.servidor3.servidorId, hashSv3]);
   });
@@ -296,7 +309,9 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
   test("interbloqueo (40P01) en un intento: se revierte y la transacción completa se reintenta", { skip: sinPg }, async () => {
     const { nombre } = await uno("SELECT nombre FROM core.firmante WHERE id = $1", [ID.auxiliar.id]);
     let intentos = 0;
-    const req = { user: { firmante_id: ID.admin.id } };
+    // 01B.3: la transacción administrativa revalida la sesión del actor (req.sesion).
+    const sid = JSON.parse(Buffer.from(t.admin.split(".")[1], "base64url").toString()).sid;
+    const req = { user: { firmante_id: ID.admin.id }, sesion: { sid, tipo: "FIRMANTE", cuentaId: ID.admin.id } };
     const r = await tx.ejecutarAdministrativa(req, { autorizarActor: () => {} }, async ({ client }) => {
       intentos++;
       if (intentos === 1) {

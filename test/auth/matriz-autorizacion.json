@@ -37,25 +37,55 @@
       "requireAuth"
     ],
     "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Solo la cuenta del token (sub); exige contraseña actual",
+    "control_objeto_estado": "Solo la cuenta de la sesión (BD); exige contraseña actual; transacción con la cuenta bloqueada y la sesión revalidada; revoca TODAS las sesiones de la cuenta, también la actual, y exige un nuevo inicio de sesión (T8, 01B.3)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [
-      "regresion/autenticacion"
+      "regresion/autenticacion",
+      "regresion/sesiones"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Sesión propia, incluido el token restringido de D-08. Al cambiarla se revocan las demás sesiones (D-05).",
     "decisiones": [
       "D-05",
       "D-08"
     ],
     "conformidad": "parcial",
-    "implementacion": "pendiente",
+    "implementacion": "parcial",
     "prioridad": "P1",
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/auth/auth.routes.js:26"
+    "fuente": "src/modules/auth/auth.routes.js:26",
+    "fase_implementacion": "01B.3",
+    "residual": "D-08: el token restringido a cambiar-password (debe_cambiar_password) no está implementado (01B.4)."
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/auth/logout",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión vigente (FIRMANTE o SERVIDOR)",
+    "control_objeto_estado": "Revoca ÚNICAMENTE la sesión actual (core.sesion); otras sesiones de la cuenta siguen vigentes (T3); cierra los SSE de esa sesión en el proceso",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/sesiones"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "politica_objetivo": "Sesión propia. Cierra solo la sesión actual, sin afectar a otros dispositivos (T3, D-05).",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.3",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/auth/auth.routes.js:29"
   },
   {
     "metodo": "POST",
@@ -81,7 +111,7 @@
       "regresion/cuentas-vinculadas",
       "regresion/concurrencia"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Credenciales iniciales no predecibles (D-08).",
     "decisiones": [
       "D-02",
@@ -95,7 +125,7 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS y jefes pierden la operación (hoy cualquier FIRMANTE). Cambia el procedimiento de entrega de la clave inicial (ya no es la cédula).",
     "aclaracion": "A-09",
-    "fuente": "src/modules/auth/auth.routes.js:37"
+    "fuente": "src/modules/auth/auth.routes.js:41"
   },
   {
     "metodo": "GET",
@@ -112,7 +142,7 @@
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "RESP, ADM (sin cambios).",
     "decisiones": [
       "D-05"
@@ -137,7 +167,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "RESP, ADM (sin cambios).",
     "decisiones": [
       "D-05"
@@ -164,7 +194,7 @@
     "pruebas": [
       "regresion/acciones-integridad"
     ],
-    "revalidacion_actual": "completa en la escritura: relee y bloquea al actor (FOR SHARE) en la transacción de alta; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05, transversal)",
+    "revalidacion_actual": "completa en la escritura: relee y bloquea al actor (FOR SHARE) en la transacción de alta; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy. Registra al ELABORADOR de la acción (necesario para D-04).",
     "decisiones": [
       "D-04",
@@ -185,15 +215,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Lista TODAS las acciones (sin alcance por unidad)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS: global (supuesto A-04). JEFE: acciones de sus unidades o en las que participa. GER: participación + propias. SRV: no aplica (usa sus rutas propias).",
     "decisiones": [
       "D-06",
@@ -216,14 +246,14 @@
     "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
     "control_objeto_estado": "requireAccesoAccion: admin (claim) / cualquier FIRMANTE / SERVIDOR dueño (BD)",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS; JEFE si la acción es de su unidad o participa en su firma; GER si participa o es propia; SRV solo la propia.",
     "decisiones": [
       "D-06",
@@ -248,8 +278,10 @@
     "clasificacion": "actual",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian",
     "politica_objetivo": "RESP, ADM; solo BORRADOR/EN_FIRMA (sin cambios).",
     "decisiones": [
       "D-05"
@@ -278,7 +310,7 @@
       "regresion/autorizacion",
       "regresion/acciones-firma-edicion"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción que relee y bloquea al actor (FOR SHARE: activo y cargo vigente; ADM por bypass explícito) y la acción (FOR UPDATE) antes de decidir y escribir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05, transversal)",
+    "revalidacion_actual": "completa en la escritura: transacción que relee y bloquea al actor (FOR SHARE: activo y cargo vigente; ADM por bypass explícito) y la acción (FOR UPDATE) antes de decidir y escribir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "Solo el ELABORADOR, con cargo autorizado vigente, en BORRADOR.",
     "decisiones": [
       "D-04",
@@ -302,12 +334,12 @@
     "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
     "control_objeto_estado": "requireAccesoAccion",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que GET /acciones/:id.",
     "decisiones": [
       "D-06",
@@ -330,15 +362,15 @@
     "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
     "control_objeto_estado": "requireAccesoAccion",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
       "regresion/acciones-integridad"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que GET /acciones/:id.",
     "decisiones": [
       "D-06",
@@ -370,7 +402,7 @@
       "regresion/acciones-integridad",
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción que relee y bloquea al actor (FOR SHARE: activo y cargo vigente; ADM por bypass explícito) y la acción (FOR UPDATE) antes de decidir y escribir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05, transversal)",
+    "revalidacion_actual": "completa en la escritura: transacción que relee y bloquea al actor (FOR SHARE: activo y cargo vigente; ADM por bypass explícito) y la acción (FOR UPDATE) antes de decidir y escribir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "Solo el ELABORADOR, con cargo autorizado vigente, en BORRADOR. Actualización parcial: conserva los campos omitidos.",
     "decisiones": [
       "D-04",
@@ -394,12 +426,12 @@
     "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
     "control_objeto_estado": "requireAccesoAccion",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que GET /acciones/:id.",
     "decisiones": [
       "D-06",
@@ -425,8 +457,10 @@
     "clasificacion": "actual",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian; ante 401 se borra el archivo recibido",
     "politica_objetivo": "ELABORADOR en BORRADOR (propuesta; A-03).",
     "decisiones": [
       "D-04",
@@ -449,12 +483,12 @@
     "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
     "control_objeto_estado": "requireAccesoAccion",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que GET /acciones/:id.",
     "decisiones": [
       "D-06",
@@ -479,8 +513,10 @@
     "clasificacion": "actual",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian; transacción nueva (antes autocommit): el archivo se borra solo tras COMMIT",
     "politica_objetivo": "ELABORADOR en BORRADOR (propuesta; A-03).",
     "decisiones": [
       "D-04",
@@ -500,18 +536,19 @@
       "requireAuth",
       "requireAdmin"
     ],
-    "acceso_actual": "Admin (claim es_admin del token)",
+    "acceso_actual": "Admin (cargo vigente en BD = ADMIN_CARGO_ID, 01B.3)",
     "control_objeto_estado": "Cualquier estado salvo INSUBSISTENTE (409)",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
-      "vulnerabilidades/sec-08"
+      "regresion/sesiones",
+      "regresion/sesiones-escrituras"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian",
     "politica_objetivo": "ADM vigente (revalidado; D-05).",
     "decisiones": [
       "D-05"
@@ -530,15 +567,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Cualquier servidor por cédula (sin alcance)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS, GER (consulta global del distributivo); JEFE solo servidores de sus unidades.",
     "decisiones": [
       "D-06",
@@ -564,7 +601,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (sin decisión específica; ¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -589,7 +626,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -614,7 +651,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -645,9 +682,10 @@
       "regresion/autorizacion",
       "regresion/concurrencia",
       "regresion/jerarquia-configuracion",
-      "regresion/cuentas-vinculadas"
+      "regresion/cuentas-vinculadas",
+      "regresion/sesiones"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP (cuentas de servidores, D-02). Nunca restablece cuentas de FIRMANTE de rango igual o superior (D-01). Credencial no predecible (D-08).",
     "decisiones": [
       "D-01",
@@ -658,7 +696,7 @@
     "conformidad": "parcial",
     "implementacion": "parcial",
     "fase_implementacion": "01B.1",
-    "residual": "D-05: no revoca sesiones previas. D-08: clave elegida por el operador; cambio obligatorio no aplicado en backend.",
+    "residual": "D-08: clave elegida por el operador; cambio obligatorio no aplicado en backend.",
     "prioridad": "P1",
     "incompatibilidad": "ASIS pierde el restablecimiento de claves de servidores. Deja de propagarse en silencio a la cuenta de firmante con la misma cédula.",
     "aclaracion": "A-02",
@@ -676,8 +714,10 @@
     "clasificacion": "actual",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2 y R6): transacción administrativa (identificación → firmantes del actor y vinculados FOR UPDATE, orden por id → sesión del actor revalidada → servidor FOR UPDATE) antes de persistir; mismo orden que las demás transacciones administrativas (sin el interbloqueo con un restablecimiento); 40P01/40001/55P03 → reintento y 409 reintentable sin efectos; requireCargo sin cambios",
     "politica_objetivo": "ADM, RESP (propuesta: la baja deshabilita la cuenta; D-02).",
     "decisiones": [
       "D-02",
@@ -704,7 +744,7 @@
     ],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que GET /acciones/:id (autorización por recurso, D-07; SEC-10).",
     "decisiones": [
       "D-07",
@@ -732,7 +772,7 @@
     ],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que GET /acciones/:id.",
     "decisiones": [
       "D-07",
@@ -757,8 +797,10 @@
     "clasificacion": "actual",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian; transacción nueva: el archivo llega con nombre temporal en el directorio protegido y solo sustituye al vigente tras la revalidación; p12_path sin cambios",
     "politica_objetivo": "Sesión propia (sin cambios; con revalidación D-05).",
     "decisiones": [
       "D-05"
@@ -782,7 +824,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Sesión propia.",
     "decisiones": [
       "D-05"
@@ -801,18 +843,19 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Firma PENDIENTE de menor orden para cargo_id DEL TOKEN; no verifica orden previo (SEC-04)",
     "clasificacion": "actual",
     "hallazgos": [
-      "SEC-08",
       "SEC-04"
     ],
-    "hallazgos_corregidos": [],
+    "hallazgos_corregidos": [
+      "SEC-08"
+    ],
     "pruebas": [
       "regresion/acciones-firma-edicion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Firmante con el cargo VIGENTE en BD (no el del token) y su turno de firma (SEC-04).",
     "decisiones": [
       "D-05"
@@ -836,7 +879,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Propias.",
     "decisiones": [
       "D-05"
@@ -846,7 +889,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:411"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:412"
   },
   {
     "metodo": "POST",
@@ -859,8 +902,10 @@
     "clasificacion": "actual",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian; transacción nueva (antes autocommit): el documento firmado se borra si no hay COMMIT",
     "politica_objetivo": "Propia, PENDIENTE.",
     "decisiones": [
       "D-05"
@@ -870,7 +915,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/firmas.routes.js:450"
+    "fuente": "src/modules/acciones/firmas/firmas.routes.js:451"
   },
   {
     "metodo": "GET",
@@ -884,7 +929,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS, GER: indicadores globales. JEFE: sus unidades. SRV: sin acceso.",
     "decisiones": [
       "D-06",
@@ -912,7 +957,7 @@
     "pruebas": [
       "regresion/autenticacion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -936,7 +981,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -960,7 +1005,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -984,7 +1029,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1009,7 +1054,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -1033,7 +1078,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1057,7 +1102,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1081,7 +1126,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1105,7 +1150,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1129,7 +1174,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1153,7 +1198,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1175,14 +1220,14 @@
     "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
     "control_objeto_estado": "requireAccesoAccion",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que GET /acciones/:id.",
     "decisiones": [
       "D-06",
@@ -1213,7 +1258,7 @@
       "regresion/administracion",
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-01",
@@ -1225,7 +1270,7 @@
     "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden el listado de cuentas de firmantes.",
     "aclaracion": null,
-    "fuente": "src/modules/firmantes/firmantes.routes.js:23"
+    "fuente": "src/modules/firmantes/firmantes.routes.js:24"
   },
   {
     "metodo": "POST",
@@ -1248,7 +1293,7 @@
       "regresion/concurrencia",
       "regresion/jerarquia-configuracion"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Solo ADM asigna cargos administrativos privilegiados. Clave inicial no predecible (D-08).",
     "decisiones": [
       "D-01",
@@ -1262,7 +1307,7 @@
     "prioridad": "P2",
     "incompatibilidad": "ASIS y jefes pierden el alta de firmantes. RESP no puede crear cuentas con cargo privilegiado.",
     "aclaracion": "A-02",
-    "fuente": "src/modules/firmantes/firmantes.routes.js:24"
+    "fuente": "src/modules/firmantes/firmantes.routes.js:25"
   },
   {
     "metodo": "PUT",
@@ -1272,7 +1317,7 @@
       "requireCargo"
     ],
     "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada: ADM sobre cualquier otra; RESP solo rango inferior (no ADM, RESP ni Gerente); sin cambio de cargo/estado propio; cargos privilegiados solo por ADM; jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403)",
+    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada: ADM sobre cualquier otra; RESP solo rango inferior (no ADM, RESP ni Gerente); sin cambio de cargo/estado propio; cargos privilegiados solo por ADM; jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); 01B.3: desactivar o cambiar el cargo revoca todas las sesiones del afectado (version_sesion, trigger)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -1283,22 +1328,22 @@
       "regresion/administracion",
       "regresion/autorizacion",
       "regresion/concurrencia",
-      "regresion/jerarquia-configuracion"
+      "regresion/jerarquia-configuracion",
+      "regresion/sesiones"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Nadie modifica su propio cargo ni estado (autoescalada). RESP no modifica cuentas de rango superior. Solo ADM asigna cargos privilegiados. El cambio revoca las sesiones del afectado (D-05).",
     "decisiones": [
       "D-01",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "fase_implementacion": "01B.1",
-    "residual": "D-05: desactivar o cambiar el cargo no revoca las sesiones previas del afectado (SEC-08).",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.3",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden la edición de firmantes. RESP pierde la edición de cuentas superiores y la asignación de cargos privilegiados.",
     "aclaracion": "A-02",
-    "fuente": "src/modules/firmantes/firmantes.routes.js:25"
+    "fuente": "src/modules/firmantes/firmantes.routes.js:26"
   },
   {
     "metodo": "PATCH",
@@ -1318,9 +1363,10 @@
       "regresion/administracion",
       "regresion/autorizacion",
       "regresion/concurrencia",
-      "regresion/jerarquia-configuracion"
+      "regresion/jerarquia-configuracion",
+      "regresion/sesiones"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM; RESP solo sobre cuentas de rango inferior. Nunca la propia por esta vía. Revoca sesiones (D-05); clave no predecible (D-08).",
     "decisiones": [
       "D-01",
@@ -1330,11 +1376,40 @@
     "conformidad": "parcial",
     "implementacion": "parcial",
     "fase_implementacion": "01B.1",
-    "residual": "D-05: no revoca sesiones previas del afectado. D-08: clave elegida por el operador; el cambio obligatorio no se aplica en backend (N-05).",
+    "residual": "D-08: clave elegida por el operador; el cambio obligatorio no se aplica en backend (N-05).",
     "prioridad": "P1",
     "incompatibilidad": "ASIS pierde el restablecimiento de claves de firmantes. RESP pierde el de cuentas superiores (admin).",
     "aclaracion": "A-02",
-    "fuente": "src/modules/firmantes/firmantes.routes.js:26"
+    "fuente": "src/modules/firmantes/firmantes.routes.js:27"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/firmantes/:id/revocar-sesiones",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Revoca todas las sesiones del firmante (version_sesion + 1) en la transacción administrativa; jerarquía D-01 sobre la cuenta objetivo bloqueada (nunca la propia; RESP solo rango inferior)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/sesiones"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a la cuenta objetivo; la sesión del actor se revalida con su cuenta bloqueada (01B.3)",
+    "politica_objetivo": "ADM y RESP, respetando D-01 (T9).",
+    "decisiones": [
+      "D-01",
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.3",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/firmantes/firmantes.routes.js:29"
   },
   {
     "metodo": "POST",
@@ -1354,7 +1429,7 @@
       "regresion/autorizacion",
       "regresion/importaciones"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
@@ -1375,25 +1450,29 @@
       "requireAuth"
     ],
     "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Canal por cargo_id del token",
-    "clasificacion": "actual",
-    "hallazgos": [
+    "control_objeto_estado": "Canal por cargo_id VIGENTE (BD) al conectar (equivalentes); un cambio de cargo revoca la sesión y cierra el canal (sesion-revocada); revalidación cada 30 s; cierre al expirar o ante fallo (01B.3)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
+    "pruebas": [
+      "regresion/sesiones"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación",
     "politica_objetivo": "Destinatarios: titulares VIGENTES del cargo. SSE revalidado al conectar y cerrado ante revocación (D-05).",
     "decisiones": [
       "D-05",
       "D-07"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
+    "conformidad": "parcial",
+    "implementacion": "parcial",
     "prioridad": "P1",
     "incompatibilidad": null,
     "aclaracion": "A-10",
-    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:13"
+    "fuente": "src/modules/acciones/firmas/firmaNotificacion.routes.js:13",
+    "fase_implementacion": "01B.3",
+    "residual": "D-07: destinatarios por cargo (no por titular ni turno) pendiente de 01B.4."
   },
   {
     "metodo": "GET",
@@ -1404,12 +1483,12 @@
     "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
     "control_objeto_estado": "Por cargo_id del token (equivalentes)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Titulares vigentes del cargo (cargo de BD, no del token).",
     "decisiones": [
       "D-05",
@@ -1431,12 +1510,12 @@
     "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
     "control_objeto_estado": "Por cargo_id del token",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Titulares vigentes del cargo.",
     "decisiones": [
       "D-05",
@@ -1458,12 +1537,12 @@
     "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
     "control_objeto_estado": "id AND cargo_id del token",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Titulares vigentes del cargo destinatario.",
     "decisiones": [
       "D-05",
@@ -1488,7 +1567,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación",
     "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
     "decisiones": [
       "D-05"
@@ -1498,7 +1577,7 @@
     "prioridad": "P1",
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:15"
+    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:12"
   },
   {
     "metodo": "GET",
@@ -1512,7 +1591,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -1522,7 +1601,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:35"
+    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:20"
   },
   {
     "metodo": "PATCH",
@@ -1536,7 +1615,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -1546,7 +1625,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:63"
+    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:48"
   },
   {
     "metodo": "PATCH",
@@ -1560,7 +1639,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -1570,7 +1649,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:82"
+    "fuente": "src/modules/acciones/firmas/recepcionNotificacion.routes.js:67"
   },
   {
     "metodo": "GET",
@@ -1590,7 +1669,7 @@
       "regresion/administracion",
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
@@ -1625,7 +1704,7 @@
       "regresion/cuentas-vinculadas",
       "regresion/concurrencia"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Credencial no predecible (D-08).",
     "decisiones": [
       "D-02",
@@ -1661,22 +1740,51 @@
       "regresion/autorizacion",
       "regresion/jerarquia-configuracion",
       "regresion/cuentas-vinculadas",
-      "regresion/concurrencia"
+      "regresion/concurrencia",
+      "regresion/sesiones"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Desactivar revoca las sesiones (D-05).",
     "decisiones": [
       "D-02",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "fase_implementacion": "01B.1",
-    "residual": "D-05: desactivar la cuenta no revoca las sesiones previas del servidor (SEC-08).",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.3",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden la activación de cuentas.",
     "aclaracion": null,
     "fuente": "src/modules/permisos/usuarios-servidor.routes.js:223"
+  },
+  {
+    "metodo": "POST",
+    "ruta": "/api/permisos/usuarios-servidor/:id/revocar-sesiones",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Revoca todas las sesiones de la cuenta de servidor (version_sesion + 1); la cuenta de firmante vinculada (misma cédula) se somete a la jerarquía D-01; cédula serializada y recomprobada tras el bloqueo",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/sesiones"
+    ],
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor y a la cuenta objetivo; la sesión del actor se revalida con su cuenta bloqueada (01B.3)",
+    "politica_objetivo": "ADM y RESP, respetando D-01 sobre las cuentas vinculadas (T9).",
+    "decisiones": [
+      "D-02",
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.3",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/usuarios-servidor.routes.js:281"
   },
   {
     "metodo": "GET",
@@ -1685,17 +1793,17 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Saldos de todo el personal (sin alcance)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
-      "vulnerabilidades/sec-08"
+      "regresion/sesiones"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP. Jefes y GER sin acceso (D-06).",
     "decisiones": [
       "D-02",
@@ -1729,7 +1837,7 @@
       "regresion/autorizacion",
       "regresion/concurrencia"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
@@ -1763,7 +1871,7 @@
       "regresion/autorizacion",
       "regresion/concurrencia"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
@@ -1784,18 +1892,18 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propio (servidor_id del token)",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
-      "vulnerabilidades/sec-08"
+      "regresion/sesiones"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "SRV propio.",
     "decisiones": [
       "D-05"
@@ -1814,15 +1922,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propio (cédula del firmante del token)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -1841,15 +1949,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Todas las unidades y jefes",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS, GER (consulta global). JEFE: sus unidades.",
     "decisiones": [
       "D-06",
@@ -1878,7 +1986,7 @@
       "regresion/administracion",
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP (o ASIS sin jefatura) por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP (o ASIS sin jefatura) por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP si asigna jefatura (D-03). Crear una unidad sin jefatura: A-05.",
     "decisiones": [
       "D-03",
@@ -1905,7 +2013,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "Propuesta: ADM, RESP (cambia el jefe efectivo del servidor).",
     "decisiones": [
       "D-03",
@@ -1925,15 +2033,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Cualquier unidad (sin alcance)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS, GER; JEFE solo sus unidades.",
     "decisiones": [
       "D-06",
@@ -1959,7 +2067,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -1984,7 +2092,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "Propuesta: ADM, RESP (altera la cadena de aprobación; D-03).",
     "decisiones": [
       "D-03",
@@ -2010,7 +2118,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "Propuesta: ADM, RESP (derecho anual de vacaciones; D-02).",
     "decisiones": [
       "D-02",
@@ -2043,7 +2151,7 @@
       "regresion/autorizacion",
       "regresion/concurrencia"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-03",
@@ -2077,7 +2185,7 @@
       "regresion/autorizacion",
       "regresion/concurrencia"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Clave inicial no predecible (D-08).",
     "decisiones": [
       "D-03",
@@ -2100,15 +2208,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Global",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ASIS y equivalentes + ADM, coherente con descartar.",
     "decisiones": [
       "D-06",
@@ -2134,7 +2242,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -2153,17 +2261,17 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propios (token)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
-      "vulnerabilidades/sec-08"
+      "regresion/sesiones"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "SRV propio.",
     "decisiones": [
       "D-05"
@@ -2183,15 +2291,15 @@
       "requireServidor",
       "multer"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propio (servidor_id y unidad del token)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "SRV propio (unidad vigente en BD, no la del token).",
     "decisiones": [
       "D-05"
@@ -2210,17 +2318,17 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Dueño (BD vs token); solo PENDIENTE; elimina la fila",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "SRV dueño, PENDIENTE.",
     "decisiones": [
       "D-05"
@@ -2239,15 +2347,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propios",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -2267,15 +2375,15 @@
       "requireFirmante",
       "multer"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propio (cédula)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -2294,15 +2402,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Dueño; solo PENDIENTE",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "FIRM dueño, PENDIENTE.",
     "decisiones": [
       "D-05"
@@ -2321,17 +2429,17 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Solicitudes con jefe_firmante_id = token",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Jefe asignado (incluido GER: asignadas).",
     "decisiones": [
       "D-05"
@@ -2350,17 +2458,18 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Solo el jefe asignado (jefe_firmante_id); solo PENDIENTE",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
-      "regresion/autorizacion"
+      "regresion/autorizacion",
+      "regresion/sesiones-escrituras"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian",
     "politica_objetivo": "Solo el jefe asignado, PENDIENTE.",
     "decisiones": [
       "D-05"
@@ -2384,7 +2493,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -2410,7 +2519,7 @@
     ],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Según el consumidor (A-07); como mínimo, datos estrictamente necesarios.",
     "decisiones": [
       "D-07",
@@ -2430,25 +2539,28 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
-    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
-    "clasificacion": "actual",
-    "hallazgos": [
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
+    "control_objeto_estado": "Canal propio (id de la cuenta de la sesión); conexión ligada a la sesión: cierre al expirar, revalidación cada 30 s y cierre seguro ante fallo (01B.3)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
+    "pruebas": [
+      "regresion/sesiones"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación",
     "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
     "decisiones": [
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:15"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:12",
+    "fase_implementacion": "01B.3"
   },
   {
     "metodo": "GET",
@@ -2457,25 +2569,28 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
-    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
-    "clasificacion": "actual",
-    "hallazgos": [
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
+    "control_objeto_estado": "Canal propio (id de la cuenta de la sesión); conexión ligada a la sesión: cierre al expirar, revalidación cada 30 s y cierre seguro ante fallo (01B.3)",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h); SSE: conexión abierta sin revalidar",
+    "pruebas": [
+      "regresion/sesiones"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación",
     "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
     "decisiones": [
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:34"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:19",
+    "fase_implementacion": "01B.3"
   },
   {
     "metodo": "GET",
@@ -2484,15 +2599,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2502,7 +2617,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:53"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:26"
   },
   {
     "metodo": "GET",
@@ -2511,15 +2626,15 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2529,7 +2644,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:77"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:50"
   },
   {
     "metodo": "PATCH",
@@ -2545,7 +2660,7 @@
     ],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Exclusivamente el destinatario.",
     "decisiones": [
       "D-07",
@@ -2556,7 +2671,7 @@
     "prioridad": "P3",
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:100"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:73"
   },
   {
     "metodo": "PATCH",
@@ -2565,15 +2680,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2583,7 +2698,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:114"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:87"
   },
   {
     "metodo": "PATCH",
@@ -2592,15 +2707,15 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2610,7 +2725,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:133"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:106"
   },
   {
     "metodo": "GET",
@@ -2619,15 +2734,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2637,7 +2752,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:153"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:126"
   },
   {
     "metodo": "GET",
@@ -2646,15 +2761,15 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2664,7 +2779,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:188"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:161"
   },
   {
     "metodo": "GET",
@@ -2673,15 +2788,15 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2691,7 +2806,7 @@
     "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
-    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:222"
+    "fuente": "src/modules/permisos/notificaciones-permiso.routes.js:195"
   },
   {
     "metodo": "GET",
@@ -2700,15 +2815,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Todos los permisos del hospital (sin alcance; el de vacaciones sí lo tiene)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS: global (supuesto A-04). JEFE: sus unidades. GER: asignadas y propias.",
     "decisiones": [
       "D-06",
@@ -2728,15 +2843,15 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propias",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "SRV propio.",
     "decisiones": [
       "D-05"
@@ -2755,15 +2870,15 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propia (token)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "SRV propio (unidad vigente en BD).",
     "decisiones": [
       "D-05"
@@ -2782,17 +2897,17 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Dueño; no APROBADO",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "SRV dueño, no APROBADO.",
     "decisiones": [
       "D-05"
@@ -2811,15 +2926,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propias",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -2838,15 +2953,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propia",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -2865,15 +2980,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Dueño; no APROBADO",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "FIRM dueño, no APROBADO.",
     "decisiones": [
       "D-05"
@@ -2892,15 +3007,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Donde el token es jefe/gerente/uath de la etapa",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Quien corresponda a la etapa (jefe, GER, UATH asignados).",
     "decisiones": [
       "D-05"
@@ -2919,18 +3034,18 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "tieneAccesoTotal (cargo_id/es_admin DEL TOKEN) o unidades donde es jefe/jefe superior",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
-      "vulnerabilidades/sec-08"
+      "regresion/sesiones"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS: global (cargo VIGENTE). JEFE: sus unidades y participación. GER: SOLO solicitudes propias y aquellas en las que participa según el flujo (gerente_id); SIN consulta global.",
     "decisiones": [
       "D-05",
@@ -2950,15 +3065,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Mismo alcance que el reporte",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que el reporte (GER: propias + participación; nunca PDF ajenos).",
     "decisiones": [
       "D-05",
@@ -2978,15 +3093,17 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Solo quien corresponde a la etapa; no dos pasos del mismo flujo",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian",
     "politica_objetivo": "Solo quien corresponde a la etapa; la consulta global de GER no concede aprobación.",
     "decisiones": [
       "D-05"
@@ -3007,14 +3124,14 @@
     "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
     "control_objeto_estado": "Servidor dueño; FIRMANTE con acceso total (token) o participante/dueño",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "SRV dueño; ADM, RESP, ASIS (global, cargo vigente); JEFE y GER: solo si es propia o participa en el flujo. El cronograma global NO concede PDF ajenos.",
     "decisiones": [
       "D-05",
@@ -3034,15 +3151,17 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Jefe asignado; PENDIENTE_JEFE",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian",
     "politica_objetivo": "Jefe asignado, PENDIENTE_JEFE.",
     "decisiones": [
       "D-05"
@@ -3061,15 +3180,17 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Gerente asignado, distinto del jefe; PENDIENTE_GERENTE",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian",
     "politica_objetivo": "Gerente/superior asignado, distinto del jefe.",
     "decisiones": [
       "D-05"
@@ -3088,15 +3209,17 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "UATH asignado, distinto de pasos previos; PENDIENTE_UATH",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "pruebas": [
+      "regresion/sesiones-escrituras"
+    ],
+    "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian",
     "politica_objetivo": "UATH asignado, distinto de pasos previos.",
     "decisiones": [
       "D-05"
@@ -3120,7 +3243,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que pdf-vacacion (GER: propias o con participación).",
     "decisiones": [
       "D-05",
@@ -3147,10 +3270,10 @@
     "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
-      "vulnerabilidades/sec-08",
+      "regresion/sesiones",
       "regresion/administracion"
     ],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -3175,7 +3298,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "parcial: requireCargo revalida activo y cargo; sin revocación por contraseña ni revalidación de servidores",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -3209,7 +3332,7 @@
       "regresion/importaciones",
       "regresion/concurrencia"
     ],
-    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; sin revocación de sesiones previas (D-05)",
+    "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP.",
     "decisiones": [
       "D-02",
@@ -3230,15 +3353,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "tieneAccesoTotal (token) o unidades propias",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS, GER: consulta global (cargo vigente). JEFE: sus unidades. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
     "decisiones": [
       "D-05",
@@ -3258,15 +3381,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "tieneAccesoTotal (token) o unidades propias",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que el listado. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
     "decisiones": [
       "D-05",
@@ -3286,15 +3409,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "tieneAccesoTotal (token) o unidades propias",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que el listado. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
     "decisiones": [
       "D-05",
@@ -3314,15 +3437,15 @@
       "requireAuth",
       "requireServidor"
     ],
-    "acceso_actual": "Cualquier SERVIDOR (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier SERVIDOR (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "Propio (token)",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "SRV propio.",
     "decisiones": [
       "D-05"
@@ -3341,18 +3464,18 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "puedeGestionarServidor: acceso total (token) o jefe de la unidad (BD)",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autorizacion",
       "regresion/administracion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM, RESP, ASIS, GER (lectura global); JEFE sus unidades. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
     "decisiones": [
       "D-05",
@@ -3372,15 +3495,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "puedeGestionarServidor",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Escritura: ADM, RESP, ASIS (cargo vigente); JEFE sus unidades. GER solo como jefe de sus unidades (la consulta global no concede escritura).",
     "decisiones": [
       "D-05"
@@ -3399,15 +3522,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "puedeGestionarServidor",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que crear.",
     "decisiones": [
       "D-05"
@@ -3426,15 +3549,15 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (claim tipo_usuario del token)",
+    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
     "control_objeto_estado": "puedeGestionarServidor",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Igual que crear.",
     "decisiones": [
       "D-05"
@@ -3458,7 +3581,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Propio.",
     "decisiones": [
       "D-05"
@@ -3482,7 +3605,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "Propio.",
     "decisiones": [
       "D-05"
@@ -3501,20 +3624,20 @@
       "requireAuth",
       "requireAdmin"
     ],
-    "acceso_actual": "Admin (claim es_admin del token)",
+    "acceso_actual": "Admin (cargo vigente en BD = ADMIN_CARGO_ID, 01B.3)",
     "control_objeto_estado": "Global",
     "clasificacion": "comprobado",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autenticacion",
       "regresion/autorizacion",
-      "vulnerabilidades/sec-08",
+      "regresion/sesiones",
       "regresion/administracion"
     ],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM vigente (revalidado; D-05).",
     "decisiones": [
       "D-05"
@@ -3533,15 +3656,15 @@
       "requireAuth",
       "requireAdmin"
     ],
-    "acceso_actual": "Admin (claim es_admin del token)",
+    "acceso_actual": "Admin (cargo vigente en BD = ADMIN_CARGO_ID, 01B.3)",
     "control_objeto_estado": "Catálogo",
     "clasificacion": "actual",
-    "hallazgos": [
+    "hallazgos": [],
+    "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "no: confía en los claims del token (8 h)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
     "politica_objetivo": "ADM vigente.",
     "decisiones": [
       "D-05"

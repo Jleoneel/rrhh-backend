@@ -24,16 +24,13 @@ import {
 } from "../../../shared/utils/regimenLaboral.js";
 import { versionAccion, publicarFirma, esReintentableBd } from "./publicacionFirma.js";
 import { RespuestaControlada } from "../../../shared/autorizacion/jerarquiaCuentas.js";
-
-// B2-01: descarta un documento firmado que no llegó a publicarse (la BD no lo
-// referencia). Nunca toca documentos ya publicados.
-function descartarNoPublicado(filePath) {
-  try {
-    fs.unlinkSync(filePath);
-  } catch (err) {
-    if (err?.code !== "ENOENT") console.error("No se pudo descartar el documento no publicado:", err?.code);
-  }
-}
+import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../../shared/autorizacion/sesiones.js";
+import {
+  descartarNoPublicado,
+  nombreUnico,
+  confirmarTransaccion,
+  responderResultadoIncierto,
+} from "../../../shared/utils/publicacionArchivos.js";
 
 const router = Router();
 router.get("/acciones/:accionId", requireAuth, listarFirmasAccion);
@@ -59,9 +56,14 @@ const storage = multer.diskStorage({
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     cb(null, dir);
   },
+  // 01B.3 (CA-2, F-01.1): la subida se escribe con un nombre temporal
+  // (`<id>.subida-<uuid>.p12`) en el directorio protegido (certificados/,
+  // .p12). Solo dentro de la transacción, con la cuenta bloqueada y la sesión
+  // revalidada, pasa a ser una VERSIÓN inmutable `<id>.v-<uuid>.p12`, que
+  // nadie usa hasta que el COMMIT la convierte en la referencia vigente.
   filename: (req, file, cb) => {
     const { id } = tablaCertificado(req);
-    cb(null, `${id}.p12`);
+    cb(null, `${id}.subida-${crypto.randomUUID()}.p12`);
   },
 });
 
@@ -75,36 +77,175 @@ const upload = multer({
   },
 });
 
+// Temporales de subida (`<id>.subida-<uuid>.p12`) con más antigüedad que
+// esta se consideran restos de una subida interrumpida (p. ej. reinicio del
+// proceso): nunca están referenciados por la BD. Supuesto operativo: una
+// petición en curso no mantiene su temporal durante tanto tiempo.
+const ANTIGUEDAD_TEMPORAL_MS = 60 * 60 * 1000;
+
+function limpiarTemporalesAntiguos(dir, id, propio) {
+  const prefijo = `${id}.subida-`;
+  let nombres = [];
+  try {
+    nombres = fs.readdirSync(dir);
+  } catch {
+    return;
+  }
+  for (const n of nombres) {
+    if (!n.startsWith(prefijo) || !n.endsWith(".p12")) continue;
+    const ruta = path.join(dir, n);
+    if (ruta === propio) continue;
+    try {
+      if (Date.now() - fs.statSync(ruta).mtimeMs > ANTIGUEDAD_TEMPORAL_MS) descartarNoPublicado(ruta);
+    } catch {
+      /* desaparecido entretanto */
+    }
+  }
+}
+
+// 01B.3 (F-01.1) — Certificados VERSIONADOS. Cada carga crea un archivo nuevo
+// e inmutable `<id>.v-<uuid>.p12`; nunca se escribe sobre un archivo que una
+// fila confirmada referencie. La referencia vigente es solo `p12_path`
+// confirmado, y todos los consumidores de firma resuelven el archivo a partir
+// de él, así que una versión no confirmada no es visible para la firma.
+// Compatibilidad: las filas con el nombre fijo anterior (`<id>.p12`) siguen
+// siendo válidas; ese archivo se trata como una versión más del titular.
+const nombreVersion = (id) => `${id}.v-${crypto.randomUUID()}.p12`;
+const rutaPublica = (uploadsBase, archivo) =>
+  `/uploads/${path.relative(uploadsBase, archivo).replaceAll("\\", "/")}`;
+
+/** Archivos de certificado del titular: sus versiones y el nombre fijo anterior. */
+function versionesDelTitular(dir, id) {
+  let nombres = [];
+  try {
+    nombres = fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+  return nombres
+    .filter((n) => n === `${id}.p12` || (n.startsWith(`${id}.v-`) && n.endsWith(".p12")))
+    .map((n) => path.join(dir, n));
+}
+
+/**
+ * Retira los archivos indicados que NINGUNA fila (firmante ni servidor)
+ * referencia. Si la consulta falla, no retira nada (se conserva el material).
+ */
+async function retirarSinReferencia(db, uploadsBase, archivos) {
+  if (!archivos.length) return;
+  const rutas = archivos.map((a) => rutaPublica(uploadsBase, a));
+  const { rows } = await db.query(
+    `SELECT p12_path FROM core.firmante WHERE p12_path = ANY($1::text[])
+     UNION SELECT p12_path FROM core.servidor WHERE p12_path = ANY($1::text[])`,
+    [rutas],
+  );
+  const referenciadas = new Set(rows.map((r) => r.p12_path));
+  archivos.forEach((a, i) => {
+    if (!referenciadas.has(rutas[i])) descartarNoPublicado(a);
+  });
+}
+
 // POST /api/firmas/subir-p12
+// 01B.3 (F-01.1) — Publicación versionada del certificado:
+//   1. Transacción: cuenta del titular FOR NO KEY UPDATE (serializa las
+//      cargas de la misma cuenta; orden cuenta → sesión), que devuelve la
+//      referencia vigente CONFIRMADA; sesión revalidada.
+//   2. Conciliación bajo bloqueo: las versiones del titular distintas de la
+//      vigente y sin ninguna referencia son restos de cargas fallidas, de
+//      resultado incierto ya resuelto o interrumpidas, y se retiran. Con la
+//      cuenta bloqueada ninguna otra carga puede estar creando una versión.
+//   3. El temporal pasa a ser una versión nueva (renombrado a un nombre único
+//      en el mismo directorio) y el UPDATE la referencia.
+//   4. COMMIT confirmado → la versión anterior se retira si nadie la
+//      referencia (equivale a la sustitución previa a 01B.3).
+//      Fallo antes del COMMIT → ROLLBACK y se descarta solo la versión nueva:
+//      el vigente no se tocó en ningún momento.
+//      COMMIT incierto → no se borra nada: la versión que la BD referencie,
+//      sea cual sea, existe en disco; 500 RESULTADO_INCIERTO. La siguiente
+//      carga concilia el resto (paso 2).
+// No es atómico entre disco y BD; la garantía es que la firma solo puede usar
+// una versión que la BD confirmó como vigente (§0c del informe).
 router.post(
   "/subir-p12",
   requireAuth,
   upload.single("file"),
   async (req, res) => {
     const { tabla, id } = tablaCertificado(req);
-    if (!id)
+    const temporal = req.file?.path ?? null;
+    if (!id) {
+      descartarNoPublicado(temporal);
       return res.status(403).json({ message: "Usuario no reconocido" });
+    }
     if (!req.file)
       return res.status(400).json({ message: "Archivo .p12 requerido" });
 
     const uploadsBase = path.resolve(process.env.UPLOADS_DIR || "uploads");
-    const rel = path.relative(uploadsBase, req.file.path).replaceAll("\\", "/");
-    const p12Path = `/uploads/${rel}`;
+    const dir = path.dirname(temporal);
 
+    let client = null;
+    let version = null; // ruta de la versión nueva, una vez creada
+    let anterior = null; // archivo de la versión vigente antes de la carga
+    let enCommit = false;
+    let incierto = false; // COMMIT fallido: la conexión no vuelve al pool
     try {
-      await pool.query(
+      client = await pool.connect();
+      await client.query("BEGIN");
+      const cuenta = await client.query(
+        `SELECT p12_path FROM ${tabla} WHERE id = $1 FOR NO KEY UPDATE`,
+        [id],
+      );
+      await verificarSesionEnTransaccion(client, req);
+      const vigente = cuenta.rows[0]?.p12_path ?? null;
+      const propias = versionesDelTitular(dir, id);
+      anterior = propias.find((a) => rutaPublica(uploadsBase, a) === vigente) ?? null;
+
+      limpiarTemporalesAntiguos(dir, id, temporal);
+      await retirarSinReferencia(client, uploadsBase, propias.filter((a) => a !== anterior));
+
+      const nueva = path.join(dir, nombreVersion(id));
+      fs.renameSync(temporal, nueva);
+      version = nueva;
+      const p12Path = rutaPublica(uploadsBase, version);
+      await client.query(
         `UPDATE ${tabla} SET p12_path = $1, p12_activo = true WHERE id = $2`,
         [p12Path, id],
       );
+      enCommit = true;
+      await confirmarTransaccion(client);
+      if (anterior) {
+        // Fuera de la transacción: una versión sustituida nunca vuelve a ser
+        // referenciada, así que basta comprobar que nadie la referencia.
+        await retirarSinReferencia(pool, uploadsBase, [anterior]).catch((e) =>
+          console.error("No se pudo retirar la versión anterior del certificado; se conserva:", e?.code),
+        );
+      }
       return res.json({
         message: "Certificado subido correctamente",
         p12_path: p12Path,
       });
     } catch (err) {
+      if (enCommit) {
+        incierto = true;
+        console.error(
+          "Resultado incierto al registrar el certificado; se conservan la versión nueva y la anterior:",
+          err?.code,
+          path.basename(version),
+        );
+        return responderResultadoIncierto(
+          res,
+          "No se pudo confirmar si el certificado quedó registrado. El certificado anterior se conservó; vuelva a subir el certificado para asegurarse.",
+        );
+      }
+      // Fallo seguro (antes del COMMIT): la versión nueva nunca fue vigente.
+      if (client) await client.query("ROLLBACK").catch(() => {});
+      descartarNoPublicado(version ?? temporal);
+      if (responderSesionNoValida(err, res)) return;
       console.error("Error guardando certificado:", err);
       return res
         .status(500)
         .json({ message: "Error guardando certificado" });
+    } finally {
+      client?.release(incierto || undefined);
     }
   },
 );
@@ -337,6 +478,7 @@ router.post(
           columna: mapeo.columna,
           archivoPath,
           version,
+          req,
         });
       } catch (err) {
         if (!err?.commitIncierto) descartarNoPublicado(filePath);
@@ -466,9 +608,32 @@ router.post(
         message: "No tienes una recepción pendiente para esta acción",
       });
 
+    // 01B.3 (CA-2): todo el registro de la recepción corre en una transacción
+    // que revalida la sesión del actor bajo bloqueo ANTES de leer, firmar o
+    // escribir; los dos UPDATE se confirman juntos. Las reglas no cambian.
+    // 01B.3 (F-02), criterio de publicacionArchivos.js (01B.2):
+    //   - la acción y la firma RECIBIDO se bloquean (FOR UPDATE, orden acción →
+    //     firma, el de 01B.2) antes de comprobar que sigue PENDIENTE: dos
+    //     solicitudes simultáneas no pueden registrar dos recepciones;
+    //   - el documento se escribe con un nombre único y en modo exclusivo;
+    //   - fallo antes del COMMIT → ROLLBACK y se descarta el documento;
+    //     COMMIT incierto → el documento se CONSERVA (puede estar referenciado).
+    let client = null;
+    let destPath = null;
+    let confirmado = false;
+    let enCommit = false;
+    let incierto = false;
     try {
-      // 1. Firma pendiente de este servidor para esta acción
-      const firmaR = await pool.query(
+      client = await pool.connect();
+      await client.query("BEGIN");
+      await verificarSesionEnTransaccion(client, req);
+
+      // 1. Firma pendiente de este servidor para esta acción (bloqueada)
+      await client.query(
+        `SELECT 1 FROM core.accion_personal WHERE id = $1 FOR UPDATE`,
+        [accionId],
+      );
+      const firmaR = await client.query(
         `
         SELECT af.id, ap.estado AS estado_accion, ap.archivo_aprueba_autoridad,
                ap.codigo_elaboracion
@@ -479,6 +644,7 @@ router.post(
           AND af.servidor_id = $2
           AND af.estado = 'PENDIENTE'
         LIMIT 1
+        FOR UPDATE OF af
         `,
         [accionId, servidor_id],
       );
@@ -577,20 +743,21 @@ router.post(
         "recibido",
       );
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      const filename = `firmado_${Date.now()}.pdf`;
-      const destPath = path.join(dir, filename);
-      fs.writeFileSync(destPath, signedPdf);
+      const filename = nombreUnico("firmado", ".pdf");
+      const ruta = path.join(dir, filename);
+      fs.writeFileSync(ruta, signedPdf, { flag: "wx" });
+      destPath = ruta; // solo si la escritura exclusiva lo creó
       const archivoPath = `/uploads/${path.relative(uploadsBase, destPath).replaceAll("\\", "/")}`;
 
       // 7. Actualizar BD — guardar archivo y marcar la recepción como
       // FIRMADO. accion_personal.estado NO se toca: la acción ya estaba
       // APROBADO y sigue así.
-      await pool.query(
+      await client.query(
         `UPDATE core.accion_personal SET archivo_recibido = $1 WHERE id = $2`,
         [archivoPath, accionId],
       );
 
-      await pool.query(
+      await client.query(
         `
         UPDATE core.accion_firma
         SET estado = 'FIRMADO', firmado_en = NOW()
@@ -599,15 +766,34 @@ router.post(
         [firma.id],
       );
 
+      enCommit = true;
+      await confirmarTransaccion(client);
+      confirmado = true;
       return res.json({
         message: "Recepción firmada digitalmente",
         archivo: archivoPath,
       });
     } catch (err) {
+      confirmado = true; // revertida aquí o de resultado incierto
+      if (enCommit) {
+        incierto = true;
+        console.error("Resultado incierto al registrar la recepción; se conserva el documento:", err?.code);
+        return responderResultadoIncierto(
+          res,
+          "No se pudo confirmar si la recepción quedó registrada. Consulte el estado de la acción antes de volver a firmar.",
+        );
+      }
+      if (client) await client.query("ROLLBACK").catch(() => {});
+      descartarNoPublicado(destPath);
+      if (responderSesionNoValida(err, res)) return;
       console.error("Error firmando recepción:", err);
       return res
         .status(500)
         .json({ message: "Error firmando recepción" });
+    } finally {
+      // Salidas tempranas (404/409/400) sin escritura: revertir antes de liberar.
+      if (client && !confirmado) await client.query("ROLLBACK").catch(() => {});
+      client?.release(incierto || undefined);
     }
   },
 );

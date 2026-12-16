@@ -1,6 +1,16 @@
-import jwt from "jsonwebtoken";
+import {
+  CODIGO_SESION,
+  MENSAJE_SESION,
+  SesionNoVerificable,
+  verificarSesion,
+} from "../autorizacion/sesiones.js";
 
-export function requireAuth(req, res, next) {
+// 01B.3 (D-05): el token solo identifica una sesión de la BD. En CADA petición
+// se exige que la sesión no esté revocada ni expirada, que la cuenta siga
+// activa con la misma versión de sesión, y req.user se construye con el
+// estado vigente de la BD (cargo, administrador, jefatura, unidad). Sin caché.
+// Si la verificación no puede completarse → 503 (fallo seguro).
+export async function requireAuth(req, res, next) {
   const header = req.headers.authorization || "";
   const [type, token] = header.split(" ");
   const finalToken = type === "Bearer" && token ? token : req.query.token;
@@ -9,24 +19,25 @@ export function requireAuth(req, res, next) {
     return res.status(401).json({ message: "Token requerido" });
   }
 
+  let resultado;
   try {
-    const payload = jwt.verify(finalToken, process.env.JWT_SECRET);
-
-    req.user = {
-      firmante_id: payload.sub,
-      cargo_id: payload.cargo_id,
-      nombre: payload.nombre,
-      es_admin: payload.es_admin || false,
-      tipo_usuario: payload.tipo_usuario || "FIRMANTE",
-      servidor_id: payload.servidor_id || null,
-      unidad_organica_id: payload.unidad_organica_id || null,
-      es_jefe: payload.es_jefe || false, // ← nuevo
-    };
-
-    next();
+    resultado = await verificarSesion(finalToken);
   } catch (err) {
-    return res.status(401).json({ message: "Token inválido o expirado" });
+    if (!(err instanceof SesionNoVerificable)) console.error("[AUTH] Error verificando la sesión:", err);
+    else console.error(`[AUTH] Sesión no verificable (${err.causa ?? "sin detalle"})`);
+    res.set("Retry-After", "5");
+    return res.status(503).json({
+      message: "No se pudo verificar la sesión. Intente nuevamente en unos momentos.",
+      codigo: CODIGO_SESION.NO_VERIFICABLE,
+    });
   }
+
+  if (!resultado.ok) {
+    return res.status(401).json({ message: MENSAJE_SESION[resultado.codigo], codigo: resultado.codigo });
+  }
+  req.user = resultado.user;
+  req.sesion = resultado.sesion;
+  return next();
 }
 
 // Solo firmantes UATH y jefes pueden acceder

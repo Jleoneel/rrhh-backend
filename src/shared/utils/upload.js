@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import multer from "multer";
 import fs from "fs";
 import path from "path";
@@ -59,7 +60,10 @@ export function uploadAnexo() {
         .slice(0, 60);
 
       const ts = new Date().toISOString().replace(/[:.]/g, "-");
-      cb(null, `${baseName}_${ts}${ext}`);
+      // 01B.3 (F-02): nombre único. Con solo la marca de tiempo, dos subidas
+      // del mismo nombre en el mismo milisegundo compartían ruta y multer
+      // sobrescribía el anexo de la otra.
+      cb(null, `${baseName}_${ts}_${crypto.randomUUID()}${ext}`);
     },
   });
 

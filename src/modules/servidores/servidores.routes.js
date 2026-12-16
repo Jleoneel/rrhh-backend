@@ -2,6 +2,12 @@ import { Router } from "express";
 import { pool } from "../../db.js";
 import { resetPasswordServidor } from "./servidores.controller.js";
 import {
+  ConflictoReintentable,
+  ejecutarAdministrativa,
+  responderError,
+} from "../../shared/autorizacion/transaccionAdministrativa.js";
+import { RespuestaControlada, esUuid } from "../../shared/autorizacion/jerarquiaCuentas.js";
+import {
   requireAuth,
   requireFirmante,
 } from "../../shared/middleware/auth.middleware.js";
@@ -662,26 +668,54 @@ router.patch(
     if (typeof activo !== "boolean") {
       return res.status(400).json({ message: "El campo activo debe ser booleano" });
     }
+    if (!esUuid(id)) {
+      return res.status(404).json({ message: "Servidor no encontrado" });
+    }
 
+    // 01B.3 (R6, consistencia): el cambio de `activo` dispara la revocación de
+    // la cuenta de servidor y de la de firmante vinculada (T5, trigger
+    // servidor → usuario_servidor → firmante). Para no invertir el orden de
+    // bloqueo de las transacciones administrativas (firmantes → sesión →
+    // servidor/cuenta; p. ej. el restablecimiento de contraseña) y evitar el
+    // interbloqueo, la baja corre en la misma transacción administrativa:
+    // identificación → firmantes vinculados (y actor) → sesión del actor →
+    // servidor; interbloqueos y esperas agotadas se reintentan y, si
+    // persisten, 409 sin efectos. La regla de acceso no cambia: la decide
+    // requireCargo antes del handler, y un cambio posterior del cargo o del
+    // estado del actor revoca su sesión, que se comprueba aquí bajo bloqueo.
     try {
-      const { rows } = await pool.query(
-        `UPDATE core.servidor SET activo = $1 WHERE id = $2 RETURNING id, activo`,
-        [activo, id],
+      const fila = await ejecutarAdministrativa(
+        req,
+        {
+          autorizarActor: () => {},
+          cedulas: async (client) =>
+            (await client.query(`SELECT numero_identificacion FROM core.servidor WHERE id = $1`, [id]))
+              .rows.map((r) => r.numero_identificacion),
+        },
+        async ({ client, cedulas }) => {
+          const actual = await client.query(
+            `SELECT numero_identificacion FROM core.servidor WHERE id = $1 FOR UPDATE`,
+            [id],
+          );
+          if (!actual.rows.length) throw new RespuestaControlada(404, "Servidor no encontrado");
+          if (!cedulas.includes(actual.rows[0].numero_identificacion)) {
+            throw new ConflictoReintentable("la cédula del servidor cambió");
+          }
+          const { rows } = await client.query(
+            `UPDATE core.servidor SET activo = $1 WHERE id = $2 RETURNING id, activo`,
+            [activo, id],
+          );
+          return rows[0];
+        },
       );
-      if (!rows.length) {
-        return res.status(404).json({ message: "Servidor no encontrado" });
-      }
       return res.json({
         message: activo
           ? "Servidor reactivado"
           : "Servidor dado de baja — ya no podrá iniciar sesión ni tener nuevas Acciones de Personal",
-        ...rows[0],
+        ...fila,
       });
     } catch (err) {
-      console.error("Error actualizando el estado del servidor:", err);
-      return res.status(500).json({
-        message: "Error actualizando el estado del servidor",
-      });
+      return responderError(res, err, "la actualización del estado del servidor");
     }
   },
 );

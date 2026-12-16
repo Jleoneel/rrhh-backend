@@ -1,27 +1,12 @@
 import { pool } from "../../../db.js";
-import { addConnection, removeConnection } from "../../../shared/utils/sseManager.js";
+import { abrirStream } from "../../../shared/utils/sseManager.js";
 import { cargoIdsEquivalentes } from "../../../shared/constants/cargos.js";
 
 // Abre la conexión SSE para el cargo logueado
+// (01B.3: ligada a la sesión; ping, expiración y revalidación en sseManager)
 export function stream(req, res) {
   const { cargo_id } = req.user;
-
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders();
-
-  // Ping cada 30s para mantener la conexión viva
-  const ping = setInterval(() => {
-    res.write(": ping\n\n");
-  }, 30000);
-
-  addConnection(cargo_id, res);
-
-  req.on("close", () => {
-    clearInterval(ping);
-    removeConnection(cargo_id, res);
-  });
+  abrirStream(req, res, cargo_id);
 }
 
 // GET /api/firma-notificaciones

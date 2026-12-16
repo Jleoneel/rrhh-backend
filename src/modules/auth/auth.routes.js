@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { loginByCedula, cambiarPassword } from "./auth.controller.js";
+import { loginByCedula, cambiarPassword, logout } from "./auth.controller.js";
 import { requireAuth } from "../../shared/middleware/auth.middleware.js";
 import {
   loginLimitPorCedula,
@@ -24,6 +24,10 @@ const router = Router();
 router.post("/login", loginLimitPorIp, loginLimitPorCedula, loginByCedula);
 
 router.put("/cambiar-password", requireAuth, cambiarPassword);
+
+// POST /api/auth/logout — 01B.3 (T3): revoca solo la sesión actual.
+router.post("/logout", requireAuth, logout);
+
 // POST /api/auth/crear-cuentas-masivo
 // 01B.1 (SEC-02, D-02): solo Administrador del Sistema y Responsable UATH.
 // - B-02: la lista de candidatos y los hashes bcrypt se calculan FUERA de la

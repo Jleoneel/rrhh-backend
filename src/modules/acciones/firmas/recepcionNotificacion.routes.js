@@ -1,10 +1,7 @@
 import { Router } from "express";
 import { pool } from "../../../db.js";
 import { requireAuth } from "../../../shared/middleware/auth.middleware.js";
-import {
-  addConnection,
-  removeConnection,
-} from "../../../shared/utils/sseManager.js";
+import { abrirStream } from "../../../shared/utils/sseManager.js";
 import { resolverServidorPropio } from "../../../shared/utils/resolverServidorPropio.js";
 
 const router = Router();
@@ -16,19 +13,7 @@ router.get("/stream", requireAuth, async (req, res) => {
   const { servidorId } = await resolverServidorPropio(req);
   if (!servidorId) return res.status(204).end();
 
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders();
-
-  const ping = setInterval(() => res.write(": ping\n\n"), 30000);
-  const key = `recepcion-${servidorId}`;
-  addConnection(key, res);
-
-  req.on("close", () => {
-    clearInterval(ping);
-    removeConnection(key, res);
-  });
+  abrirStream(req, res, `recepcion-${servidorId}`);
 });
 
 // GET /api/recepcion-notificaciones — notificaciones no leídas

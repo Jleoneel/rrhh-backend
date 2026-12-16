@@ -21,28 +21,42 @@ describe("02C.1 autenticación — regresión", () => {
   after(async () => { await e?.cerrar(); });
 
   // ── Login de firmantes ───────────────────────────────────────────────
-  test("login de firmante válido: 200, token FIRMANTE con cargo de la BD y vigencia de 8 h", { skip: sinPg }, async () => {
+  // 01B.3: el token solo identifica la sesión (sub, tipo, sid); cargo,
+  // administrador y jefatura se informan en el cuerpo y se recalculan con la
+  // BD en cada petición. Vigencia absoluta de 8 h (T2), fijada por la sesión.
+  const vigencia8h = (claims) => assert.ok(Math.abs(claims.exp - claims.iat - 8 * 3600) <= 2, `exp-iat=${claims.exp - claims.iat}`);
+  const sinPrivilegiosEnToken = (claims) => {
+    for (const k of ["cargo_id", "es_admin", "es_jefe", "unidad_organica_id", "nombre"]) assert.equal(claims[k], undefined, k);
+  };
+
+  test("login de firmante válido: 200, sesión FIRMANTE con cargo de la BD y vigencia de 8 h", { skip: sinPg }, async () => {
     const r = await e.login(ID.asistente);
     assert.equal(r.status, 200);
     assert.equal(r.claims.sub, ID.asistente.id);
     assert.equal(r.claims.tipo_usuario, "FIRMANTE");
-    assert.equal(r.claims.cargo_id, CARGO.ASISTENTE_UATH);
-    assert.equal(r.claims.es_admin, false);
-    assert.equal(r.claims.es_jefe, false);
-    assert.equal(r.claims.exp - r.claims.iat, 8 * 3600);
+    assert.match(r.claims.sid, /^[0-9a-f-]{36}$/);
+    sinPrivilegiosEnToken(r.claims);
+    vigencia8h(r.claims);
+    assert.equal(r.json.firmante.cargo_id, CARGO.ASISTENTE_UATH);
+    assert.equal(r.json.firmante.es_admin, false);
+    assert.equal(r.json.firmante.es_jefe, false);
     assert.equal(r.json.firmante.tipo_usuario, "FIRMANTE");
+    const ses = (await e.sql("SELECT tipo_usuario, firmante_id, expira_en - creada_en AS vigencia FROM core.sesion WHERE id = $1", [r.claims.sid])).rows[0];
+    assert.equal(ses.tipo_usuario, "FIRMANTE");
+    assert.equal(ses.firmante_id, ID.asistente.id);
+    assert.equal(ses.vigencia.hours, 8);
     assert.doesNotMatch(r.texto, /password_hash|\$2[aby]\$/, "la respuesta no expone hashes");
   });
 
   test("es_admin solo para el cargo ADMIN_CARGO_ID", { skip: sinPg }, async () => {
-    assert.equal((await e.login(ID.admin)).claims.es_admin, true);
-    assert.equal((await e.login(ID.responsable)).claims.es_admin, false);
+    assert.equal((await e.login(ID.admin)).json.firmante.es_admin, true);
+    assert.equal((await e.login(ID.responsable)).json.firmante.es_admin, false);
   });
 
   test("es_jefe refleja la jefatura (jefe o jefe superior) de alguna unidad", { skip: sinPg }, async () => {
-    assert.equal((await e.login(ID.director)).claims.es_jefe, true);
-    assert.equal((await e.login(ID.gerente)).claims.es_jefe, true); // jefe superior de LABORATORIO
-    assert.equal((await e.login(ID.auxiliar)).claims.es_jefe, false);
+    assert.equal((await e.login(ID.director)).json.firmante.es_jefe, true);
+    assert.equal((await e.login(ID.gerente)).json.firmante.es_jefe, true); // jefe superior de LABORATORIO
+    assert.equal((await e.login(ID.auxiliar)).json.firmante.es_jefe, false);
   });
 
   test("debe_cambiar_password se informa al cliente", { skip: sinPg }, async () => {
@@ -64,15 +78,17 @@ describe("02C.1 autenticación — regresión", () => {
   });
 
   // ── Login de servidores ──────────────────────────────────────────────
-  test("login de servidor válido: token SERVIDOR con servidor_id y unidad, sin cargo ni admin", { skip: sinPg }, async () => {
+  test("login de servidor válido: sesión SERVIDOR con servidor_id y unidad, sin cargo ni admin", { skip: sinPg }, async () => {
     const r = await e.login(ID.servidor1);
     assert.equal(r.status, 200);
     assert.equal(r.claims.tipo_usuario, "SERVIDOR");
     assert.equal(r.claims.servidor_id, ID.servidor1.servidorId);
-    assert.equal(r.claims.unidad_organica_id, UNIDAD.ENFERMERIA);
-    assert.equal(r.claims.es_admin, false);
-    assert.equal(r.claims.cargo_id, undefined);
-    assert.equal(r.claims.exp - r.claims.iat, 8 * 3600);
+    assert.match(r.claims.sid, /^[0-9a-f-]{36}$/);
+    sinPrivilegiosEnToken(r.claims);
+    vigencia8h(r.claims);
+    assert.equal(r.json.firmante.unidad_organica_id, UNIDAD.ENFERMERIA);
+    assert.equal(r.json.firmante.es_admin, false);
+    assert.equal(r.json.firmante.cargo_id, null);
   });
 
   test("cuenta de servidor inactiva: 403 y sin token", { skip: sinPg }, async () => {
@@ -156,7 +172,11 @@ describe("02C.1 autenticación — regresión", () => {
     const cambiar = (body) => e.pedir("PUT", "/api/auth/cambiar-password", { token, body });
     assert.equal((await cambiar({ passwordActual: "Incorrecta#1", passwordNueva: "NuevaFicticia#1" })).status, 401);
     assert.equal((await cambiar({ passwordActual: CLAVE, passwordNueva: "corta" })).status, 400);
-    assert.equal((await cambiar({ passwordActual: CLAVE, passwordNueva: "NuevaFicticia#1" })).status, 200);
+    const ok = await cambiar({ passwordActual: CLAVE, passwordNueva: "NuevaFicticia#1" });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.json.reautenticacion_requerida, true);
+    assert.equal(ok.json.token, undefined, "no se emite token nuevo (T8)");
+    assert.equal((await e.pedir("GET", RUTA_AUTENTICADA, { token })).status, 401, "la sesión actual queda revocada (T8)");
     assert.equal((await e.login(ID.auxiliar)).status, 401, "la clave anterior deja de valer");
     assert.equal((await e.login(ID.auxiliar, "NuevaFicticia#1")).status, 200);
     assert.equal((await e.login(ID.asistente)).status, 200, "otra cuenta no cambia");

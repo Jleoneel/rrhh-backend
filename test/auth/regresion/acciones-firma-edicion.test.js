@@ -237,6 +237,26 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     assert.equal(rTarde.json.codigo, "ACCION_NO_BORRADOR");
   });
 
+  // 01B.3 (D-05): la publicación revalida la sesión con la cuenta del firmante
+  // bloqueada; un logout (o revocación) confirmado mientras la firma está en
+  // curso impide publicar: 401, nada se registra y el documento se descarta.
+  test("01B.3: sesión cerrada mientras la firma está en curso → 401 SESION_REVOCADA; nada se registra ni queda publicado", { skip: sinPg }, async () => {
+    const id = await crear();
+    const antes = await estado(id);
+    const token = await e.sesion(ID.asistente);
+    await bloquearDuranteFirma();
+    const pFirma = pedir("POST", `/api/firmas/acciones/${id}/firmar`, token, { password: P12_CLAVE });
+    await esperarBloqueadas(ESPERA_DATOS_FIRMANTE);
+    assert.equal((await pedir("POST", "/api/auth/logout", token)).status, 204);
+    await barrera.query("ROLLBACK");
+    const r = await pFirma;
+    assert.equal(r.status, 401, r.texto);
+    assert.equal(r.json.codigo, "SESION_REVOCADA");
+    assert.deepEqual(await estado(id), antes, "nada se registra");
+    assert.equal(documentos(antes.fila.codigo_elaboracion).length, 0, "el documento no publicado se descartó");
+    assert.equal((await firmar("asistente", id)).status, 200, "otra sesión vigente firma con normalidad");
+  });
+
   test("B2-01: publicación en curso y edición en espera → la firma se publica; la edición ve EN_FIRMA (409 ACCION_NO_BORRADOR) y no cambia nada", { skip: sinPg }, async () => {
     const id = await crear();
     await barrera.query("BEGIN");

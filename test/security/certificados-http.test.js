@@ -4,8 +4,12 @@
 // Entorno aislado, SOLO con datos ficticios:
 // - UPLOADS_DIR es un directorio temporal nuevo (os.tmpdir()), con señuelos.
 // - JWT_SECRET aleatorio, generado aquí; tokens de prueba firmados aquí.
-// - DATABASE_URL apunta a un puerto cerrado de 127.0.0.1: ninguna prueba
-//   ejecuta consultas, y si alguna lo intentara fallaría sin tocar una BD real.
+// - DATABASE_URL: desde 01B.3 requireAuth valida la sesión en la BD, así que
+//   las pruebas que necesitan una sesión válida usan una base PostgreSQL
+//   EFÍMERA nueva (baseline + migraciones + fixtures ficticios) del ejecutor
+//   aislado, con sesiones creadas aquí para cuentas ficticias. Sin PG efímero,
+//   DATABASE_URL sigue apuntando a un puerto cerrado de 127.0.0.1 y esas
+//   pruebas se omiten con el motivo oficial; las de denegación no consultan.
 // - No se importa server.js: no arrancan cron, correo ni rutas /api.
 // - El .p12 se genera en memoria con node-forge (certificado autofirmado
 //   ficticio, sin valor legal).
@@ -37,6 +41,11 @@ process.env.PGPORT = "9";
 
 const UPLOADS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "sith-sec01-"));
 process.env.UPLOADS_DIR = UPLOADS_DIR;
+
+// 01B.3: base efímera (nunca la del .env) para las sesiones ficticias.
+const { sinPg, prepararBd, conectar } = await import("../support/bd.js");
+const bd = sinPg ? null : await prepararBd({ fixtures: true });
+if (bd) process.env.DATABASE_URL = bd.url;
 
 const { default: express } = await import("express");
 const { default: jwt } = await import("jsonwebtoken");
@@ -93,6 +102,21 @@ const tokens = {};
 function firmarToken(payload) {
   return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "5m" });
 }
+// Cuentas ficticias de db/fixtures/0001_ficticios.sql.
+const fid = (s) => `00000000-0000-4000-8000-${s.padStart(12, "0")}`;
+/** Crea una sesión ficticia en la base efímera y firma su token (01B.3). */
+async function sesionFicticia(c, tipo, cuenta, extra = {}) {
+  const columna = tipo === "FIRMANTE" ? "firmante_id" : "usuario_servidor_id";
+  const tabla = tipo === "FIRMANTE" ? "core.firmante" : "core.usuario_servidor";
+  const { rows } = await c.query(
+    `INSERT INTO core.sesion (tipo_usuario, ${columna}, version_cuenta, expira_en)
+     SELECT $1, id, version_sesion, now() + interval '5 minutes' FROM ${tabla} WHERE id = $2
+     RETURNING id`,
+    [tipo, cuenta],
+  );
+  if (rows.length !== 1) throw new Error(`cuenta ficticia ${cuenta} inexistente`);
+  return firmarToken({ sub: cuenta, tipo_usuario: tipo, sid: rows[0].id, ...extra });
+}
 
 // Petición HTTP cruda: sin normalizar la ruta (fetch/URL resolverían "..",
 // "%2e" y similares antes de enviar, y no probaríamos lo que llega al server).
@@ -135,23 +159,24 @@ before(async () => {
   escribir(`acciones/${CODIGO_ACCION}/anexos/información.pdf`, CONTENIDO_ACENTO);
   escribir(`acciones/${CODIGO_ACCION}/anexos/reporte.p12.pdf`, CONTENIDO_DOBLE_EXT);
 
-  // Payloads con la misma forma que emite auth.controller.js.
-  tokens.firmanteUath = firmarToken({
-    sub: ID_FIRMANTE, cargo_id: "00000000-0000-4000-8000-0000000000aa",
-    nombre: "UATH FICTICIO", es_admin: false, tipo_usuario: "FIRMANTE", es_jefe: false,
-  });
-  tokens.jefe = firmarToken({
-    sub: "00000000-0000-4000-8000-000000000002", cargo_id: "00000000-0000-4000-8000-0000000000bb",
-    nombre: "JEFE FICTICIO", es_admin: false, tipo_usuario: "FIRMANTE", es_jefe: true,
-  });
-  tokens.admin = firmarToken({
-    sub: "00000000-0000-4000-8000-000000000003", cargo_id: "00000000-0000-4000-8000-0000000000cc",
-    nombre: "ADMIN FICTICIO", es_admin: true, tipo_usuario: "FIRMANTE", es_jefe: false,
-  });
-  tokens.servidor = firmarToken({
-    sub: "00000000-0000-4000-8000-000000000004", servidor_id: "00000000-0000-4000-8000-000000000005",
-    nombre: "SERVIDOR FICTICIO", unidad_organica_id: null, es_admin: false, tipo_usuario: "SERVIDOR",
-  });
+  // Sin PG efímero: tokens bien firmados pero sin sesión (las pruebas de
+  // denegación no llegan a requireAuth; las legítimas se omiten).
+  const sinSesion = (tipo) => firmarToken({ sub: fid("f001"), tipo_usuario: tipo, sid: fid("ffff") });
+  if (bd) {
+    const c = await conectar(bd.nombre);
+    try {
+      const us = (await c.query("SELECT id FROM core.usuario_servidor WHERE servidor_id = $1", [fid("5001")])).rows[0];
+      tokens.firmanteUath = await sesionFicticia(c, "FIRMANTE", fid("f003"));
+      tokens.jefe = await sesionFicticia(c, "FIRMANTE", fid("f002"));
+      tokens.admin = await sesionFicticia(c, "FIRMANTE", fid("f001"));
+      tokens.servidor = await sesionFicticia(c, "SERVIDOR", us.id, { servidor_id: fid("5001") });
+    } finally {
+      await c.end();
+    }
+  } else {
+    tokens.firmanteUath = tokens.jefe = tokens.admin = sinSesion("FIRMANTE");
+    tokens.servidor = sinSesion("SERVIDOR");
+  }
   // El dueño del certificado tampoco lo puede descargar.
   tokens.duenio = tokens.firmanteUath;
 
@@ -166,6 +191,7 @@ before(async () => {
 after(async () => {
   await new Promise((r) => servidor.close(r));
   await pool.end().catch(() => {});
+  await bd?.eliminar();
   fs.rmSync(UPLOADS_DIR, { recursive: true, force: true });
 });
 
@@ -294,7 +320,7 @@ for (const [nombre, ruta] of [
 }
 
 // ---------- 6. Documentos legítimos: misma autorización que antes ----------
-test("legítimo: firmante descarga un anexo de acción", async () => {
+test("legítimo: firmante descarga un anexo de acción", { skip: sinPg }, async () => {
   const res = await pedir(`/uploads/acciones/${CODIGO_ACCION}/anexos/documento.pdf`, {
     token: tokens.firmanteUath,
   });
@@ -302,7 +328,7 @@ test("legítimo: firmante descarga un anexo de acción", async () => {
   assert.deepEqual(res.body, CONTENIDO_DOC);
 });
 
-test("legítimo: anexo de acción con ?token= (window.open del frontend)", async () => {
+test("legítimo: anexo de acción con ?token= (window.open del frontend)", { skip: sinPg }, async () => {
   const res = await pedir(
     `/uploads/acciones/${CODIGO_ACCION}/anexos/documento.pdf?token=${tokens.firmanteUath}`,
   );
@@ -310,7 +336,7 @@ test("legítimo: anexo de acción con ?token= (window.open del frontend)", async
   assert.deepEqual(res.body, CONTENIDO_DOC);
 });
 
-test("legítimo: servidor autenticado accede a ruta fuera de acciones (comportamiento previo)", async () => {
+test("legítimo: servidor autenticado accede a ruta fuera de acciones (comportamiento previo)", { skip: sinPg }, async () => {
   const res = await pedir("/uploads/vacaciones/solicitud_1/base/firmado.pdf", {
     token: tokens.servidor,
   });
@@ -318,7 +344,7 @@ test("legítimo: servidor autenticado accede a ruta fuera de acciones (comportam
   assert.deepEqual(res.body, CONTENIDO_VAC);
 });
 
-test('sin falso positivo: evidencia llamada "certificado_medico.pdf" sigue accesible', async () => {
+test('sin falso positivo: evidencia llamada "certificado_medico.pdf" sigue accesible', { skip: sinPg }, async () => {
   const res = await pedir(`/uploads/evidencias/${ID_FIRMANTE}/certificado_medico.pdf`, {
     token: tokens.servidor,
   });
@@ -330,7 +356,7 @@ for (const [nombre, ruta, contenido] of [
   ["nombre con tilde (UTF-8 codificado)", `/uploads/acciones/${CODIGO_ACCION}/anexos/informaci%C3%B3n.pdf`, CONTENIDO_ACENTO],
   ['doble extensión "reporte.p12.pdf"', `/uploads/acciones/${CODIGO_ACCION}/anexos/reporte.p12.pdf`, CONTENIDO_DOBLE_EXT],
 ]) {
-  test(`sin falso positivo: ${nombre} sigue accesible`, async () => {
+  test(`sin falso positivo: ${nombre} sigue accesible`, { skip: sinPg }, async () => {
     const res = await pedir(ruta, { token: tokens.firmanteUath });
     assert.equal(res.status, 200);
     assert.deepEqual(res.body, contenido);
