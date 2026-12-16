@@ -21,14 +21,21 @@ import {
   ejecutarAdministrativa,
   responderError,
 } from "../../shared/autorizacion/transaccionAdministrativa.js";
+import { requireCargo } from "../../shared/middleware/requireCargo.middleware.js";
+import { CARGO_IDS } from "../../shared/constants/cargos.js";
 
 // 01B.1 (SEC-02, D-02): asignar y corregir saldos queda reservado al
 // Administrador del Sistema y al Responsable UATH (cargo vigente en BD).
-// La CONSULTA (GET /saldos) no cambia en esta fase: depende de A-04/D-06.
+// 01B.4A (P4-01, ratificada): la CONSULTA de saldos ajenos (GET /saldos) es
+// de ADM, RESP y ASIS y equivalentes (cargo vigente; admin por bypass
+// explícito). Jefes, Gerente y demás firmantes, sin acceso (D-06); cada
+// persona consulta el suyo con /mi-saldo o /mi-saldo-firmante. La consulta
+// no concede administración: alta y corrección siguen en ADM y RESP.
+const requireConsultaSaldos = requireCargo([CARGO_IDS.ASISTENTE_UATH, CARGO_IDS.RESPONSABLE_UATH]);
 
 const router = Router();
 
-router.get("/saldos", requireAuth, requireFirmante, async (req, res) => {
+router.get("/saldos", requireAuth, requireConsultaSaldos, async (req, res) => {
   try {
     const { rows } = await pool.query(`
       SELECT * FROM (

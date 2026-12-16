@@ -1,10 +1,19 @@
 import { Router } from "express";
 import { pool } from "../../db.js";
 import { requireAuth, requireFirmante } from "../../shared/middleware/auth.middleware.js";
+import { perfilDeAlcance } from "../../shared/autorizacion/alcance.js";
 
 const router = Router();
 
 // GET /api/permisos/reporte
+// 01B.4A (D-06; P4-03; política de la planificación §2): ADM, RESP y ASIS →
+// global. El resto de firmantes ve la UNIÓN de lo que le corresponde:
+//   - propias (solicitudes de su propio servidor, por la cédula);
+//   - participación: las asignadas a él para responder (jefe_firmante_id);
+//   - jefe: además, las de sus unidades (ps.unidad_organica_id; P4-03).
+//   El Gerente (cargo atestado) NO suma unidades: «propias y en las que
+//   participa», aunque figure como jefe superior.
+// El MISMO predicado filtra el recuento, el resumen y la página (CA4-5).
 router.get("/reporte", requireAuth, requireFirmante, async (req, res) => {
   const {
     fecha,
@@ -24,6 +33,19 @@ router.get("/reporte", requireAuth, requireFirmante, async (req, res) => {
     let whereClause = "WHERE 1=1";
     const values = [];
     let i = 1;
+
+    const alcance = await perfilDeAlcance(pool, req.user);
+    if (!alcance.global) {
+      whereClause += ` AND (ps.servidor_id = ANY($${i}::uuid[]) OR ps.jefe_firmante_id = $${i + 1}`;
+      values.push(alcance.servidoresPropios, alcance.firmanteId);
+      i += 2;
+      if (!alcance.esGerente) {
+        whereClause += ` OR ps.unidad_organica_id = ANY($${i}::uuid[])`;
+        values.push(alcance.unidades);
+        i++;
+      }
+      whereClause += ")";
+    }
 
     if (!verTodos) {
       whereClause += ` AND ps.fecha = $${i}`;

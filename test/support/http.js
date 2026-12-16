@@ -32,10 +32,12 @@ export function peticion(port, { method = "GET", path, headers = {}, body } = {}
         const trozos = [];
         res.on("data", (c) => trozos.push(c));
         res.on("end", () => {
-          const texto = Buffer.concat(trozos).toString("utf8");
+          // `bytes`: el cuerpo sin decodificar (ZIP o PDF ficticios, 01B.4A B-01).
+          const bytes = Buffer.concat(trozos);
+          const texto = bytes.toString("utf8");
           let json;
           try { json = JSON.parse(texto); } catch { json = undefined; }
-          resolve({ status: res.statusCode, headers: res.headers, texto, json });
+          resolve({ status: res.statusCode, headers: res.headers, texto, json, bytes });
         });
       },
     );

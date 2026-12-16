@@ -238,8 +238,14 @@ describe("01B.4B — D-07: recursos y notificaciones", () => {
     assert.equal(new Set(textos).size, 1, "no revela si la acción existe");
   });
 
-  test("SEC-10: mismo acceso que la acción para firmantes y ADM (D-06 pendiente de 01B.4A: hoy cualquier firmante); acción inexistente → 404 también para ellos", { skip: sinPg }, async () => {
-    for (const k of ["admin", "asistente", "jefeArea", "gerente"]) {
+  // 01B.4A (D-06; Q-D2-1 y Q-D2-2, ratificadas): la regla común ya acota a
+  // jefes y Gerente (antes: «hoy cualquier firmante»). La acción del escenario
+  // es de DIRECCION y no tiene firmas: ADM y ASIS la ven (global); el jefe de
+  // LABORATORIO y el Gerente, que no participan, reciben la MISMA 404 que una
+  // acción inexistente, en las firmas y en la acción. Cobertura completa del
+  // alcance en regresion/alcance-acciones.
+  test("SEC-10: mismo acceso que la acción para firmantes y ADM (D-06, 01B.4A); acción fuera de alcance o inexistente → la misma 404", { skip: sinPg }, async () => {
+    for (const k of ["admin", "asistente"]) {
       for (const ruta of RUTAS_FIRMAS(ACCION.enFirmaServidor2)) {
         const r = await pedir("GET", ruta, t[k]);
         assert.equal(r.status, 200, `${k} ${ruta}`);
@@ -247,6 +253,15 @@ describe("01B.4B — D-07: recursos y notificaciones", () => {
         assert.equal(detalle.status, 200, `${k}: la acción también es accesible (misma regla)`);
       }
       for (const ruta of RUTAS_FIRMAS(UUID_AJENO)) assert.equal((await pedir("GET", ruta, t[k])).status, 404, `${k} ${ruta}`);
+    }
+    for (const k of ["jefeArea", "gerente"]) {
+      for (const ruta of RUTAS_FIRMAS(ACCION.enFirmaServidor2)) {
+        const r = await pedir("GET", ruta, t[k]);
+        const inexistente = await pedir("GET", ruta.replace(ACCION.enFirmaServidor2, UUID_AJENO), t[k]);
+        assert.equal(r.status, 404, `${k} ${ruta}`);
+        assert.deepEqual(r.json, inexistente.json, `${k} ${ruta}`);
+      }
+      assert.equal((await pedir("GET", `/api/acciones/${ACCION.enFirmaServidor2}`, t[k])).status, 404, `${k}: la acción tampoco (misma regla)`);
     }
     const r = await pedir("GET", `/api/firmas/acciones/${ACCION.enFirmaServidor2}`, t.asistente);
     assert.ok(Array.isArray(r.json.items), "contenido sin cambios para quien tiene acceso");

@@ -25,6 +25,8 @@ import {
   guardarPropuestaParcial,
   responderErrorAccion,
 } from "./autoriaAccion.js";
+import { ACCION_NO_ENCONTRADA, predicadoAlcanceAccion, puedeVerAccion } from "./alcanceAccion.js";
+import { perfilDeAlcance, parametros } from "../../shared/autorizacion/alcance.js";
 
 const router = Router();
 const CARGO_ASISTENTE_UATH = CARGO_IDS.ASISTENTE_UATH;
@@ -388,11 +390,16 @@ router.post(
 // las Acciones de Personal de TODO el hospital (cédulas, motivos, estado).
 // Ningún flujo de servidor usa esta ruta — "Mis Acciones de Personal" pasa
 // por /api/firmas/recepciones, que ya filtra por su propio servidor_id.
+// 01B.4A (D-06; Q-D2-1 y Q-D2-2, ratificadas): el listado aplica la MISMA
+// regla que el detalle y sus documentos (alcanceAccion.js): global para ADM,
+// RESP y ASIS; para el resto, propias, elaboradas, en las que participa (paso
+// vigente o firma histórica) y, para el jefe, las de sus unidades.
 router.get("/", requireAuth, requireFirmante, async (req, res) => {
   const { estado, tipo_accion, desde, hasta, cedula, fecha, busqueda } =
     req.query;
 
   try {
+    const alcance = await perfilDeAlcance(pool, req.user);
     let sql = `
         SELECT 
           ap.id, 
@@ -450,6 +457,7 @@ router.get("/", requireAuth, requireFirmante, async (req, res) => {
       values.push(fecha);
     }
 
+    sql += ` AND ${predicadoAlcanceAccion(alcance, req.user, parametros(values))}`;
     sql += ` ORDER BY ap.fecha_elaboracion DESC`;
 
     const { rows } = await pool.query(sql, values);
@@ -857,50 +865,21 @@ router.put("/:id/propuesta", requireAuth, requireCargo(CARGOS_EDICION), async (r
 // UATH/jefes (FIRMANTE) también, o el servidor dueño de esa Acción de
 // Personal — antes solo exigía estar logueado (requireAuth a secas), así
 // que cualquier empleado con usuario podía ver documentos ajenos. El
-// chequeo de es_admin va explícito y primero (no basta con que hoy el
-// admin también sea FIRMANTE: si esa relación cambia, este bypass no debe
-// depender de ella). Subir/eliminar ya estaban bien: requireCargo(
-// ASISTENTE_UATH) ya deja pasar admin igual de explícito.
+// chequeo de es_admin va explícito y primero (accesoGlobalUath). Subir/
+// eliminar ya estaban bien: requireCargo(ASISTENTE_UATH) ya deja pasar
+// admin igual de explícito.
 //
-// 01B.4B: la REGLA de acceso a una acción queda en `puedeVerAccion`, común a
-// este control y a `requireAccesoAccionRecurso` (firmas de la acción, SEC-10).
-// La restricción por unidad y participación (D-06) es de 01B.4A y se aplicará
-// aquí: mientras tanto cualquier FIRMANTE sigue viendo cualquier acción.
-// `accion` = fila con `servidor_id`, o null si aún no se ha consultado.
-export function puedeVerAccion(user, accion) {
-  if (user?.es_admin === true) return true;
-  if (user?.tipo_usuario === "FIRMANTE") return true;
-  return (
-    user?.tipo_usuario === "SERVIDOR" &&
-    accion != null &&
-    user.servidor_id === accion.servidor_id
-  );
-}
+// 01B.4A (D-06; Q-D2-1 y Q-D2-2, ratificadas por el PO el 2026-12-16): la
+// REGLA de acceso a una acción es `puedeVerAccion` (alcanceAccion.js), la
+// misma del listado y del tablero. Antes, cualquier FIRMANTE veía cualquier
+// acción.
 
+// 01B.4A (P4-05, ratificada): la acción y sus documentos (detalle, propuesta,
+// firma pendiente, PDF y anexos) responden igual que sus firmas (01B.4B):
+// acción ajena, inexistente o identificador inválido → la MISMA respuesta
+// 404, sin revelar si existe.
 export async function requireAccesoAccion(req, res, next) {
-  if (puedeVerAccion(req.user, null)) return next();
-
-  // Según la ruta donde se monte, el param llega como :accionId (rutas de
-  // anexos) o como :id (detalle, propuesta, firma-pendiente, PDF).
-  const accionId = req.params.accionId || req.params.id;
-  try {
-    const { rows } = await pool.query(
-      `SELECT servidor_id FROM core.accion_personal WHERE id = $1`,
-      [accionId],
-    );
-    if (!rows.length) {
-      return res.status(404).json({ message: "Acción no encontrada" });
-    }
-    if (puedeVerAccion(req.user, rows[0])) return next();
-    return res.status(403).json({
-      message: "No autorizado para ver los documentos de esta acción",
-    });
-  } catch (err) {
-    console.error("Error validando acceso a la acción:", err);
-    return res.status(500).json({
-      message: "Error validando acceso a la acción",
-    });
-  }
+  return requireAccesoAccionRecurso(req, res, next);
 }
 
 // 01B.4B (D-07, SEC-10; P4-05) — Acceso a un recurso subordinado de la acción
@@ -909,14 +888,9 @@ export async function requireAccesoAccion(req, res, next) {
 // inválido → la misma respuesta 404, sin revelar si existe.
 export async function requireAccesoAccionRecurso(req, res, next) {
   const accionId = req.params.accionId || req.params.id;
-  const noEncontrada = () => res.status(404).json({ message: "Acción no encontrada" });
-  if (!esUuid(accionId)) return noEncontrada();
+  if (!esUuid(accionId)) return res.status(404).json(ACCION_NO_ENCONTRADA);
   try {
-    const { rows } = await pool.query(
-      `SELECT servidor_id FROM core.accion_personal WHERE id = $1`,
-      [accionId],
-    );
-    if (!rows.length || !puedeVerAccion(req.user, rows[0])) return noEncontrada();
+    if (!(await puedeVerAccion(req.user, accionId))) return res.status(404).json(ACCION_NO_ENCONTRADA);
     return next();
   } catch (err) {
     console.error("Error validando acceso a la acción:", err);

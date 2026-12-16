@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { perfilDeAlcance } from "../../shared/autorizacion/alcance.js";
 import { pool } from "../../db.js";
 import bcrypt from "bcrypt";
 import {
@@ -31,6 +32,28 @@ function exigirActorUnidades(actor, jer) {
     throw new RespuestaControlada(403, "No autorizado para realizar esta operación");
   }
 }
+// 01B.4A — Traslados (A-05, ratificada por el PO el 2026-12-16): ADM, RESP,
+// ASIS y equivalentes trasladan servidores entre unidades orgánicas. Es el
+// MISMO conjunto de cargos que el alta de unidades (sin jefatura), así que la
+// búsqueda y el traslado comparten estas dos constantes y no pueden divergir.
+// No concede administración de cuentas (D-01/D-02) ni asignación de jefaturas
+// (D-03): el traslado no toca ninguna jefatura.
+const CARGOS_TRASLADO = [CARGO_IDS.ASISTENTE_UATH, CARGO_IDS.RESPONSABLE_UATH];
+const exigirActorTraslado = exigirActorUnidades;
+// Búsqueda de traslado: datos mínimos (A-05; cédula completa ratificada solo
+// para estos cargos). Máximo de resultados y longitud mínima del texto.
+export const BUSQUEDA_TRASLADO = Object.freeze({ MIN: 5, MAX_TEXTO: 100, LIMITE: 20 });
+// Q-D5-2 (ratificada por el PO, 2026-12-16) — Gestión de duplicados de
+// unidades: ADM, RESP, ASIS y equivalentes, en la consulta y en el descarte
+// (una sola constante para que no diverjan). Antes: consulta para cualquier
+// FIRMANTE y descarte sin el RESP.
+const CARGOS_DUPLICADOS = [CARGO_IDS.ASISTENTE_UATH, CARGO_IDS.RESPONSABLE_UATH];
+// Q-D1-1: códigos de la concurrencia optimista del traslado.
+export const CODIGO_TRASLADO = Object.freeze({
+  ORIGEN_REQUERIDO: "TRASLADO_ORIGEN_REQUERIDO",
+  DESACTUALIZADO: "TRASLADO_DESACTUALIZADO",
+});
+
 const puedeAsignarJefaturas = (actor, jer) => jer.esAdmin(actor.cargo_id) || jer.esResponsable(actor.cargo_id);
 const idsOpcionales = (...ids) => ids.filter((x) => x != null && x !== "");
 
@@ -39,9 +62,17 @@ const router = Router();
 // GET /api/permisos/jefes
 // Por defecto solo unidades activas — ?todas=true trae también las
 // desactivadas (para el toggle "Activas / Todas" de la pantalla).
+// 01B.4A (D-06; P4-02 y P4-03, ratificadas): consulta global del distributivo
+// para ADM, RESP, ASIS y el Gerente; un jefe ve SOLO sus unidades (jefe_id o
+// jefe_superior_id, sin subunidades); otros firmantes, ninguna.
 router.get("/jefes", requireAuth, requireFirmante, async (req, res) => {
   const incluirInactivas = req.query.todas === "true";
   try {
+    const alcance = await perfilDeAlcance(pool, req.user);
+    const restringido = !(alcance.global || alcance.esGerente);
+    const condiciones = [];
+    if (!incluirInactivas) condiciones.push("u.activo = true");
+    if (restringido) condiciones.push("u.id = ANY($1::uuid[])");
     const { rows } = await pool.query(`
       SELECT
         u.id, u.nombre AS unidad_organica, u.origen, u.activo,
@@ -53,9 +84,9 @@ router.get("/jefes", requireAuth, requireFirmante, async (req, res) => {
       LEFT JOIN core.unidad_organica up ON up.id = u.unidad_padre_id
       LEFT JOIN core.firmante f1 ON f1.id = u.jefe_id
       LEFT JOIN core.firmante f2 ON f2.id = u.jefe_superior_id
-      ${incluirInactivas ? "" : "WHERE u.activo = true"}
+      ${condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : ""}
       ORDER BY u.nombre ASC;
-    `);
+    `, restringido ? [alcance.unidades] : []);
     return res.json(rows);
   } catch (err) {
     console.error("Error obteniendo jefes:", err);
@@ -144,18 +175,85 @@ router.post(
   },
 );
 
+// POST /api/permisos/servidores/busqueda-traslado
+// 01B.4A (A-05) — Buscador del traslado en Gestión de Jefes. Sustituye, para
+// este fin, a la lista de CUENTAS de servidor (usuarios-servidor, D-02).
+// - Mismos cargos que el traslado (CARGOS_TRASLADO); el resto → 403.
+// - Texto (nombre o cédula) en el CUERPO, no en la URL: la cédula no queda en
+//   los registros de acceso de un proxy. No se registra en los logs propios.
+// - Solo servidores en servicio (no dados de baja) con asignación ACTIVA (sin
+//   ella el traslado no procede); con `unidad_destino`, se excluyen los que ya
+//   pertenecen a esa unidad. Máximo BUSQUEDA_TRASLADO.LIMITE resultados.
+// - Devuelve SOLO servidor_id, nombres, cédula (completa, ratificado por el
+//   PO para estos cargos) y la unidad actual. Nunca datos de la cuenta, correo,
+//   saldos, puesto, grado, RMU ni régimen.
+router.post(
+  "/servidores/busqueda-traslado",
+  requireAuth,
+  requireCargo(CARGOS_TRASLADO),
+  async (req, res) => {
+    const q = typeof req.body?.q === "string" ? req.body.q.trim() : "";
+    const destino = req.body?.unidad_destino ?? null;
+    if (q.length < BUSQUEDA_TRASLADO.MIN || q.length > BUSQUEDA_TRASLADO.MAX_TEXTO) {
+      return res.status(400).json({
+        message: `Escriba entre ${BUSQUEDA_TRASLADO.MIN} y ${BUSQUEDA_TRASLADO.MAX_TEXTO} caracteres del nombre o la cédula`,
+      });
+    }
+    if (destino !== null && !esUuid(String(destino))) {
+      return res.status(400).json({ message: "unidad_destino no es válida" });
+    }
+    // Comodines de LIKE escapados: el texto se busca literalmente.
+    const patron = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    try {
+      const { rows } = await pool.query(
+        `
+        SELECT sv.id AS servidor_id, sv.nombres, sv.numero_identificacion AS cedula,
+               u.id AS unidad_actual_id, u.nombre AS unidad_actual_nombre
+          FROM core.servidor sv
+          JOIN core.asignacion_puesto ap ON ap.servidor_id = sv.id AND ap.estado = 'ACTIVA'
+          JOIN core.puesto p ON p.id = ap.puesto_id
+          LEFT JOIN core.unidad_organica u ON u.id = p.unidad_organica_id
+         WHERE sv.activo = true
+           AND (sv.nombres ILIKE $1 ESCAPE '\\' OR sv.numero_identificacion LIKE $1 ESCAPE '\\')
+           AND ($2::uuid IS NULL OR p.unidad_organica_id IS DISTINCT FROM $2::uuid)
+         ORDER BY sv.nombres ASC, sv.id ASC
+         LIMIT $3;
+        `,
+        [patron, destino, BUSQUEDA_TRASLADO.LIMITE],
+      );
+      return res.json(rows);
+    } catch (err) {
+      // Sin el texto buscado ni la fila: solo el código del error.
+      console.error("Error en la búsqueda de traslado:", err?.code ?? "desconocido");
+      return res.status(500).json({ message: "Error en la búsqueda de traslado" });
+    }
+  },
+);
+
 // POST /api/permisos/unidades-organicas/:id/asignar-servidor
-// Traslada a un servidor YA EXISTENTE (de distributivo o manual) a una
-// unidad creada manualmente. Cierra su asignación activa anterior (si
-// tiene) y crea un puesto sintético (origen='MANUAL') + asignación nueva
-// en la unidad destino — igual patrón que POST /api/servidores/manual,
-// copiando denominación/escala/grado del puesto anterior para no pedirle
-// a Talento Humano que los reingrese (el cargo real de la persona no
-// cambia, solo la unidad a la que queda correctamente vinculada).
+// Traslada a un servidor YA EXISTENTE (de distributivo o manual) a otra
+// unidad. Cierra su asignación activa anterior y crea un puesto sintético
+// (origen='MANUAL') + asignación nueva en la unidad destino — igual patrón que
+// POST /api/servidores/manual, copiando denominación/escala/grado del puesto
+// anterior (el cargo real de la persona no cambia, solo la unidad).
+// 01B.4A (A-05): ADM, RESP, ASIS y equivalentes. Transacción administrativa
+// (actor bloqueado y revalidado, sesión verificada bajo bloqueo — 01B.3) y
+// orden de bloqueos firmante → sesión → servidor → unidad → asignación.
+// Sin cambios en las reglas de negocio; se añaden: unidad destino inactiva o
+// servidor dado de baja → 409 sin efectos; traslado concurrente del mismo
+// servidor → uno se aplica y el otro recibe 409 (nunca 500).
+// Q-D1-1 (ratificada por el PO, 2026-12-16) — Concurrencia OPTIMISTA: el
+// cliente envía `unidad_origen_id`, la unidad actual del servidor que vio al
+// elegirlo (la devuelve la búsqueda de traslado como `unidad_actual_id`). Es
+// obligatoria. Con el servidor y su asignación bloqueados, si la unidad de la
+// asignación ACTIVA ya no es esa, el traslado se rechaza con 409
+// TRASLADO_DESACTUALIZADO y sin efectos: nadie traslada sobre una situación
+// que no ha visto (dos traslados simultáneos con el mismo origen → se aplica
+// uno; el otro, 409, cualquiera que sea su destino).
 router.post(
   "/unidades-organicas/:id/asignar-servidor",
   requireAuth,
-  requireCargo([CARGO_IDS.ASISTENTE_UATH]),
+  requireCargo(CARGOS_TRASLADO),
   async (req, res) => {
     const { id: unidadOrganicaId } = req.params;
     const servidorId = req.body?.servidor_id || null;
@@ -163,108 +261,127 @@ router.post(
     if (!servidorId) {
       return res.status(400).json({ message: "El servidor es requerido" });
     }
+    // Antes, un identificador mal formado llegaba a PostgreSQL (error 500).
+    if (!esUuid(String(unidadOrganicaId))) {
+      return res.status(404).json({ message: "Unidad no encontrada" });
+    }
+    if (!esUuid(String(servidorId))) {
+      return res.status(404).json({ message: "Servidor no encontrado" });
+    }
+    const unidadOrigenId = req.body?.unidad_origen_id ?? null;
+    if (unidadOrigenId === null || !esUuid(String(unidadOrigenId))) {
+      return res.status(400).json({
+        message: "Falta la unidad de origen del servidor (unidad_origen_id); vuelva a buscarlo",
+        codigo: CODIGO_TRASLADO.ORIGEN_REQUERIDO,
+      });
+    }
 
-    const client = await pool.connect();
     try {
-      await client.query("BEGIN");
+      const resultado = await ejecutarAdministrativa(
+        req,
+        { autorizarActor: exigirActorTraslado },
+        async ({ client }) => {
+          const servidorR = await client.query(
+            `SELECT id, numero_identificacion, activo FROM core.servidor WHERE id = $1 FOR UPDATE`,
+            [servidorId],
+          );
+          if (!servidorR.rows.length) throw new RespuestaControlada(404, "Servidor no encontrado");
+          if (!servidorR.rows[0].activo) {
+            throw new RespuestaControlada(409, "El servidor está dado de baja; no se puede trasladar");
+          }
 
-      const unidadR = await client.query(
-        `SELECT id FROM core.unidad_organica WHERE id = $1`,
-        [unidadOrganicaId],
+          const unidadR = await client.query(
+            `SELECT id, activo FROM core.unidad_organica WHERE id = $1 FOR SHARE`,
+            [unidadOrganicaId],
+          );
+          if (!unidadR.rows.length) throw new RespuestaControlada(404, "Unidad no encontrada");
+          if (!unidadR.rows[0].activo) {
+            throw new RespuestaControlada(409, "La unidad de destino está desactivada; actívela antes de trasladar");
+          }
+
+          // Con el servidor bloqueado, ningún otro traslado suyo puede cerrar
+          // o crear asignaciones hasta el COMMIT: la asignación leída es la
+          // vigente.
+          const puestoActualR = await client.query(
+            `
+            SELECT ap.id AS asignacion_id, p.unidad_organica_id,
+                   p.regimen_laboral_id, p.denominacion_puesto_id,
+                   p.escala_ocupacional_id, p.grado, p.rmu_puesto,
+                   p.nivel_gestion_id
+            FROM core.asignacion_puesto ap
+            JOIN core.puesto p ON p.id = ap.puesto_id
+            WHERE ap.servidor_id = $1 AND ap.estado = 'ACTIVA'
+            LIMIT 1
+            FOR UPDATE OF ap;
+            `,
+            [servidorId],
+          );
+          if (!puestoActualR.rows.length) {
+            throw new RespuestaControlada(
+              400,
+              "Este servidor no tiene una asignación activa de la cual copiar su cargo. Use 'Registrar servidor manualmente' en su lugar.",
+            );
+          }
+          const puestoActual = puestoActualR.rows[0];
+
+          // Q-D1-1: la situación que vio quien traslada debe seguir vigente.
+          if (puestoActual.unidad_organica_id !== unidadOrigenId) {
+            throw new RespuestaControlada(
+              409,
+              "El servidor cambió de unidad desde que lo consultó; vuelva a buscarlo antes de trasladarlo",
+              { codigo: CODIGO_TRASLADO.DESACTUALIZADO },
+            );
+          }
+
+          if (puestoActual.unidad_organica_id === unidadOrganicaId) {
+            throw new RespuestaControlada(400, "El servidor ya pertenece a esta unidad");
+          }
+
+          // Cierra la asignación activa anterior — el servidor se MUEVE, no
+          // queda con dos asignaciones activas (hay un índice único parcial
+          // en la base que además lo impediría).
+          await client.query(
+            `UPDATE core.asignacion_puesto SET estado = 'CERRADA', fecha_fin = NOW() WHERE id = $1`,
+            [puestoActual.asignacion_id],
+          );
+
+          const partidaSintetica = `MANUAL-${servidorR.rows[0].numero_identificacion}-${Date.now()}`;
+
+          const puestoNuevoR = await client.query(
+            `
+            INSERT INTO core.puesto
+              (regimen_laboral_id, codigo_modalidad_laboral, partida_individual,
+               unidad_organica_id, denominacion_puesto_id, escala_ocupacional_id,
+               grado, rmu_puesto, nivel_gestion_id, origen)
+            VALUES ($1, 'MANUAL', $2, $3, $4, $5, $6, $7, $8, 'MANUAL')
+            RETURNING id;
+            `,
+            [
+              puestoActual.regimen_laboral_id,
+              partidaSintetica,
+              unidadOrganicaId,
+              puestoActual.denominacion_puesto_id,
+              puestoActual.escala_ocupacional_id,
+              puestoActual.grado,
+              puestoActual.rmu_puesto,
+              puestoActual.nivel_gestion_id,
+            ],
+          );
+
+          await client.query(
+            `INSERT INTO core.asignacion_puesto (puesto_id, servidor_id, fecha_inicio, estado) VALUES ($1, $2, CURRENT_DATE, 'ACTIVA')`,
+            [puestoNuevoR.rows[0].id, servidorId],
+          );
+          return { puesto_id: puestoNuevoR.rows[0].id };
+        },
       );
-      if (!unidadR.rows.length) {
-        await client.query("ROLLBACK");
-        return res.status(404).json({ message: "Unidad no encontrada" });
-      }
-
-      const servidorR = await client.query(
-        `SELECT id, numero_identificacion, nombres FROM core.servidor WHERE id = $1`,
-        [servidorId],
-      );
-      if (!servidorR.rows.length) {
-        await client.query("ROLLBACK");
-        return res.status(404).json({ message: "Servidor no encontrado" });
-      }
-
-      const puestoActualR = await client.query(
-        `
-        SELECT ap.id AS asignacion_id, p.unidad_organica_id,
-               p.regimen_laboral_id, p.denominacion_puesto_id,
-               p.escala_ocupacional_id, p.grado, p.rmu_puesto,
-               p.nivel_gestion_id
-        FROM core.asignacion_puesto ap
-        JOIN core.puesto p ON p.id = ap.puesto_id
-        WHERE ap.servidor_id = $1 AND ap.estado = 'ACTIVA'
-        LIMIT 1;
-        `,
-        [servidorId],
-      );
-      if (!puestoActualR.rows.length) {
-        await client.query("ROLLBACK");
-        return res.status(400).json({
-          message:
-            "Este servidor no tiene una asignación activa de la cual copiar su cargo. Use 'Registrar servidor manualmente' en su lugar.",
-        });
-      }
-      const puestoActual = puestoActualR.rows[0];
-
-      if (puestoActual.unidad_organica_id === unidadOrganicaId) {
-        await client.query("ROLLBACK");
-        return res.status(400).json({
-          message: "El servidor ya pertenece a esta unidad",
-        });
-      }
-
-      // Cierra la asignación activa anterior — el servidor se MUEVE, no
-      // queda con dos asignaciones activas (hay un índice único parcial
-      // en la base que además lo impediría).
-      await client.query(
-        `UPDATE core.asignacion_puesto SET estado = 'CERRADA', fecha_fin = NOW() WHERE id = $1`,
-        [puestoActual.asignacion_id],
-      );
-
-      const partidaSintetica = `MANUAL-${servidorR.rows[0].numero_identificacion}-${Date.now()}`;
-
-      const puestoNuevoR = await client.query(
-        `
-        INSERT INTO core.puesto
-          (regimen_laboral_id, codigo_modalidad_laboral, partida_individual,
-           unidad_organica_id, denominacion_puesto_id, escala_ocupacional_id,
-           grado, rmu_puesto, nivel_gestion_id, origen)
-        VALUES ($1, 'MANUAL', $2, $3, $4, $5, $6, $7, $8, 'MANUAL')
-        RETURNING id;
-        `,
-        [
-          puestoActual.regimen_laboral_id,
-          partidaSintetica,
-          unidadOrganicaId,
-          puestoActual.denominacion_puesto_id,
-          puestoActual.escala_ocupacional_id,
-          puestoActual.grado,
-          puestoActual.rmu_puesto,
-          puestoActual.nivel_gestion_id,
-        ],
-      );
-
-      await client.query(
-        `INSERT INTO core.asignacion_puesto (puesto_id, servidor_id, fecha_inicio, estado) VALUES ($1, $2, CURRENT_DATE, 'ACTIVA')`,
-        [puestoNuevoR.rows[0].id, servidorId],
-      );
-
-      await client.query("COMMIT");
       return res.status(201).json({
         message: "Servidor trasladado correctamente a la nueva unidad",
         servidor_id: servidorId,
-        puesto_id: puestoNuevoR.rows[0].id,
+        puesto_id: resultado.puesto_id,
       });
     } catch (err) {
-      console.error("Error trasladando al servidor:", err);
-      await client.query("ROLLBACK");
-      return res
-        .status(500)
-        .json({ message: "Error trasladando al servidor" });
-    } finally {
-      client.release();
+      return responderError(res, err, "el traslado del servidor");
     }
   },
 );
@@ -281,7 +398,18 @@ router.get(
   requireFirmante,
   async (req, res) => {
     const { id } = req.params;
+    // 01B.4A (D-06; P4-02, P4-03, P4-05): ADM, RESP, ASIS y Gerente, cualquier
+    // unidad; un jefe, solo las suyas; unidad ajena, inexistente o id
+    // inválido → la misma respuesta 404 (sin revelar si existe).
+    const noEncontrada = () => res.status(404).json({ message: "Unidad no encontrada" });
+    if (!esUuid(String(id))) return noEncontrada();
     try {
+      const alcance = await perfilDeAlcance(pool, req.user);
+      const visible = await pool.query(
+        `SELECT 1 FROM core.unidad_organica WHERE id = $1 AND ($2::boolean OR id = ANY($3::uuid[]))`,
+        [id, alcance.global || alcance.esGerente, alcance.unidades],
+      );
+      if (!visible.rows.length) return noEncontrada();
       const { rows } = await pool.query(
         `
         SELECT
@@ -575,7 +703,7 @@ router.post(
 router.get(
   "/unidades-posibles-duplicados",
   requireAuth,
-  requireFirmante,
+  requireCargo(CARGOS_DUPLICADOS),
   async (req, res) => {
     try {
       const { rows } = await pool.query(`
@@ -610,7 +738,7 @@ router.get(
 router.post(
   "/unidades-posibles-duplicados/descartar",
   requireAuth,
-  requireCargo([CARGO_IDS.ASISTENTE_UATH]),
+  requireCargo(CARGOS_DUPLICADOS),
   async (req, res) => {
     const unidadManualId = req.body?.unidad_manual_id || null;
     const unidadExcelId = req.body?.unidad_excel_id || null;

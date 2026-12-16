@@ -1,14 +1,11 @@
 import { Router } from "express";
+import { accesoGlobalUath, perfilDeAlcance } from "../../shared/autorizacion/alcance.js";
 import { pool } from "../../db.js";
 import {
   requireAuth,
   requireFirmante,
   requireServidor,
 } from "../../shared/middleware/auth.middleware.js";
-import {
-  CARGO_IDS,
-  cargoPuedeActuarComo,
-} from "../../shared/constants/cargos.js";
 
 const router = Router();
 
@@ -27,12 +24,18 @@ const TOPE_DIAS_ANUAL_DEFAULT = 30;
 // entrar aquí. RESPONSABLE_UATH se chequea aparte (explícito, no por la
 // lista de equivalentes de ASISTENTE_UATH) porque esa lista es compartida
 // con otros módulos del sistema donde Responsable NO debe heredar acceso.
-function tieneAccesoTotal(req) {
-  return (
-    req.user?.es_admin === true ||
-    cargoPuedeActuarComo(req.user?.cargo_id, CARGO_IDS.ASISTENTE_UATH) ||
-    req.user?.cargo_id === CARGO_IDS.RESPONSABLE_UATH
-  );
+//
+// 01B.4A: la regla vive en alcance.js (accesoGlobalUath), sin copias locales.
+const tieneAccesoTotal = (req) => accesoGlobalUath(req.user);
+
+// 01B.4A (D-06, §2.1 de la matriz): LECTURA global del cronograma para ADM,
+// RESP, ASIS y el GERENTE (cargo atestado, alcance.js). Solo lectura: la
+// escritura sigue en puedeGestionarServidor (el Gerente escribe únicamente
+// como jefe de sus unidades), y el cronograma global NO concede PDF,
+// expedientes ni anexos de solicitudes ajenas (esos controles no cambian).
+async function lecturaGlobal(req) {
+  const alcance = await perfilDeAlcance(pool, req.user);
+  return alcance.global || alcance.esGerente;
 }
 
 function diasEntre(fechaDesde, fechaHasta) {
@@ -85,9 +88,8 @@ async function obtenerTopeDiasAnual(servidorId) {
 // los placeholders numerados desde `desde` — reutilizado tanto por el
 // listado principal como por el COUNT de la paginación, que no comparten
 // el mismo set de parámetros (el COUNT no necesita el año).
-function construirFiltros(req, desde) {
+function construirFiltros(req, desde, accesoTotal) {
   const { unidad_organica_id, search } = req.query;
-  const accesoTotal = tieneAccesoTotal(req);
   const values = [];
   let i = desde;
   let sql = "";
@@ -135,7 +137,8 @@ router.get("/", requireAuth, requireFirmante, async (req, res) => {
         : "";
 
   try {
-    const countFiltros = construirFiltros(req, 2);
+    const accesoLectura = await lecturaGlobal(req);
+    const countFiltros = construirFiltros(req, 2, accesoLectura);
     const countR = await pool.query(
       `
       SELECT COUNT(*) AS total
@@ -161,7 +164,7 @@ router.get("/", requireAuth, requireFirmante, async (req, res) => {
     // actual) para las tarjetas de resumen — mismo criterio que ya usa
     // reporte.routes.js para no mostrar un resumen que cambie según la
     // página en la que esté parado quien consulta.
-    const resumenFiltros = construirFiltros(req, 2);
+    const resumenFiltros = construirFiltros(req, 2, accesoLectura);
     const resumenR = await pool.query(
       `
       SELECT
@@ -186,7 +189,7 @@ router.get("/", requireAuth, requireFirmante, async (req, res) => {
     const conVacaciones = resumenR.rows[0].con_vacaciones;
     const enTope = resumenR.rows[0].en_tope;
 
-    const listaFiltros = construirFiltros(req, 2);
+    const listaFiltros = construirFiltros(req, 2, accesoLectura);
     const { rows } = await pool.query(
       `
       SELECT
@@ -240,7 +243,7 @@ router.get("/exportar", requireAuth, requireFirmante, async (req, res) => {
   const anio = parseInt(req.query.anio) || new Date().getFullYear();
   const { unidad_organica_id, search } = req.query;
   try {
-    const accesoTotal = tieneAccesoTotal(req);
+    const accesoTotal = await lecturaGlobal(req);
     const values = [anio];
     let i = 2;
     let filtros = "";
@@ -322,7 +325,7 @@ router.get(
   async (req, res) => {
     const anio = parseInt(req.query.anio) || new Date().getFullYear();
     try {
-      const accesoTotal = tieneAccesoTotal(req);
+      const accesoTotal = await lecturaGlobal(req);
       const values = [anio];
       let scoping = "";
       if (!accesoTotal) {
@@ -404,7 +407,8 @@ router.get(
     const { servidorId } = req.params;
     const anio = parseInt(req.query.anio) || new Date().getFullYear();
     try {
-      if (!(await puedeGestionarServidor(req, servidorId))) {
+      // Lectura: global para ADM, RESP, ASIS y Gerente; jefe, sus unidades.
+      if (!(await lecturaGlobal(req)) && !(await puedeGestionarServidor(req, servidorId))) {
         return res.status(403).json({
           message: "No autorizado para ver el cronograma de este servidor",
         });

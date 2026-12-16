@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { perfilDeAlcance, parametros } from "../../../shared/autorizacion/alcance.js";
+import { predicadoDocumentalVacacion } from "./accesoVacacion.js";
 import fs from "fs";
 import path from "path";
 import archiver from "archiver";
@@ -8,7 +10,6 @@ import { notifyCargoId } from "../../../shared/utils/sseManager.js";
 import { enviarCorreo, formatearFecha } from "../../../shared/utils/email.service.js";
 import { reingresarSaldoSiYaDescontado } from "../../../shared/utils/saldoVacaciones.js";
 import { generarPdfVacacionBuffer } from "./vacacionesPdf.controller.js";
-import { CARGO_IDS, cargoPuedeActuarComo } from "../../../shared/constants/cargos.js";
 import { registrarAuditoria } from "../../../shared/utils/auditoria.service.js";
 import { ACCION_AUDITORIA } from "../../../shared/constants/auditoria.js";
 import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../../shared/autorizacion/sesiones.js";
@@ -22,20 +23,33 @@ const router = Router();
 // filtraba por nadie ("para todos" literal en el comentario del Sidebar),
 // así que cualquier firmante podía ver y bajar las vacaciones de cualquier
 // servidor del hospital con solo entrar a esta pantalla.
-function tieneAccesoTotal(req) {
-  return (
-    req.user?.es_admin === true ||
-    cargoPuedeActuarComo(req.user?.cargo_id, CARGO_IDS.ASISTENTE_UATH) ||
-    req.user?.cargo_id === CARGO_IDS.RESPONSABLE_UATH
-  );
-}
+//
+// 01B.4A (D-06; P4-03, ratificadas): el alcance sale de alcance.js (cargo y
+// jefatura VIGENTES de la BD):
+//   - ADM, RESP y ASIS y equivalentes: global;
+//   - Gerente: SOLO solicitudes propias y aquellas en las que participa en el
+//     flujo (jefe_firmante_id, gerente_id o uath_id); sin consulta global ni
+//     por unidades aunque figure como jefe superior;
+//   - jefe y demás firmantes: propias, participación y, si es jefe, las de
+//     sus unidades (P4-03: jefe_id o jefe_superior_id, sin subunidades).
+// La unidad de una solicitud es la de la asignación ACTIVA del servidor (la
+// única relación que existe; misma regla que antes).
+//
+// B-01 (política documental ratificada por el PO el 2026-12-16): ese alcance
+// es OPERATIVO (qué solicitudes se listan y cuentan). El alcance DOCUMENTAL
+// (PDF y archivos firmados) es otro: global, propia o participación, nunca
+// por unidad (`predicadoDocumentalVacacion`, accesoVacacion.js). Por eso:
+//   - cada fila del reporte lleva `documento_disponible` y solo trae la ruta
+//     del archivo firmado si ese acceso existe;
+//   - el ZIP incluye solo las solicitudes filtradas CON acceso documental,
+//     las mismas cuya descarga individual responde 200.
 
 // El mismo WHERE del reporte (filtros de fecha de solicitud/estado/unidad/
 // búsqueda + el scoping por unidad de quien consulta), extraído para que lo
-// use también el ZIP masivo de PDFs sin duplicar esta lógica — ambos deben
-// filtrar exactamente igual, para que "descargar todos los PDF" baje los
-// mismos que se ven en pantalla (ni más, ni menos).
-function construirFiltrosReporteVacaciones(query, req) {
+// use también el ZIP masivo de PDFs sin duplicar esta lógica. El ZIP le añade
+// el predicado documental (B-01): baja los documentos de las filas en pantalla
+// marcadas con `documento_disponible`, ni más ni menos.
+function construirFiltrosReporteVacaciones(query, alcance) {
   const { fecha, fecha_desde, fecha_hasta, estado, unidad_organica_id, search, todos } = query;
   const verDia = todos === "false" || todos === "0";
 
@@ -43,10 +57,17 @@ function construirFiltrosReporteVacaciones(query, req) {
   const values = [];
   let i = 1;
 
-  if (!tieneAccesoTotal(req)) {
-    where += ` AND (u.jefe_id = $${i} OR u.jefe_superior_id = $${i})`;
-    values.push(req.user.firmante_id);
-    i++;
+  if (!alcance.global) {
+    where += ` AND (vs.servidor_id = ANY($${i}::uuid[])
+                    OR vs.jefe_firmante_id = $${i + 1} OR vs.gerente_id = $${i + 1} OR vs.uath_id = $${i + 1}`;
+    values.push(alcance.servidoresPropios, alcance.firmanteId);
+    i += 2;
+    if (!alcance.esGerente) {
+      where += ` OR u.id = ANY($${i}::uuid[])`;
+      values.push(alcance.unidades);
+      i++;
+    }
+    where += ")";
   }
   if (verDia) {
     const hoy = new Date().toISOString().split("T")[0];
@@ -152,8 +173,8 @@ router.get("/reporte-vacaciones", requireAuth, requireFirmante, async (req, res)
   const offset = (parseInt(page) - 1) * parseInt(limit);
 
   try {
-    const { where, values } = construirFiltrosReporteVacaciones(req.query, req);
-    let i = values.length + 1;
+    const alcance = await perfilDeAlcance(pool, req.user);
+    const { where, values } = construirFiltrosReporteVacaciones(req.query, alcance);
 
     const countResult = await pool.query(
       `
@@ -189,9 +210,18 @@ router.get("/reporte-vacaciones", requireAuth, requireFirmante, async (req, res)
       resumen[r.grupo] = parseInt(r.n);
     }
 
+    // B-01: la marca documental y la ruta del archivo firmado salen del mismo
+    // predicado que las descargas individuales y el ZIP.
+    const valoresFilas = [...values];
+    const p = parametros(valoresFilas);
+    const documental = predicadoDocumentalVacacion(alcance, p);
+    const limite = p(parseInt(limit));
+    const desplazamiento = p(offset);
     const { rows } = await pool.query(`
       SELECT
-        vs.id, vs.tipo, vs.dias_solicitados, vs.estado, vs.archivo_uath,
+        vs.id, vs.tipo, vs.dias_solicitados, vs.estado,
+        (${documental}) AS documento_disponible,
+        CASE WHEN ${documental} THEN vs.archivo_uath END AS archivo_uath,
         TO_CHAR(vs.fecha_solicitud, 'YYYY-MM-DD') AS fecha_solicitud,
         TO_CHAR(vs.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio,
         TO_CHAR(vs.fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
@@ -199,7 +229,6 @@ router.get("/reporte-vacaciones", requireAuth, requireFirmante, async (req, res)
         sv.numero_identificacion AS cedula,
         u.nombre AS unidad_organica,
         fj.nombre AS jefe_nombre,
-        vs.archivo_uath,
         COALESCE(vs.observacion_jefe, vs.observacion_gerente, vs.observacion_uath) AS observacion
       FROM core.vacacion_solicitud vs
       JOIN core.servidor sv ON sv.id = vs.servidor_id
@@ -209,8 +238,8 @@ router.get("/reporte-vacaciones", requireAuth, requireFirmante, async (req, res)
       LEFT JOIN core.firmante fj ON fj.id = vs.jefe_firmante_id
       ${where}
       ORDER BY vs.created_at DESC
-      LIMIT $${i} OFFSET $${i + 1}
-    `, [...values, parseInt(limit), offset]);
+      LIMIT ${limite} OFFSET ${desplazamiento}
+    `, valoresFilas);
 
     return res.json({
       data: rows,
@@ -230,7 +259,8 @@ router.get("/reporte-vacaciones", requireAuth, requireFirmante, async (req, res)
 //
 // Descarga de una sola vez, en un .zip, el PDF de cada solicitud que
 // cumple los MISMOS filtros que el reporte en pantalla (sin paginar, igual
-// que "Exportar Excel") — evita que el navegador tenga que disparar un
+// que "Exportar Excel") Y a cuyo documento tiene acceso quien la pide
+// (B-01: predicado documental común con la descarga individual) — evita que el navegador tenga que disparar un
 // request por fila. Si el filtro dice "todos los estados", el zip trae
 // TODOS los estados, incluido NEGADO (a diferencia del botón individual
 // por fila, que no ofrece PDF para NEGADO): por cada solicitud se arma el
@@ -240,7 +270,9 @@ router.get("/reporte-vacaciones", requireAuth, requireFirmante, async (req, res)
 // del botón individual.
 router.get("/reporte-vacaciones/zip", requireAuth, requireFirmante, async (req, res) => {
   try {
-    const { where, values } = construirFiltrosReporteVacaciones(req.query, req);
+    const alcance = await perfilDeAlcance(pool, req.user);
+    const { where, values } = construirFiltrosReporteVacaciones(req.query, alcance);
+    const documental = predicadoDocumentalVacacion(alcance, parametros(values));
 
     const { rows } = await pool.query(
       `
@@ -254,7 +286,7 @@ router.get("/reporte-vacaciones/zip", requireAuth, requireFirmante, async (req, 
       LEFT JOIN core.asignacion_puesto ap ON ap.servidor_id = sv.id AND ap.estado = 'ACTIVA'
       LEFT JOIN core.puesto p ON p.id = ap.puesto_id
       LEFT JOIN core.unidad_organica u ON u.id = p.unidad_organica_id
-      ${where}
+      ${where} AND ${documental}
       ORDER BY vs.created_at DESC
       `,
       values,
@@ -262,7 +294,7 @@ router.get("/reporte-vacaciones/zip", requireAuth, requireFirmante, async (req, 
 
     if (!rows.length) {
       return res.status(404).json({
-        message: "No hay solicitudes para los filtros aplicados",
+        message: "No hay documentos disponibles para los filtros aplicados",
       });
     }
 

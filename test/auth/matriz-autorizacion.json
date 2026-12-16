@@ -215,26 +215,30 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "Lista TODAS las acciones (sin alcance por unidad)",
-    "clasificacion": "actual",
+    "acceso_actual": "FIRMANTE; el contenido se acota con alcanceAccion.js (cargo y jefatura de la BD)",
+    "control_objeto_estado": "Listado con el MISMO predicado que el detalle (CA4-5), combinado con los filtros. Regla común alcanceAccion.js (la misma del listado, el detalle, sus documentos, las firmas y el tablero): global ADM, RESP y ASIS; para el resto, propias (cédula), elaboradas (autoría D-04), firmante histórico, titular del cargo del paso VIGENTE (Q-D2-2) y, solo para el jefe, las de sus unidades (P4-03) por la unidad del PUESTO de la acción o la de su PROPUESTA, nunca la asignación actual (Q-D2-1); el Gerente no suma unidades",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS: global (P4-01). JEFE: acciones de sus unidades o en las que participa. GER: participación + propias. SRV: no aplica (usa sus rutas propias).",
+    "pruebas": [
+      "regresion/alcance-acciones"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Jefes y Gerente dejan de ver el listado completo del hospital.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y firmantes dejan de ver el listado completo del hospital.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:390"
+    "fuente": "src/modules/acciones/acciones.routes.js:390",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -243,28 +247,32 @@
       "requireAuth",
       "requireAccesoAccion"
     ],
-    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
-    "control_objeto_estado": "requireAccesoAccion: admin (claim) / cualquier FIRMANTE / SERVIDOR dueño (BD)",
+    "acceso_actual": "ADM, RESP y ASIS global; resto de FIRMANTES según alcanceAccion.js; SERVIDOR solo sus acciones",
+    "control_objeto_estado": "requireAccesoAccion → requireAccesoAccionRecurso → puedeVerAccion. Regla común alcanceAccion.js (la misma del listado, el detalle, sus documentos, las firmas y el tablero): global ADM, RESP y ASIS; para el resto, propias (cédula), elaboradas (autoría D-04), firmante histórico, titular del cargo del paso VIGENTE (Q-D2-2) y, solo para el jefe, las de sus unidades (P4-03) por la unidad del PUESTO de la acción o la de su PROPUESTA, nunca la asignación actual (Q-D2-1); el Gerente no suma unidades. Fuera de alcance, inexistente o id inválido → 404 uniforme (P4-05)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
     "pruebas": [
-      "regresion/autorizacion"
+      "regresion/autorizacion",
+      "regresion/alcance-informacion",
+      "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS; JEFE si la acción es de su unidad o participa en su firma; GER si participa o es propia; SRV solo la propia.",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Jefes y Gerente pierden acceso a acciones ajenas a sus unidades o participación.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y firmantes dejan de ver acciones ajenas a su alcance (404 uniforme, P4-05); el titular de un paso posterior al vigente ya no las ve hasta que su paso sea el vigente. Servidores: lo ajeno 403 → 404.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:467"
+    "fuente": "src/modules/acciones/acciones.routes.js:467",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "DELETE",
@@ -331,26 +339,31 @@
       "requireAuth",
       "requireAccesoAccion"
     ],
-    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
-    "control_objeto_estado": "requireAccesoAccion",
-    "clasificacion": "actual",
+    "acceso_actual": "ADM, RESP y ASIS global; resto de FIRMANTES según alcanceAccion.js; SERVIDOR solo sus acciones",
+    "control_objeto_estado": "requireAccesoAccion → requireAccesoAccionRecurso → puedeVerAccion. Regla común alcanceAccion.js (la misma del listado, el detalle, sus documentos, las firmas y el tablero): global ADM, RESP y ASIS; para el resto, propias (cédula), elaboradas (autoría D-04), firmante histórico, titular del cargo del paso VIGENTE (Q-D2-2) y, solo para el jefe, las de sus unidades (P4-03) por la unidad del PUESTO de la acción o la de su PROPUESTA, nunca la asignación actual (Q-D2-1); el Gerente no suma unidades. Fuera de alcance, inexistente o id inválido → 404 uniforme (P4-05)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "pruebas": [
+      "regresion/alcance-informacion",
+      "regresion/alcance-acciones"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y firmantes dejan de ver acciones ajenas a su alcance (404 uniforme, P4-05); el titular de un paso posterior al vigente ya no las ve hasta que su paso sea el vigente. Servidores: lo ajeno 403 → 404.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:776"
+    "fuente": "src/modules/acciones/acciones.routes.js:776",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -359,8 +372,8 @@
       "requireAuth",
       "requireAccesoAccion"
     ],
-    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
-    "control_objeto_estado": "requireAccesoAccion",
+    "acceso_actual": "ADM, RESP y ASIS global; resto de FIRMANTES según alcanceAccion.js; SERVIDOR solo sus acciones",
+    "control_objeto_estado": "requireAccesoAccion → requireAccesoAccionRecurso → puedeVerAccion. Regla común alcanceAccion.js (la misma del listado, el detalle, sus documentos, las firmas y el tablero): global ADM, RESP y ASIS; para el resto, propias (cédula), elaboradas (autoría D-04), firmante histórico, titular del cargo del paso VIGENTE (Q-D2-2) y, solo para el jefe, las de sus unidades (P4-03) por la unidad del PUESTO de la acción o la de su PROPUESTA, nunca la asignación actual (Q-D2-1); el Gerente no suma unidades. Fuera de alcance, inexistente o id inválido → 404 uniforme (P4-05)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -368,20 +381,24 @@
     ],
     "pruebas": [
       "regresion/autorizacion",
-      "regresion/acciones-integridad"
+      "regresion/acciones-integridad",
+      "regresion/alcance-informacion",
+      "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y firmantes dejan de ver acciones ajenas a su alcance (404 uniforme, P4-05); el titular de un paso posterior al vigente ya no las ve hasta que su paso sea el vigente. Servidores: lo ajeno 403 → 404.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:805"
+    "fuente": "src/modules/acciones/acciones.routes.js:805",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "PUT",
@@ -423,26 +440,31 @@
       "requireAuth",
       "requireAccesoAccion"
     ],
-    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
-    "control_objeto_estado": "requireAccesoAccion",
-    "clasificacion": "actual",
+    "acceso_actual": "ADM, RESP y ASIS global; resto de FIRMANTES según alcanceAccion.js; SERVIDOR solo sus acciones",
+    "control_objeto_estado": "requireAccesoAccion → requireAccesoAccionRecurso → puedeVerAccion. Regla común alcanceAccion.js (la misma del listado, el detalle, sus documentos, las firmas y el tablero): global ADM, RESP y ASIS; para el resto, propias (cédula), elaboradas (autoría D-04), firmante histórico, titular del cargo del paso VIGENTE (Q-D2-2) y, solo para el jefe, las de sus unidades (P4-03) por la unidad del PUESTO de la acción o la de su PROPUESTA, nunca la asignación actual (Q-D2-1); el Gerente no suma unidades. Fuera de alcance, inexistente o id inválido → 404 uniforme (P4-05)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "pruebas": [
+      "regresion/alcance-informacion",
+      "regresion/alcance-acciones"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y firmantes dejan de ver acciones ajenas a su alcance (404 uniforme, P4-05); el titular de un paso posterior al vigente ya no las ve hasta que su paso sea el vigente. Servidores: lo ajeno 403 → 404.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:893"
+    "fuente": "src/modules/acciones/acciones.routes.js:893",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "POST",
@@ -480,26 +502,31 @@
       "requireAuth",
       "requireAccesoAccion"
     ],
-    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
-    "control_objeto_estado": "requireAccesoAccion",
-    "clasificacion": "actual",
+    "acceso_actual": "ADM, RESP y ASIS global; resto de FIRMANTES según alcanceAccion.js; SERVIDOR solo sus acciones",
+    "control_objeto_estado": "requireAccesoAccion → requireAccesoAccionRecurso → puedeVerAccion. Regla común alcanceAccion.js (la misma del listado, el detalle, sus documentos, las firmas y el tablero): global ADM, RESP y ASIS; para el resto, propias (cédula), elaboradas (autoría D-04), firmante histórico, titular del cargo del paso VIGENTE (Q-D2-2) y, solo para el jefe, las de sus unidades (P4-03) por la unidad del PUESTO de la acción o la de su PROPUESTA, nunca la asignación actual (Q-D2-1); el Gerente no suma unidades. Fuera de alcance, inexistente o id inválido → 404 uniforme (P4-05)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "pruebas": [
+      "regresion/alcance-informacion",
+      "regresion/alcance-acciones"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y firmantes dejan de ver acciones ajenas a su alcance (404 uniforme, P4-05); el titular de un paso posterior al vigente ya no las ve hasta que su paso sea el vigente. Servidores: lo ajeno 403 → 404.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/acciones.routes.js:910"
+    "fuente": "src/modules/acciones/acciones.routes.js:910",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "DELETE",
@@ -567,26 +594,30 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "Cualquier servidor por cédula (sin alcance)",
-    "clasificacion": "actual",
+    "acceso_actual": "Cualquier FIRMANTE; servidor acotado con alcance.js",
+    "control_objeto_estado": "Global ADM, RESP, ASIS y Gerente atestado; jefe, solo sus unidades (P4-03); FIRM sin jefatura, nada (unidad de la asignación ACTIVA); fuera de alcance o inexistente → 404 uniforme",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS, GER (consulta global del distributivo); JEFE solo servidores de sus unidades.",
+    "pruebas": [
+      "regresion/alcance-informacion"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "P4-02/P4-03/P4-05 (ratificadas).",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Jefes pierden la consulta de servidores de otras unidades.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Un jefe deja de consultar la situación de servidores de unidades ajenas.",
     "aclaracion": "A-06",
-    "fuente": "src/modules/servidores/servidores.routes.js:20"
+    "fuente": "src/modules/servidores/servidores.routes.js:20",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "POST",
@@ -737,31 +768,32 @@
       "requireAuth",
       "requireAccesoAccionRecurso"
     ],
-    "acceso_actual": "ADM y cualquier FIRMANTE; SERVIDOR solo las de sus acciones (regla común puedeVerAccion, la misma que GET /acciones/:id)",
-    "control_objeto_estado": "Acción existente y accesible; ajena, inexistente o id inválido → 404 uniforme (P4-05)",
+    "acceso_actual": "El mismo acceso que la acción (requireAccesoAccionRecurso → puedeVerAccion)",
+    "control_objeto_estado": "Firmas de la acción con la misma regla que la acción. Regla común alcanceAccion.js (la misma del listado, el detalle, sus documentos, las firmas y el tablero): global ADM, RESP y ASIS; para el resto, propias (cédula), elaboradas (autoría D-04), firmante histórico, titular del cargo del paso VIGENTE (Q-D2-2) y, solo para el jefe, las de sus unidades (P4-03) por la unidad del PUESTO de la acción o la de su PROPUESTA, nunca la asignación actual (Q-D2-1); el Gerente no suma unidades. Fuera de alcance, inexistente o id inválido → 404 uniforme (P4-05)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-10"
     ],
     "pruebas": [
-      "regresion/recursos-notificaciones"
+      "regresion/recursos-notificaciones",
+      "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que GET /acciones/:id (autorización por recurso, D-07; SEC-10).",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-07",
       "D-06",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "prioridad": "P3",
-    "incompatibilidad": "Los servidores dejan de ver las firmas de acciones ajenas (01B.4B). Jefes y firmantes, al aplicar D-06 (01B.4A).",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y firmantes dejan de ver acciones ajenas a su alcance (404 uniforme, P4-05); el titular de un paso posterior al vigente ya no las ve hasta que su paso sea el vigente. Servidores: lo ajeno 403 → 404.",
     "aclaracion": null,
     "fuente": "src/modules/acciones/firmas/firmas.routes.js:39",
     "fase_implementacion": "01B.4",
-    "residual": "D-06 (01B.4A): JEFE, GER y FIRM sin jefatura siguen viendo las firmas de cualquier acción, como la acción misma; se restringen por unidad y participación al aplicar 01B.4A sobre la regla común puedeVerAccion"
+    "residual": null
   },
   {
     "metodo": "GET",
@@ -770,30 +802,31 @@
       "requireAuth",
       "requireAccesoAccionRecurso"
     ],
-    "acceso_actual": "ADM y cualquier FIRMANTE; SERVIDOR solo las de sus acciones (regla común puedeVerAccion, la misma que GET /acciones/:id)",
-    "control_objeto_estado": "Acción existente y accesible; ajena, inexistente o id inválido → 404 uniforme (P4-05)",
+    "acceso_actual": "El mismo acceso que la acción (requireAccesoAccionRecurso → puedeVerAccion)",
+    "control_objeto_estado": "Firmas de la acción con la misma regla que la acción. Regla común alcanceAccion.js (la misma del listado, el detalle, sus documentos, las firmas y el tablero): global ADM, RESP y ASIS; para el resto, propias (cédula), elaboradas (autoría D-04), firmante histórico, titular del cargo del paso VIGENTE (Q-D2-2) y, solo para el jefe, las de sus unidades (P4-03) por la unidad del PUESTO de la acción o la de su PROPUESTA, nunca la asignación actual (Q-D2-1); el Gerente no suma unidades. Fuera de alcance, inexistente o id inválido → 404 uniforme (P4-05)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-10"
     ],
     "pruebas": [
-      "regresion/recursos-notificaciones"
+      "regresion/recursos-notificaciones",
+      "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-07",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "prioridad": "P3",
-    "incompatibilidad": "Los servidores dejan de ver las firmas de acciones ajenas (01B.4B). Jefes y firmantes, al aplicar D-06 (01B.4A).",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y firmantes dejan de ver acciones ajenas a su alcance (404 uniforme, P4-05); el titular de un paso posterior al vigente ya no las ve hasta que su paso sea el vigente. Servidores: lo ajeno 403 → 404.",
     "aclaracion": null,
     "fuente": "src/modules/acciones/firmas/firmas.routes.js:40",
     "fase_implementacion": "01B.4",
-    "residual": "D-06 (01B.4A): JEFE, GER y FIRM sin jefatura siguen viendo las firmas de cualquier acción, como la acción misma; se restringen por unidad y participación al aplicar 01B.4A sobre la regla común puedeVerAccion"
+    "residual": null
   },
   {
     "metodo": "POST",
@@ -931,27 +964,33 @@
     "metodo": "GET",
     "ruta": "/api/dashboard/acciones-resumen",
     "cadena": [
-      "requireAuth"
+      "requireAuth",
+      "requireFirmante"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Conteos globales de acciones por estado",
-    "clasificacion": "actual",
+    "acceso_actual": "FIRMANTE; SERVIDOR 403. Indicadores globales para ADM, RESP, ASIS y Gerente atestado; resto, acotados con alcanceAccion.js",
+    "control_objeto_estado": "P4-02: global ADM, RESP, ASIS y Gerente. Jefes y firmantes sin jefatura (Q-D2-1, Q-D5-1): cuentan EXACTAMENTE las acciones de su listado (mismo predicado; sus trámites, participación y, el jefe, sus unidades)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS, GER: indicadores globales. JEFE: sus unidades. SRV: sin acceso.",
+    "pruebas": [
+      "regresion/alcance-informacion",
+      "regresion/alcance-acciones"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "P4-02 y Q-D5-1 (ratificadas): ADM, RESP, ASIS, GER global; JEFE sus unidades y su participación (mismo alcance que su listado); FIRM sin jefatura, sus trámites y en los que participa; SRV sin acceso.",
     "decisiones": [
       "D-06",
       "D-07",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P3",
-    "incompatibilidad": "Servidores y jefes dejan de ver los conteos globales.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Los servidores dejan de recibir indicadores (P4-02); jefes y firmantes sin jefatura dejan de ver los conteos globales.",
     "aclaracion": "A-08",
-    "fuente": "src/modules/dashboard/dashboard.routes.js:11"
+    "fuente": "src/modules/dashboard/dashboard.routes.js:11",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -1227,28 +1266,32 @@
       "requireAuth",
       "requireAccesoAccion"
     ],
-    "acceso_actual": "Admin (claim) / cualquier FIRMANTE (claim) / SERVIDOR dueño (BD)",
-    "control_objeto_estado": "requireAccesoAccion",
+    "acceso_actual": "ADM, RESP y ASIS global; resto de FIRMANTES según alcanceAccion.js; SERVIDOR solo sus acciones",
+    "control_objeto_estado": "requireAccesoAccion → requireAccesoAccionRecurso → puedeVerAccion. Regla común alcanceAccion.js (la misma del listado, el detalle, sus documentos, las firmas y el tablero): global ADM, RESP y ASIS; para el resto, propias (cédula), elaboradas (autoría D-04), firmante histórico, titular del cargo del paso VIGENTE (Q-D2-2) y, solo para el jefe, las de sus unidades (P4-03) por la unidad del PUESTO de la acción o la de su PROPUESTA, nunca la asignación actual (Q-D2-1); el Gerente no suma unidades. Fuera de alcance, inexistente o id inválido → 404 uniforme (P4-05)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
     "pruebas": [
-      "regresion/autorizacion"
+      "regresion/autorizacion",
+      "regresion/alcance-informacion",
+      "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que GET /acciones/:id.",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Igual que GET /acciones/:id.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y firmantes dejan de ver acciones ajenas a su alcance (404 uniforme, P4-05); el titular de un paso posterior al vigente ya no las ve hasta que su paso sea el vigente. Servidores: lo ajeno 403 → 404.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/acciones/accionesPdf.routes.js:12"
+    "fuente": "src/modules/acciones/accionesPdf.routes.js:12",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -1822,31 +1865,34 @@
     "ruta": "/api/permisos/saldos",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "Saldos de todo el personal (sin alcance)",
-    "clasificacion": "actual",
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (bypass explícito)",
+    "control_objeto_estado": "Solo consulta; alta y corrección siguen en ADM y RESP (requireAdministracionUath)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
     "pruebas": [
-      "regresion/sesiones"
+      "regresion/sesiones",
+      "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "CONSULTA: ADM, RESP y ASIS y equivalentes (P4-01). Jefes y GER sin acceso (D-06). La ADMINISTRACIÓN de saldos sigue reservada a ADM y RESP (D-02).",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "P4-01 (ratificada): ADM, RESP, ASIS y equivalentes consultan los saldos ajenos; JEFE, GER y FIRM sin acceso; cada persona consulta el suyo (mi-saldo).",
     "decisiones": [
       "D-02",
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Jefes y Gerente dejan de consultar saldos ajenos; ASIS conserva la consulta (P4-01).",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y otros firmantes dejan de consultar los saldos de todo el personal.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/permisos/saldos.routes.js:31"
+    "fuente": "src/modules/permisos/saldos.routes.js:31",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "POST",
@@ -1980,26 +2026,30 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "Todas las unidades y jefes",
-    "clasificacion": "actual",
+    "acceso_actual": "Cualquier FIRMANTE; contenido acotado con alcance.js",
+    "control_objeto_estado": "Global ADM, RESP, ASIS y Gerente atestado; jefe, solo sus unidades (P4-03); FIRM sin jefatura, nada (lista vacía)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS, GER (consulta global). JEFE: sus unidades.",
+    "pruebas": [
+      "regresion/alcance-informacion"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "P4-02/P4-03 (ratificadas).",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P3",
-    "incompatibilidad": "Los jefes pierden la vista de todas las unidades y jefaturas.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes y firmantes dejan de ver todas las unidades y sus jefes.",
     "aclaracion": "A-06",
-    "fuente": "src/modules/permisos/jefes.routes.js:42"
+    "fuente": "src/modules/permisos/jefes.routes.js:42",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "POST",
@@ -2033,29 +2083,63 @@
   },
   {
     "metodo": "POST",
+    "ruta": "/api/permisos/servidores/busqueda-traslado",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Mismos cargos que el traslado (CARGOS_TRASLADO): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Solo lectura. Texto en el cuerpo (5–100 caracteres; comodines literales); como máximo 20 resultados; solo servidores no dados de baja con asignación ACTIVA (y fuera de unidad_destino si se indica). Devuelve exclusivamente servidor_id, nombres, cédula completa (ratificada para estos cargos) y unidad actual; sin datos de cuenta, correo, saldos ni puesto. No registra el texto ni la cédula en los logs",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/traslados"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión y la cuenta; requireCargo revalida además activo y cargo. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes (A-05, 2026-12-16); datos mínimos para el traslado; cédula completa solo para estos cargos (ratificado por el PO el 2026-12-16).",
+    "decisiones": [
+      "D-03",
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Nuevo (01B.4A). Sustituye, en el buscador del traslado de Gestión de Jefes, a la lista de cuentas de servidor (usuarios-servidor, reservada a ADM y RESP por D-02).",
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/jefes.routes.js",
+    "fase_implementacion": "01B.4",
+    "residual": null
+  },
+  {
+    "metodo": "POST",
     "ruta": "/api/permisos/unidades-organicas/:id/asignar-servidor",
     "cadena": [
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
-    "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
-    "clasificacion": "actual",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID); revalidado bajo bloqueo en la transacción (CARGOS_TRASLADO, compartido con la búsqueda de traslado)",
+    "control_objeto_estado": "Servidor existente y no dado de baja (409), unidad destino existente (404) y activa (409), asignación ACTIVA previa (400) y distinta de la destino (400); identificadores inválidos → 404. Concurrencia serializada por el bloqueo del servidor (una sola asignación activa, nunca 500) y OPTIMISTA (Q-D1-1): unidad_origen_id obligatoria (400 TRASLADO_ORIGEN_REQUERIDO); si ya no es la unidad de la asignación ACTIVA → 409 TRASLADO_DESACTUALIZADO sin efectos. No modifica jefaturas",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
-    "politica_objetivo": "Propuesta: ADM, RESP (cambia el jefe efectivo del servidor).",
+    "pruebas": [
+      "regresion/traslados"
+    ],
+    "revalidacion_actual": "sí (01B.3 + 01B.4A): sesión y cuenta revalidadas con la BD en cada petición; además, en la transacción administrativa se bloquean y revalidan la cuenta del actor (activa y con cargo autorizado) y su sesión (FOR SHARE), y después el servidor (FOR UPDATE), la unidad (FOR SHARE) y la asignación activa",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes (A-05 ratificada por el PO el 2026-12-16). No concede administración de cuentas (D-01/D-02) ni asignación de jefaturas (D-03). Q-D1-1 (ratificada, 2026-12-16): concurrencia optimista.",
     "decisiones": [
       "D-03",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "ASIS pierde mover servidores entre unidades (si se confirma A-05).",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "El RESP gana el traslado (antes solo ASIS, equivalentes y ADM). Nuevos errores controlados: 409 para unidad desactivada o servidor dado de baja. Q-D1-1: el cliente debe enviar unidad_origen_id (la unidad actual vista en la búsqueda); un traslado sobre una situación ya cambiada → 409 sin efectos.",
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:155"
+    "fuente": "src/modules/permisos/jefes.routes.js:155",
+    "fase_implementacion": "01B.4",
+    "residual": null
   },
   {
     "metodo": "GET",
@@ -2064,26 +2148,30 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "Cualquier unidad (sin alcance)",
-    "clasificacion": "actual",
+    "acceso_actual": "Cualquier FIRMANTE; unidad acotada con alcance.js",
+    "control_objeto_estado": "Global ADM, RESP, ASIS y Gerente atestado; jefe, solo sus unidades (P4-03); FIRM sin jefatura, nada; unidad fuera de alcance, inexistente o id inválido → 404 uniforme (P4-05)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS, GER; JEFE solo sus unidades.",
+    "pruebas": [
+      "regresion/alcance-informacion"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "P4-02/P4-03/P4-05 (ratificadas).",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Los jefes pierden la consulta de otras unidades.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Un jefe deja de consultar los servidores de unidades ajenas.",
     "aclaracion": "A-06",
-    "fuente": "src/modules/permisos/jefes.routes.js:278"
+    "fuente": "src/modules/permisos/jefes.routes.js:278",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "PATCH",
@@ -2237,28 +2325,32 @@
     "ruta": "/api/permisos/unidades-posibles-duplicados",
     "cadena": [
       "requireAuth",
-      "requireFirmante"
+      "requireCargo"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "Global",
-    "clasificacion": "actual",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Global para los cargos autorizados (herramienta de mantenimiento); el resto → 403 sin datos",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ASIS y equivalentes + ADM, coherente con descartar.",
+    "pruebas": [
+      "regresion/duplicados"
+    ],
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "politica_objetivo": "Q-D5-2 (ratificada, 2026-12-16): ADM, RESP, ASIS y equivalentes (AUX, ANALISTA_TH), en la consulta y en el descarte (constante compartida CARGOS_DUPLICADOS).",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P3",
-    "incompatibilidad": "Los jefes pierden la herramienta.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes, Gerente y otros firmantes pierden la herramienta (no está en su menú).",
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:575"
+    "fuente": "src/modules/permisos/jefes.routes.js:575",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "POST",
@@ -2267,23 +2359,27 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
-    "clasificacion": "actual",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
+    "pruebas": [
+      "regresion/duplicados"
+    ],
     "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
-    "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
+    "politica_objetivo": "Q-D5-2 (ratificada, 2026-12-16): ADM, RESP, ASIS y equivalentes (AUX, ANALISTA_TH), en la consulta y en el descarte (constante compartida CARGOS_DUPLICADOS).",
     "decisiones": [
       "D-05"
     ],
     "conformidad": "conforme",
-    "implementacion": "no-requerida",
+    "implementacion": "implementada",
     "prioridad": null,
-    "incompatibilidad": null,
+    "incompatibilidad": "El RESP gana el descarte (Q-D5-2).",
     "aclaracion": "A-05",
-    "fuente": "src/modules/permisos/jefes.routes.js:610"
+    "fuente": "src/modules/permisos/jefes.routes.js:610",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -2855,26 +2951,30 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "Todos los permisos del hospital (sin alcance; el de vacaciones sí lo tiene)",
-    "clasificacion": "actual",
+    "acceso_actual": "Cualquier FIRMANTE; el contenido se acota con alcance.js",
+    "control_objeto_estado": "Global para ADM, RESP y ASIS; resto: propias (cédula) ∪ asignadas a él para responder (jefe_firmante_id, participación) ∪, solo si es jefe y NO Gerente, sus unidades (jefe_id o jefe_superior_id, sin subunidades; P4-03). El mismo predicado filtra recuento, resumen y página (CA4-5)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS: global (P4-01). JEFE: sus unidades. GER: asignadas y propias.",
+    "pruebas": [
+      "regresion/alcance-informacion"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "D-06/P4-03 (ratificadas; planificación §2): global ADM, RESP, ASIS; JEFE sus unidades y aquello en lo que participa; GER solo propias y en las que participa (sin unidades); FIRM sin jefatura, lo propio y lo que tiene asignado.",
     "decisiones": [
       "D-06",
       "D-05"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "Jefes y Gerente dejan de ver los permisos de todo el hospital.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Jefes y Gerente dejan de ver los permisos de todo el hospital; el Gerente no ve por unidades aunque figure como jefe superior.",
     "aclaracion": "A-04",
-    "fuente": "src/modules/permisos/reporte.routes.js:8"
+    "fuente": "src/modules/permisos/reporte.routes.js:8",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -3074,8 +3174,8 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "tieneAccesoTotal (cargo_id/es_admin DEL TOKEN) o unidades donde es jefe/jefe superior",
+    "acceso_actual": "Cualquier FIRMANTE; el contenido se acota con alcance.js (cargo de la BD)",
+    "control_objeto_estado": "Alcance OPERATIVO (filas, recuento y resumen con el mismo predicado): global ADM, RESP y ASIS; Gerente atestado: SOLO propias y en las que participa (jefe_firmante_id, gerente_id o uath_id); jefe y demás firmantes: propias, participación y sus unidades (P4-03; unidad de la asignación ACTIVA del servidor). Acceso DOCUMENTAL (B-01, política ratificada por el PO el 2026-12-16): predicado único predicadoDocumentalVacacion (accesoVacacion.js): global ADM, RESP y ASIS; resto, propia o participación (jefe_firmante_id, gerente_id o uath_id); la pertenencia a una unidad NO concede documentos: cada fila lleva documento_disponible y solo trae la ruta del archivo firmado si ese acceso existe",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -3083,20 +3183,24 @@
     ],
     "pruebas": [
       "regresion/autorizacion",
-      "regresion/sesiones"
+      "regresion/sesiones",
+      "regresion/alcance-informacion",
+      "regresion/vacaciones-documental"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS: global (cargo VIGENTE). JEFE: sus unidades y participación. GER: SOLO solicitudes propias y aquellas en las que participa según el flujo (gerente_id); SIN consulta global.",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "D-06/P4-03 (ratificadas): global ADM, RESP, ASIS; JEFE sus unidades y su participación; GER solo propias y participación. B-01: documentos solo propios y con participación, separados de la información operativa.",
     "decisiones": [
       "D-05",
       "D-06"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
-    "incompatibilidad": "GER: el alcance pasa de 'unidades donde es jefe o jefe superior' a 'propias + participación': deja de ver solicitudes de unidades con omitir_jefe_superior (no participa) y gana las propias. La decisión de acceso total pasa del cargo del token al de la BD.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "El Gerente deja de ver por unidades las vacaciones en las que no participa; el alcance ya no se toma del token.",
     "aclaracion": "A-01",
-    "fuente": "src/modules/permisos/vacaciones/vac-bandeja.routes.js:139"
+    "fuente": "src/modules/permisos/vacaciones/vac-bandeja.routes.js:139",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -3105,26 +3209,31 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "Mismo alcance que el reporte",
-    "clasificacion": "actual",
+    "acceso_actual": "Cualquier FIRMANTE; el contenido se acota con alcance.js (cargo de la BD)",
+    "control_objeto_estado": "Filtros y alcance OPERATIVO del listado MÁS el acceso documental: el ZIP contiene solo las solicitudes filtradas con documento_disponible, las mismas cuya descarga individual responde 200 (incluido el PDF generado al vuelo). Acceso DOCUMENTAL (B-01, política ratificada por el PO el 2026-12-16): predicado único predicadoDocumentalVacacion (accesoVacacion.js): global ADM, RESP y ASIS; resto, propia o participación (jefe_firmante_id, gerente_id o uath_id); la pertenencia a una unidad NO concede documentos",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que el reporte (GER: propias + participación; nunca PDF ajenos).",
+    "pruebas": [
+      "regresion/alcance-informacion",
+      "regresion/vacaciones-documental"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "D-06/P4-03/P4-05 (ratificadas) y B-01 (2026-12-16): sin documentos por unidad.",
     "decisiones": [
       "D-05",
       "D-06"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P1",
-    "incompatibilidad": "GER: mismo cambio de alcance que el reporte (propias + participación).",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "El Gerente deja de ver por unidades las vacaciones en las que no participa; el alcance ya no se toma del token.",
     "aclaracion": "A-01",
-    "fuente": "src/modules/permisos/vacaciones/vac-bandeja.routes.js:240"
+    "fuente": "src/modules/permisos/vacaciones/vac-bandeja.routes.js:240",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "PUT",
@@ -3161,28 +3270,32 @@
     "cadena": [
       "requireAuth"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Servidor dueño; FIRMANTE con acceso total (token) o participante/dueño",
+    "acceso_actual": "Servidor dueño; FIRMANTE según accesoVacacion.js",
+    "control_objeto_estado": "Regla común puedeVerVacacion (mismo predicado que la marca del reporte y el ZIP): dueño; ADM, RESP y ASIS; resto, propia o participación; la unidad no concede documentos (B-01). El cronograma global del Gerente NO concede PDF ajenos. Ajena, inexistente o id inválido → 404 uniforme (P4-05)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
     "pruebas": [
-      "regresion/autorizacion"
+      "regresion/autorizacion",
+      "regresion/alcance-informacion",
+      "regresion/vacaciones-documental"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "SRV dueño; ADM, RESP, ASIS (global, cargo vigente); JEFE y GER: solo si es propia o participa en el flujo. El cronograma global NO concede PDF ajenos.",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "D-06/P4-05 (ratificadas).",
     "decisiones": [
       "D-05",
       "D-06"
     ],
-    "conformidad": "parcial",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": null,
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Lo ajeno pasa de 403 a 404 (P4-05).",
     "aclaracion": "A-01",
-    "fuente": "src/modules/permisos/vacaciones/vacaciones.routes.js:22"
+    "fuente": "src/modules/permisos/vacaciones/vacaciones.routes.js:22",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "POST",
@@ -3277,24 +3390,29 @@
     "cadena": [
       "requireAuth"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Igual que pdf-vacacion",
-    "clasificacion": "actual",
+    "acceso_actual": "Servidor dueño; FIRMANTE según accesoVacacion.js",
+    "control_objeto_estado": "Regla común puedeVerVacacion (mismo predicado que la marca del reporte y el ZIP): dueño; ADM, RESP y ASIS; resto, propia o participación; la unidad no concede documentos (B-01). El cronograma global del Gerente NO concede PDF ajenos. Ajena, inexistente o id inválido → 404 uniforme (P4-05)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que pdf-vacacion (GER: propias o con participación).",
+    "pruebas": [
+      "regresion/alcance-informacion",
+      "regresion/vacaciones-documental"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "D-06/P4-05 (ratificadas).",
     "decisiones": [
       "D-05",
       "D-06"
     ],
-    "conformidad": "parcial",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": null,
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "Lo ajeno pasa de 403 a 404 (P4-05).",
     "aclaracion": "A-01",
-    "fuente": "src/modules/permisos/vacaciones/vac-firmas.routes.js:745"
+    "fuente": "src/modules/permisos/vacaciones/vac-firmas.routes.js:745",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -3393,26 +3511,30 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "tieneAccesoTotal (token) o unidades propias",
-    "clasificacion": "actual",
+    "acceso_actual": "Cualquier FIRMANTE; lectura acotada con alcance.js",
+    "control_objeto_estado": "Lectura global para ADM, RESP, ASIS y Gerente atestado (lecturaGlobal); jefe, sus unidades (P4-03); FIRM sin jefatura, nada. La escritura no cambia (puedeGestionarServidor: el Gerente solo como jefe de sus unidades)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS, GER: consulta global (cargo vigente). JEFE: sus unidades. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
+    "pruebas": [
+      "regresion/alcance-informacion"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "§2.1 de la matriz (P4-02, ratificada): lectura global ADM, RESP, ASIS y GER; JEFE sus unidades; FIRM sin jefatura, sin acceso.",
     "decisiones": [
       "D-05",
       "D-06"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "GER gana consulta global.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "El Gerente pasa a leer el cronograma de todas las unidades (antes solo las suyas).",
     "aclaracion": "A-01",
-    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:115"
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:115",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -3421,26 +3543,30 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "tieneAccesoTotal (token) o unidades propias",
-    "clasificacion": "actual",
+    "acceso_actual": "Cualquier FIRMANTE; lectura acotada con alcance.js",
+    "control_objeto_estado": "Lectura global para ADM, RESP, ASIS y Gerente atestado (lecturaGlobal); jefe, sus unidades (P4-03); FIRM sin jefatura, nada. La escritura no cambia (puedeGestionarServidor: el Gerente solo como jefe de sus unidades)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que el listado. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
+    "pruebas": [
+      "regresion/alcance-informacion"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "§2.1 de la matriz (P4-02, ratificada): lectura global ADM, RESP, ASIS y GER; JEFE sus unidades; FIRM sin jefatura, sin acceso.",
     "decisiones": [
       "D-05",
       "D-06"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "GER gana consulta global.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "El Gerente pasa a leer el cronograma de todas las unidades (antes solo las suyas).",
     "aclaracion": "A-01",
-    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:239"
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:239",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -3449,26 +3575,30 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "tieneAccesoTotal (token) o unidades propias",
-    "clasificacion": "actual",
+    "acceso_actual": "Cualquier FIRMANTE; lectura acotada con alcance.js",
+    "control_objeto_estado": "Lectura global para ADM, RESP, ASIS y Gerente atestado (lecturaGlobal); jefe, sus unidades (P4-03); FIRM sin jefatura, nada. La escritura no cambia (puedeGestionarServidor: el Gerente solo como jefe de sus unidades)",
+    "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-08"
     ],
-    "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "Igual que el listado. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
+    "pruebas": [
+      "regresion/alcance-informacion"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "§2.1 de la matriz (P4-02, ratificada): lectura global ADM, RESP, ASIS y GER; JEFE sus unidades; FIRM sin jefatura, sin acceso.",
     "decisiones": [
       "D-05",
       "D-06"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "GER gana consulta global.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "El Gerente pasa a leer el cronograma de todas las unidades (antes solo las suyas).",
     "aclaracion": "A-01",
-    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:318"
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:318",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "GET",
@@ -3504,8 +3634,8 @@
       "requireAuth",
       "requireFirmante"
     ],
-    "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "puedeGestionarServidor: acceso total (token) o jefe de la unidad (BD)",
+    "acceso_actual": "Cualquier FIRMANTE; lectura acotada con alcance.js",
+    "control_objeto_estado": "Lectura global para ADM, RESP, ASIS y Gerente atestado (lecturaGlobal); jefe, sus unidades (P4-03); FIRM sin jefatura, nada. La escritura no cambia (puedeGestionarServidor: el Gerente solo como jefe de sus unidades)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -3513,20 +3643,23 @@
     ],
     "pruebas": [
       "regresion/autorizacion",
-      "regresion/administracion"
+      "regresion/administracion",
+      "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
-    "politica_objetivo": "ADM, RESP, ASIS, GER (lectura global); JEFE sus unidades. El cronograma global NO concede acceso a expedientes, PDF ni anexos de solicitudes ajenas.",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "politica_objetivo": "§2.1 de la matriz (P4-02, ratificada): lectura global ADM, RESP, ASIS y GER; JEFE sus unidades; FIRM sin jefatura, sin acceso.",
     "decisiones": [
       "D-05",
       "D-06"
     ],
-    "conformidad": "no-conforme",
-    "implementacion": "pendiente",
-    "prioridad": "P2",
-    "incompatibilidad": "GER gana lectura global.",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
+    "incompatibilidad": "El Gerente pasa a leer el cronograma de todas las unidades (antes solo las suyas).",
     "aclaracion": "A-01",
-    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:399"
+    "fuente": "src/modules/cronogramaVacaciones/cronogramaVacaciones.routes.js:399",
+    "residual": null,
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "POST",

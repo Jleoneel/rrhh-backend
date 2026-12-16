@@ -1,12 +1,8 @@
 import path from "path";
+import { puedeVerVacacion, NO_ENCONTRADA } from "./accesoVacacion.js";
 import fs from "fs";
 import { pool } from "../../../db.js";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import {
-  cargoPuedeActuarComo,
-  CARGO_IDS,
-} from "../../../shared/constants/cargos.js";
-import { resolverServidorPropio } from "../../../shared/utils/resolverServidorPropio.js";
 
 const limpiar = (texto = "") => {
   if (!texto) return "";
@@ -278,43 +274,10 @@ export const generarPdfVacacion = async (req, res) => {
     // había escrito, así que cualquier jefe de cualquier área podía
     // descargar vacaciones de empleados de otras áreas con solo cambiar
     // el id.
-    if (req.user.tipo_usuario === "SERVIDOR") {
-      const propia = await pool.query(
-        `SELECT 1 FROM core.vacacion_solicitud WHERE id = $1 AND servidor_id = $2`,
-        [id, req.user.servidor_id],
-      );
-      if (!propia.rows.length) {
-        return res.status(403).json({ message: "No autorizado" });
-      }
-    } else if (req.user.tipo_usuario === "FIRMANTE") {
-      // UATH (y equivalentes) y admin ven cualquier vacación, igual que en
-      // el resto del sistema (ver tieneAccesoTotal de
-      // cronogramaVacaciones.routes.js) — un jefe/gerente normal solo ve
-      // las solicitudes donde de verdad participa en la cadena.
-      const accesoTotal =
-        req.user.es_admin === true ||
-        cargoPuedeActuarComo(req.user.cargo_id, CARGO_IDS.ASISTENTE_UATH) ||
-        req.user.cargo_id === CARGO_IDS.RESPONSABLE_UATH;
-      if (!accesoTotal) {
-        // Un jefe/gerente también es servidor (misma cédula) y pide sus
-        // propias vacaciones desde su cuenta de firmante: el login
-        // siempre entra como FIRMANTE, así que además de participar en
-        // la cadena debe poder descargar las solicitudes que son suyas.
-        const { servidorId: servidorPropioId } =
-          await resolverServidorPropio(req);
-        const participa = await pool.query(
-          `SELECT 1 FROM core.vacacion_solicitud
-           WHERE id = $1
-             AND (jefe_firmante_id = $2 OR gerente_id = $2 OR uath_id = $2
-                  OR servidor_id = $3)`,
-          [id, req.user.firmante_id, servidorPropioId],
-        );
-        if (!participa.rows.length) {
-          return res.status(403).json({ message: "No autorizado" });
-        }
-      }
-    } else {
-      return res.status(403).json({ message: "No autorizado" });
+    // 01B.4A (P4-05): regla común en accesoVacacion.js; ajena, inexistente o
+    // id inválido → la misma respuesta 404.
+    if (!(await puedeVerVacacion(req.user, id))) {
+      return res.status(404).json(NO_ENCONTRADA);
     }
 
     const pdfBuffer = await _generarPdfBytes(id);

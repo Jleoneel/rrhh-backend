@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { perfilDeAlcance } from "../../shared/autorizacion/alcance.js";
 import { pool } from "../../db.js";
 import { resetPasswordServidor } from "./servidores.controller.js";
 import {
@@ -73,11 +74,20 @@ router.get(
       ON ng.id = p.nivel_gestion_id
 
     WHERE sv.numero_identificacion = $1
+      AND ($2::boolean OR u.id = ANY($3::uuid[]))
     ORDER BY ap.fecha_inicio DESC NULLS LAST
     LIMIT 1;
   `;
 
-    const { rows } = await pool.query(sql, [cedula]);
+    // 01B.4A (D-06; P4-02, P4-03, P4-05): consulta global para ADM, RESP,
+    // ASIS y Gerente; un jefe, solo servidores de sus unidades (unidad de la
+    // asignación ACTIVA). Fuera de alcance → la misma respuesta 404.
+    const alcance = await perfilDeAlcance(pool, req.user);
+    const { rows } = await pool.query(sql, [
+      cedula,
+      alcance.global || alcance.esGerente,
+      alcance.unidades,
+    ]);
     if (!rows.length)
       return res.status(404).json({ message: "Servidor no encontrado" });
     res.json(rows[0]);

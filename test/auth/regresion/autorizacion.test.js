@@ -161,12 +161,14 @@ describe("02C.1 autorización — regresión", () => {
   });
 
   // ── Propiedad del recurso: Acciones de Personal ──────────────────────
-  test("acción de personal: el servidor dueño la ve; otro servidor 403; inexistente 404", { skip: sinPg }, async () => {
+  // 01B.4A (P4-05, ratificada): lo ajeno responde 404, igual que lo inexistente
+  // (antes 403); la equivalencia completa está en regresion/alcance-informacion.
+  test("acción de personal: el servidor dueño la ve; otro servidor 404 (P4-05); inexistente 404", { skip: sinPg }, async () => {
     const ruta = (id) => `/api/acciones/${id}`;
     assert.equal(await status("GET", ruta(ACCION.borradorServidor2), t.servidor2), 200);
-    assert.equal(await status("GET", ruta(ACCION.borradorServidor2), t.servidor1), 403);
-    assert.equal(await status("GET", `${ruta(ACCION.borradorServidor2)}/propuesta`, t.servidor1), 403);
-    assert.equal(await status("GET", `${ruta(ACCION.borradorServidor2)}/pdf`, t.servidor1), 403);
+    assert.equal(await status("GET", ruta(ACCION.borradorServidor2), t.servidor1), 404);
+    assert.equal(await status("GET", `${ruta(ACCION.borradorServidor2)}/propuesta`, t.servidor1), 404);
+    assert.equal(await status("GET", `${ruta(ACCION.borradorServidor2)}/pdf`, t.servidor1), 404);
     assert.equal(await status("GET", ruta(UUID_INEXISTENTE), t.servidor1), 404);
   });
 
@@ -232,16 +234,16 @@ describe("02C.1 autorización — regresión", () => {
     assert.equal(await status("PUT", ruta, t.servidor1), 404);
   });
 
-  test("vacaciones: un servidor ajeno no puede cancelar (403) ni descargar el PDF (403)", { skip: sinPg }, async () => {
+  test("vacaciones: un servidor ajeno no puede cancelar (403) ni descargar el PDF (404, P4-05)", { skip: sinPg }, async () => {
     const { rows } = await e.sql("SELECT id FROM core.vacacion_solicitud WHERE servidor_id = $1", [ID.servidor1.servidorId]);
     const id = rows[0].id;
     assert.equal(await status("PUT", `/api/permisos/${id}/cancelar-vacacion`, t.servidor2), 403);
-    assert.equal(await status("GET", `/api/permisos/${id}/pdf-vacacion`, t.servidor2), 403);
+    assert.equal(await status("GET", `/api/permisos/${id}/pdf-vacacion`, t.servidor2), 404);
   });
 
-  test("vacaciones: un jefe que no participa en la cadena no descarga el PDF (403)", { skip: sinPg }, async () => {
+  test("vacaciones: un jefe que no participa en la cadena no descarga el PDF (404, P4-05)", { skip: sinPg }, async () => {
     const { rows } = await e.sql("SELECT id FROM core.vacacion_solicitud WHERE servidor_id = $1", [ID.servidor1.servidorId]);
-    assert.equal(await status("GET", `/api/permisos/${rows[0].id}/pdf-vacacion`, t.jefeArea), 403);
+    assert.equal(await status("GET", `/api/permisos/${rows[0].id}/pdf-vacacion`, t.jefeArea), 404);
   });
 
   test("cronograma por servidor: jefe de otra unidad 403; jefe de la unidad y UATH 200", { skip: sinPg }, async () => {
