@@ -20,7 +20,7 @@ router.get("/jefes", requireAuth, requireFirmante, async (req, res) => {
       SELECT
         u.id, u.nombre AS unidad_organica, u.origen, u.activo,
         u.unidad_padre_id, up.nombre AS unidad_padre_nombre,
-        u.omitir_jefe_superior,
+        u.omitir_jefe_superior, u.notificar_aprobaciones,
         f1.id AS jefe_id, f1.nombre AS jefe_nombre,
         f2.id AS jefe_superior_id, f2.nombre AS jefe_superior_nombre
       FROM core.unidad_organica u
@@ -349,6 +349,48 @@ router.patch(
       });
     } catch (err) {
       console.error("Error actualizando omitir_jefe_superior:", err);
+      return res
+        .status(500)
+        .json({ message: "Error actualizando la unidad" });
+    }
+  },
+);
+
+// PATCH /api/permisos/unidades-organicas/:id/notificar-aprobaciones
+//
+// Define si los permisos/vacaciones aprobados de servidores de esta
+// unidad notifican al correo fijo configurado en
+// core.configuracion_notificaciones (ver configuracionNotificaciones.
+// routes.js). Antes se notificaba siempre, para todas las unidades, sin
+// poder excluir ninguna.
+router.patch(
+  "/unidades-organicas/:id/notificar-aprobaciones",
+  requireAuth,
+  requireCargo([CARGO_IDS.ASISTENTE_UATH, CARGO_IDS.RESPONSABLE_UATH]),
+  async (req, res) => {
+    const { id } = req.params;
+    const { notificar } = req.body;
+    if (typeof notificar !== "boolean") {
+      return res
+        .status(400)
+        .json({ message: "El campo 'notificar' debe ser booleano" });
+    }
+    try {
+      const { rows } = await pool.query(
+        `UPDATE core.unidad_organica SET notificar_aprobaciones = $1 WHERE id = $2 RETURNING id, notificar_aprobaciones`,
+        [notificar, id],
+      );
+      if (!rows.length) {
+        return res.status(404).json({ message: "Unidad no encontrada" });
+      }
+      return res.json({
+        message: notificar
+          ? "Esta unidad volverá a notificar sus aprobaciones"
+          : "Esta unidad ya no notificará sus aprobaciones",
+        ...rows[0],
+      });
+    } catch (err) {
+      console.error("Error actualizando notificar_aprobaciones:", err);
       return res
         .status(500)
         .json({ message: "Error actualizando la unidad" });

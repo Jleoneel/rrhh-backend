@@ -714,12 +714,27 @@ router.post(
 
       // Norma institucional: toda vacación aprobada se notifica, además
       // de al servidor, a un departamento fijo configurado por UATH —
-      // ver core.configuracion_notificaciones.
+      // ver core.configuracion_notificaciones. Solo si la unidad del
+      // servidor tiene notificar_aprobaciones = true (se puede excluir
+      // unidades puntuales desde Jefes por Unidad).
+      const unidadNotificaR = await pool.query(
+        `
+        SELECT uo.notificar_aprobaciones
+        FROM core.servidor sv
+        JOIN core.asignacion_puesto ap ON ap.servidor_id = sv.id AND ap.estado = 'ACTIVA'
+        JOIN core.puesto p ON p.id = ap.puesto_id
+        JOIN core.unidad_organica uo ON uo.id = p.unidad_organica_id
+        WHERE sv.id = $1
+        `,
+        [solicitud.servidor_id],
+      );
+      const unidadNotifica = unidadNotificaR.rows[0]?.notificar_aprobaciones !== false;
+
       const configR = await pool.query(
         `SELECT email_notificacion_vacaciones FROM core.configuracion_notificaciones WHERE id = 1`,
       );
       const correoDepartamento = configR.rows[0]?.email_notificacion_vacaciones;
-      if (correoDepartamento) {
+      if (correoDepartamento && unidadNotifica) {
         await enviarCorreo(correoDepartamento, "vacacionAprobadaTerceros", {
           servidor_nombre: svEmailR.rows[0]?.nombres || "",
           tipo: solicitud.tipo,

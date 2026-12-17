@@ -246,17 +246,23 @@ router.put("/:id/responder", requireAuth, requireFirmante, async (req, res) => {
     // la aprobación. Ver core.configuracion_notificaciones.
     if (estado === "APROBADO") {
       const puestoR = await pool.query(
-        `SELECT d.nombre
+        `SELECT d.nombre, uo.notificar_aprobaciones
          FROM core.asignacion_puesto ap
          JOIN core.puesto p ON p.id = ap.puesto_id
          JOIN core.denominacion_puesto d ON d.id = p.denominacion_puesto_id
+         JOIN core.unidad_organica uo ON uo.id = p.unidad_organica_id
          WHERE ap.servidor_id = $1 AND ap.estado = 'ACTIVA'
          LIMIT 1`,
         [solicitud.servidor_id],
       );
       const esMedico = /^medico(\/a)?\b/i.test(puestoR.rows[0]?.nombre || "");
+      // Además de ser médico, su unidad debe tener notificar_aprobaciones
+      // = true (se puede excluir unidades puntuales desde Jefes por
+      // Unidad) — si no hay puesto activo (caso raro), se asume true
+      // para no cambiar el comportamiento previo a este filtro.
+      const unidadNotifica = puestoR.rows[0]?.notificar_aprobaciones !== false;
 
-      const configR = esMedico
+      const configR = esMedico && unidadNotifica
         ? await pool.query(
             `SELECT email_notificacion_permisos FROM core.configuracion_notificaciones WHERE id = 1`,
           )
