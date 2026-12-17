@@ -134,12 +134,12 @@ router.post(
 
 // POST /api/permisos/unidades-organicas/:id/asignar-servidor
 // Traslada a un servidor YA EXISTENTE (de distributivo o manual) a una
-// unidad creada manualmente. Cierra su asignación activa anterior (si
-// tiene) y crea un puesto sintético (origen='MANUAL') + asignación nueva
-// en la unidad destino — igual patrón que POST /api/servidores/manual,
-// copiando denominación/escala/grado del puesto anterior para no pedirle
-// a Talento Humano que los reingrese (el cargo real de la persona no
-// cambia, solo la unidad a la que queda correctamente vinculada).
+// unidad creada manualmente. Actualiza la unidad_organica_id sobre su
+// MISMO puesto (misma partida_individual, denominación, escala, grado,
+// etc.) — el cargo real de la persona no cambia, solo la unidad a la
+// que queda correctamente vinculada. No crea un puesto nuevo ni inventa
+// partida, para que un futuro import del distributivo siga reconociendo
+// esta partida como la misma persona.
 router.post(
   "/unidades-organicas/:id/asignar-servidor",
   requireAuth,
@@ -176,10 +176,7 @@ router.post(
 
       const puestoActualR = await client.query(
         `
-        SELECT ap.id AS asignacion_id, p.unidad_organica_id,
-               p.regimen_laboral_id, p.denominacion_puesto_id,
-               p.escala_ocupacional_id, p.grado, p.rmu_puesto,
-               p.nivel_gestion_id
+        SELECT p.id AS puesto_id, p.unidad_organica_id, p.partida_individual
         FROM core.asignacion_puesto ap
         JOIN core.puesto p ON p.id = ap.puesto_id
         WHERE ap.servidor_id = $1 AND ap.estado = 'ACTIVA'
@@ -203,47 +200,21 @@ router.post(
         });
       }
 
-      // Cierra la asignación activa anterior — el servidor se MUEVE, no
-      // queda con dos asignaciones activas (hay un índice único parcial
-      // en la base que además lo impediría).
+      // La partida individual del servidor NO cambia al trasladarlo de
+      // unidad (confirmado con UATH: "lo agrupo por unidad, nada más") —
+      // se actualiza la unidad sobre el MISMO puesto en vez de crear uno
+      // nuevo con una partida inventada, para que un futuro import del
+      // distributivo siga reconociendo esta partida como la misma persona.
       await client.query(
-        `UPDATE core.asignacion_puesto SET estado = 'CERRADA', fecha_fin = NOW() WHERE id = $1`,
-        [puestoActual.asignacion_id],
-      );
-
-      const partidaSintetica = `MANUAL-${servidorR.rows[0].numero_identificacion}-${Date.now()}`;
-
-      const puestoNuevoR = await client.query(
-        `
-        INSERT INTO core.puesto
-          (regimen_laboral_id, codigo_modalidad_laboral, partida_individual,
-           unidad_organica_id, denominacion_puesto_id, escala_ocupacional_id,
-           grado, rmu_puesto, nivel_gestion_id, origen)
-        VALUES ($1, 'MANUAL', $2, $3, $4, $5, $6, $7, $8, 'MANUAL')
-        RETURNING id;
-        `,
-        [
-          puestoActual.regimen_laboral_id,
-          partidaSintetica,
-          unidadOrganicaId,
-          puestoActual.denominacion_puesto_id,
-          puestoActual.escala_ocupacional_id,
-          puestoActual.grado,
-          puestoActual.rmu_puesto,
-          puestoActual.nivel_gestion_id,
-        ],
-      );
-
-      await client.query(
-        `INSERT INTO core.asignacion_puesto (puesto_id, servidor_id, fecha_inicio, estado) VALUES ($1, $2, CURRENT_DATE, 'ACTIVA')`,
-        [puestoNuevoR.rows[0].id, servidorId],
+        `UPDATE core.puesto SET unidad_organica_id = $1 WHERE id = $2`,
+        [unidadOrganicaId, puestoActual.puesto_id],
       );
 
       await client.query("COMMIT");
       return res.status(201).json({
         message: "Servidor trasladado correctamente a la nueva unidad",
         servidor_id: servidorId,
-        puesto_id: puestoNuevoR.rows[0].id,
+        puesto_id: puestoActual.puesto_id,
       });
     } catch (err) {
       console.error("Error trasladando al servidor:", err);
