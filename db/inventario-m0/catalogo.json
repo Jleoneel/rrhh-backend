@@ -1,0 +1,736 @@
+{
+  "_descripcion": "01B.5-M0 rev. 2 (B-03): catálogo CERRADO de la salida agregada de m0_agregado.sql en modo protegido. verificar-salida.js solo acepta exactamente estas filas, en este orden, con estas etiquetas y valores del formato indicado. La prueba V3 comprueba que coincide con la plantilla.",
+  "cabecera": [
+    "orden",
+    "id",
+    "tipo",
+    "etiqueta",
+    "valor"
+  ],
+  "formatos": {
+    "BANDA": "0-9|10-19|20-49|50-99|100-249|250-499|500-999|1000-2499|2500-4999|5000-9999|10000+",
+    "BANDA_O_ND": "BANDA o N/D (tabla de sesiones ausente)",
+    "SI_NO": "SI|NO",
+    "SI_NO_PARCIAL": "SI|NO|PARCIAL",
+    "PGCRYPTO": "NO o SI (versión)",
+    "ENTERO_ROLES": "entero de 0 a 999 (recuento de roles, no de personas)",
+    "VERSION_PG": "server_version_num (5 o 6 dígitos)",
+    "MIGRACIONES": "SIN REGISTRO, (ninguna) o versiones de 4 dígitos separadas por comas"
+  },
+  "filas": [
+    {
+      "orden": 100,
+      "id": "T.PERSONAS",
+      "tipo": "CONTROL",
+      "etiqueta": "Personas candidatas (claves de cédula exacta y filas sin cédula válida)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 101,
+      "id": "C01",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Solo servidor activo con cuenta activa",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 102,
+      "id": "C02",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Servidor activo sin cuenta ni nombramiento",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 103,
+      "id": "C03",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Solo firmante activo con cédula válida",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 104,
+      "id": "C04",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Vinculada: firmante activo y servidor activo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 105,
+      "id": "C05",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Nombramiento inactivo y servidor activo con cuenta activa (ID-H2)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 106,
+      "id": "C06",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Baja laboral con firmante activo (Q-R2)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 109,
+      "id": "C09",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Cédula de firmante repetida con alguno activo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 110,
+      "id": "C10",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Firmante activo sin cédula válida",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 112,
+      "id": "C12",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Firmante inactivo sin cédula válida, o repetido sin servidor",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 121,
+      "id": "C21",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Baja laboral sin nombramiento activo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 122,
+      "id": "C22",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Solo firmante inactivo con cédula válida",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 123,
+      "id": "C23",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Servidor activo sin cuenta y con nombramiento inactivo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 124,
+      "id": "C24",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Servidor activo con cuenta desactivada",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 125,
+      "id": "C25",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "Servidor sin cédula admitida (tipo distinto de cédula o número sin formato)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 126,
+      "id": "C00",
+      "tipo": "EXCLUYENTE",
+      "etiqueta": "No clasificada (residual: revisar antes de M1)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 141,
+      "id": "C13",
+      "tipo": "DESGLOSE",
+      "etiqueta": "C04 con cuenta de servidor redundante (anterior a I1)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 142,
+      "id": "C04.SIN_CUENTA",
+      "tipo": "DESGLOSE",
+      "etiqueta": "C04 sin cuenta de servidor",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 143,
+      "id": "C25.TIPO_NO_ADMITIDO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "C25 con tipo de identificación distinto de cédula (o nulo o vacío)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 144,
+      "id": "C25.NUMERO_NO_VALIDO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "C25 con tipo cédula y número sin el formato de cédula",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 150,
+      "id": "C11",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Números que coinciden solo tras una transformación no ratificada o entre tipos distintos",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 151,
+      "id": "C14",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Personas con certificado en ambos contextos",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 200,
+      "id": "T.CUENTAS_ACTIVAS.SERVIDOR",
+      "tipo": "CONTROL",
+      "etiqueta": "Cuentas de servidor activas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 201,
+      "id": "C07.SERVIDOR.ACTIVA",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Cuentas de servidor sin restricción",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 202,
+      "id": "C07.SERVIDOR",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Cuentas de servidor restringidas o caducadas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 203,
+      "id": "C07.SERVIDOR.PENDIENTE_ENTREGA",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Restringidas sin vigencia (pendientes de entrega)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 204,
+      "id": "C07.SERVIDOR.TEMPORAL_VIGENTE",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Credencial temporal vigente",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 205,
+      "id": "C07.SERVIDOR.TEMPORAL_CADUCADA",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Credencial temporal caducada",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 206,
+      "id": "C08.SERVIDOR",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Cuentas de servidor activas sin hash utilizable",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 207,
+      "id": "C08.SERVIDOR.NULO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Hash nulo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 208,
+      "id": "C08.SERVIDOR.VACIO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Hash vacío",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 209,
+      "id": "C08.SERVIDOR.NO_BCRYPT",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Hash fuera del formato bcrypt",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 210,
+      "id": "T.CUENTAS_ACTIVAS.FIRMANTE",
+      "tipo": "CONTROL",
+      "etiqueta": "Cuentas de firmante activas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 211,
+      "id": "C07.FIRMANTE.ACTIVA",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Cuentas de firmante sin restricción",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 212,
+      "id": "C07.FIRMANTE",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Cuentas de firmante restringidas o caducadas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 213,
+      "id": "C07.FIRMANTE.PENDIENTE_ENTREGA",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Restringidas sin vigencia (pendientes de entrega)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 214,
+      "id": "C07.FIRMANTE.TEMPORAL_VIGENTE",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Credencial temporal vigente",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 215,
+      "id": "C07.FIRMANTE.TEMPORAL_CADUCADA",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Credencial temporal caducada",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 216,
+      "id": "C08.FIRMANTE",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Cuentas de firmante activas sin hash utilizable",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 217,
+      "id": "C08.FIRMANTE.NULO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Hash nulo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 218,
+      "id": "C08.FIRMANTE.VACIO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Hash vacío",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 219,
+      "id": "C08.FIRMANTE.NO_BCRYPT",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Hash fuera del formato bcrypt",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 300,
+      "id": "C16",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Firmantes activos con jefatura en unidades activas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 301,
+      "id": "C16.CON_SERVIDOR",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Con servidor de la misma cédula",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 302,
+      "id": "C16.SIN_SERVIDOR",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Sin servidor",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 310,
+      "id": "C27",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Unidades activas con jefatura sin titular activo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 311,
+      "id": "C27.JEFE_NULO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Sin jefe asignado",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 312,
+      "id": "C27.JEFE_INACTIVO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Jefe con nombramiento inactivo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 313,
+      "id": "C27.SUPERIOR_INACTIVO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Jefe superior (no omitido) con nombramiento inactivo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 400,
+      "id": "T.PERMISO",
+      "tipo": "CONTROL",
+      "etiqueta": "Solicitudes de permiso",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 401,
+      "id": "C17.PERMISO.PENDIENTE",
+      "tipo": "DESGLOSE",
+      "etiqueta": "En curso",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 402,
+      "id": "C17.PERMISO.APROBADO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Aprobadas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 403,
+      "id": "C17.PERMISO.RECHAZADO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Rechazadas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 404,
+      "id": "C17.PERMISO.CANCELADO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Canceladas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 405,
+      "id": "C17.PERMISO.OTRO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Estado no previsto",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 410,
+      "id": "T.VACACION",
+      "tipo": "CONTROL",
+      "etiqueta": "Solicitudes de vacación",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 411,
+      "id": "C17.VACACION.PENDIENTE_JEFE",
+      "tipo": "DESGLOSE",
+      "etiqueta": "En curso: jefe",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 412,
+      "id": "C17.VACACION.PENDIENTE_GERENTE",
+      "tipo": "DESGLOSE",
+      "etiqueta": "En curso: gerente",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 413,
+      "id": "C17.VACACION.PENDIENTE_UATH",
+      "tipo": "DESGLOSE",
+      "etiqueta": "En curso: UATH",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 414,
+      "id": "C17.VACACION.APROBADO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Aprobadas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 415,
+      "id": "C17.VACACION.NEGADO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Negadas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 416,
+      "id": "C17.VACACION.OTRO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Estado no previsto",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 420,
+      "id": "T.ACCION",
+      "tipo": "CONTROL",
+      "etiqueta": "Acciones de personal",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 421,
+      "id": "C17.ACCION.BORRADOR",
+      "tipo": "DESGLOSE",
+      "etiqueta": "En curso: borrador",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 422,
+      "id": "C17.ACCION.EN_FIRMA",
+      "tipo": "DESGLOSE",
+      "etiqueta": "En curso: en firma",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 423,
+      "id": "C17.ACCION.APROBADO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Aprobadas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 424,
+      "id": "C17.ACCION.INSUBSISTENTE",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Insubsistentes",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 425,
+      "id": "C17.ACCION.OTRO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Estado no previsto",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 430,
+      "id": "T.FIRMA_ACCION",
+      "tipo": "CONTROL",
+      "etiqueta": "Pasos de firma de acciones",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 431,
+      "id": "C17.FIRMA_ACCION.PENDIENTE",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Pendientes",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 432,
+      "id": "C17.FIRMA_ACCION.FIRMADO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Firmados",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 433,
+      "id": "C17.FIRMA_ACCION.RECHAZADO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Rechazados",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 434,
+      "id": "C17.FIRMA_ACCION.OTRO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Estado no previsto",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 440,
+      "id": "C18",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Trámites propios en curso en la bandeja del propio titular (Q-R7)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 441,
+      "id": "C18.PERMISO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Permisos",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 442,
+      "id": "C18.VACACION",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Vacaciones",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 443,
+      "id": "C18.ACCION",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Acciones (paso vigente)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 450,
+      "id": "C20",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Acciones con un paso que solo podría firmar el beneficiario",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 460,
+      "id": "C26",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Trámites en curso sin titular activo",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 461,
+      "id": "C26.PERMISO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Permisos",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 462,
+      "id": "C26.VACACION",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Vacaciones (paso vigente)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 463,
+      "id": "C26.ACCION",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Acciones (algún paso pendiente)",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 500,
+      "id": "C19",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Sesiones vigentes",
+      "formato": "BANDA_O_ND"
+    },
+    {
+      "orden": 501,
+      "id": "C19.FIRMANTE",
+      "tipo": "DESGLOSE",
+      "etiqueta": "De firmante",
+      "formato": "BANDA_O_ND"
+    },
+    {
+      "orden": 502,
+      "id": "C19.SERVIDOR",
+      "tipo": "DESGLOSE",
+      "etiqueta": "De servidor",
+      "formato": "BANDA_O_ND"
+    },
+    {
+      "orden": 503,
+      "id": "C19.OTRO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Tipo no previsto",
+      "formato": "BANDA_O_ND"
+    },
+    {
+      "orden": 510,
+      "id": "C15",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Registros de onboarding",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 511,
+      "id": "C15.FIRMANTE",
+      "tipo": "DESGLOSE",
+      "etiqueta": "De firmante",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 512,
+      "id": "C15.SERVIDOR",
+      "tipo": "DESGLOSE",
+      "etiqueta": "De servidor",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 513,
+      "id": "C15.OTRO",
+      "tipo": "DESGLOSE",
+      "etiqueta": "Tipo no previsto",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 520,
+      "id": "C28.FIRMANTES",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Firmantes sin identidad automática con referencias históricas",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 521,
+      "id": "C28.REFERENCIAS",
+      "tipo": "COMPLEMENTARIA",
+      "etiqueta": "Referencias históricas a esos firmantes",
+      "formato": "BANDA"
+    },
+    {
+      "orden": 900,
+      "id": "K01",
+      "tipo": "CAPACIDAD",
+      "etiqueta": "Índice único de cédula de firmante (ux_firmante_cedula o equivalente)",
+      "formato": "SI_NO"
+    },
+    {
+      "orden": 901,
+      "id": "K02",
+      "tipo": "CAPACIDAD",
+      "etiqueta": "Extensión pgcrypto",
+      "formato": "PGCRYPTO"
+    },
+    {
+      "orden": 902,
+      "id": "K03.ROLES_ESCRITURA",
+      "tipo": "CAPACIDAD",
+      "etiqueta": "Roles no superusuario con escritura en tablas protegidas (§9.7)",
+      "formato": "ENTERO_ROLES"
+    },
+    {
+      "orden": 903,
+      "id": "K03.SUPERUSUARIOS",
+      "tipo": "CAPACIDAD",
+      "etiqueta": "Roles superusuario",
+      "formato": "ENTERO_ROLES"
+    },
+    {
+      "orden": 908,
+      "id": "K08.VERSION",
+      "tipo": "CAPACIDAD",
+      "etiqueta": "PostgreSQL (server_version_num)",
+      "formato": "VERSION_PG"
+    },
+    {
+      "orden": 909,
+      "id": "K08.MIGRACIONES",
+      "tipo": "CAPACIDAD",
+      "etiqueta": "Migraciones registradas",
+      "formato": "MIGRACIONES"
+    },
+    {
+      "orden": 910,
+      "id": "K09",
+      "tipo": "CAPACIDAD",
+      "etiqueta": "Vigencia de credenciales temporales (credencial_expira_en, 0004)",
+      "formato": "SI_NO_PARCIAL"
+    },
+    {
+      "orden": 911,
+      "id": "K10",
+      "tipo": "CAPACIDAD",
+      "etiqueta": "Sesiones revocables (core.sesion, 0002)",
+      "formato": "SI_NO"
+    },
+    {
+      "orden": 912,
+      "id": "K11",
+      "tipo": "CAPACIDAD",
+      "etiqueta": "Elaborador de acciones (accion_personal.elaborado_por, 0001)",
+      "formato": "SI_NO"
+    },
+    {
+      "orden": 990,
+      "id": "A.NO_PREVISTOS",
+      "tipo": "ALERTA",
+      "etiqueta": "Casos no previstos (C00 o algún estado o tipo OTRO): analizar bajo custodia antes de M1",
+      "formato": "SI_NO"
+    }
+  ]
+}
