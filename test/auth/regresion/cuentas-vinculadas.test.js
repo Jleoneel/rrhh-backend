@@ -84,27 +84,35 @@ describe("01B.1 — cuentas de servidor vinculadas a firmantes", () => {
     assert.deepEqual(await cuenta(sv.jefeArea), antes);
   });
 
-  test("POST /usuarios-servidor: el Responsable no crea la cuenta de un servidor vinculado al Gerente; el administrador sí", { skip: sinPg }, async () => {
+  // 01B.4C, B-01 (I1): la jerarquía sigue decidiendo primero (403 para el
+  // Responsable); quien sí puede administrar la cuenta vinculada tampoco crea
+  // una cuenta de servidor redundante (409, la persona entra con su firmante).
+  test("POST /usuarios-servidor: el Responsable no crea la cuenta de un servidor vinculado al Gerente (403); el administrador tampoco crea una cuenta redundante (409 B-01)", { skip: sinPg }, async () => {
     await e.sql("DELETE FROM core.usuario_servidor WHERE servidor_id = $1", [sv.gerente]);
-    const r = await pedir("POST", "/api/permisos/usuarios-servidor", t.responsable, { servidor_id: sv.gerente, password: "Ficticia#Alta1" });
+    const r = await pedir("POST", "/api/permisos/usuarios-servidor", t.responsable, { servidor_id: sv.gerente });
     assert.equal(r.status, 403, r.texto);
     assert.equal(await cuenta(sv.gerente), undefined);
-    const a = await pedir("POST", "/api/permisos/usuarios-servidor", t.admin, { servidor_id: sv.gerente, password: "Ficticia#Alta1" });
-    assert.equal(a.status, 201, a.texto);
+    const a = await pedir("POST", "/api/permisos/usuarios-servidor", t.admin, { servidor_id: sv.gerente });
+    assert.equal(a.status, 409, a.texto);
+    assert.equal(a.json.codigo, "CUENTA_FIRMANTE_VINCULADA");
     assert.equal("password_hash" in a.json, false);
-    assert.notEqual(await cuenta(sv.gerente), undefined);
+    assert.equal(a.json.credencial_temporal, undefined);
+    assert.equal(await cuenta(sv.gerente), undefined);
   });
 
-  test("crear-cuentas-masivo: omite los servidores vinculados a cuentas que el actor no puede administrar", { skip: sinPg }, async () => {
+  test("crear-cuentas-masivo: omite los servidores vinculados a cuentas que el actor no puede administrar (jerarquía) y, desde B-01, a toda persona con cuenta de firmante", { skip: sinPg }, async () => {
     await e.sql("DELETE FROM core.usuario_servidor WHERE servidor_id = ANY($1::uuid[])", [[sv.gerente, sv.jefeArea]]);
     const r = await pedir("POST", "/api/auth/crear-cuentas-masivo", t.responsable);
     assert.equal(r.status, 200, r.texto);
     assert.ok(r.json.omitidos_por_jerarquia >= 1);
+    assert.ok(r.json.omitidos_con_cuenta_firmante >= 1);
     assert.equal(await cuenta(sv.gerente), undefined, "vinculada al Gerente: no creada por el Responsable");
-    assert.notEqual(await cuenta(sv.jefeArea), undefined, "vinculada a un firmante inferior: creada");
+    assert.equal(await cuenta(sv.jefeArea), undefined, "vinculada a un firmante inferior: sin cuenta redundante (B-01)");
 
     const a = await pedir("POST", "/api/auth/crear-cuentas-masivo", t.admin);
     assert.equal(a.status, 200, a.texto);
-    assert.notEqual(await cuenta(sv.gerente), undefined, "el administrador sí la crea");
+    assert.ok(a.json.omitidos_con_cuenta_firmante >= 2);
+    assert.equal(await cuenta(sv.gerente), undefined, "tampoco el administrador crea cuentas redundantes (B-01)");
+    assert.equal(await cuenta(sv.jefeArea), undefined);
   });
 });

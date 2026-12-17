@@ -225,7 +225,7 @@ describe("01B.3 — seguridad de sesiones (D-05)", () => {
     await barrera.query("BEGIN");
     await barrera.query("SELECT 1 FROM core.firmante WHERE id = $1 FOR UPDATE", [ID.asistente2.id]);
     const p = pedir("PUT", "/api/auth/cambiar-password", token, { passwordActual: CLAVE, passwordNueva: CLAVE_NUEVA });
-    await esperarBloqueadas("SELECT password_hash FROM core.firmante WHERE id = $1 FOR UPDATE");
+    await esperarBloqueadas("FROM core.firmante f WHERE f.id = $1 FOR UPDATE"); // 01B.4C: la consulta lee además cédula y vigencia
     assert.equal((await pedir("POST", "/api/auth/logout", token)).status, 204);
     await barrera.query("COMMIT");
     revocada401(await p);
@@ -244,7 +244,7 @@ describe("01B.3 — seguridad de sesiones (D-05)", () => {
 
   test("T8: el restablecimiento administrativo de la contraseña también revoca las sesiones de la cuenta objetivo", { skip: sinPg }, async () => {
     const victima = t.jefeArea;
-    assert.equal((await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable, { password: CLAVE_NUEVA })).status, 200);
+    assert.equal((await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable)).status, 200);
     revocada401(await pedir("GET", RUTA_AUTENTICADA, victima));
     assert.equal((await pedir("GET", RUTA_AUTENTICADA, t.responsable)).status, 200, "el actor no se ve afectado");
   });
@@ -444,7 +444,7 @@ describe("01B.3 — seguridad de sesiones (D-05)", () => {
     const objetivo = await uno("SELECT password_hash FROM core.firmante WHERE id = $1", [ID.jefeArea.id]);
     await barrera.query("BEGIN");
     await barrera.query("SELECT id FROM core.firmante WHERE id = $1 FOR UPDATE", [ID.responsable.id]);
-    const p = pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable, { password: CLAVE_NUEVA });
+    const p = pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable);
     await esperarBloqueadas("numero_identificacion = ANY($2::text[])");
     await barrera.query("UPDATE core.firmante SET version_sesion = version_sesion + 1 WHERE id = $1", [ID.responsable.id]);
     await barrera.query("COMMIT");

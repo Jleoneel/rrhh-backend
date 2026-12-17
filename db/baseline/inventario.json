@@ -441,7 +441,7 @@
       "tabla": "core.auditoria",
       "nombre": "ck_auditoria_accion",
       "tipo": "c",
-      "definicion": "CHECK ((accion = ANY (ARRAY['SALDO_ASIGNADO'::text, 'SALDO_CORREGIDO'::text, 'VACACION_APROBADA_JEFE'::text, 'VACACION_APROBADA_SUPERIOR'::text, 'VACACION_APROBADA_UATH'::text, 'VACACION_NEGADA'::text, 'PERMISO_APROBADO'::text, 'PERMISO_RECHAZADO'::text])))"
+      "definicion": "CHECK ((accion = ANY (ARRAY['SALDO_ASIGNADO'::text, 'SALDO_CORREGIDO'::text, 'VACACION_APROBADA_JEFE'::text, 'VACACION_APROBADA_SUPERIOR'::text, 'VACACION_APROBADA_UATH'::text, 'VACACION_NEGADA'::text, 'PERMISO_APROBADO'::text, 'PERMISO_RECHAZADO'::text, 'CREDENCIAL_TEMPORAL_EMITIDA'::text])))"
     },
     {
       "tabla": "core.biometrico_comando",
@@ -3870,6 +3870,12 @@
         "tipo": "bigint",
         "no_nulo": true,
         "por_defecto": "0"
+      },
+      {
+        "columna": "credencial_expira_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
       }
     ],
     "core.nivel_gestion": [
@@ -4798,6 +4804,12 @@
         "tipo": "bigint",
         "no_nulo": true,
         "por_defecto": "0"
+      },
+      {
+        "columna": "credencial_expira_en",
+        "tipo": "timestamp with time zone",
+        "no_nulo": false,
+        "por_defecto": null
       }
     ],
     "core.vacacion_solicitud": [

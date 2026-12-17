@@ -34,8 +34,6 @@ import { peticion } from "../../support/http.js";
 import { iniciarEscenario, ID, CARGO, UNIDAD } from "../../support/escenario-auth.js";
 import { ESPACIO_GLOBAL, ESPACIO_CEDULA } from "../../../src/shared/autorizacion/identificaciones.js";
 
-const CLAVE_A = "Clave#FicticiaA1";
-const CLAVE_B = "Clave#FicticiaB2";
 
 describe("01B.1 B-02 — autorización y escritura en la misma transacción", () => {
   let e;
@@ -139,7 +137,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     }
     return sv.id;
   }
-  const ALTA_GERENTE = (cedula) => ({ cedula, nombre: `GERENTE CONCURRENTE FICTICIO ${cedula}`, password: CLAVE_B, cargo: "GERENTE HOSPITALARIO ENCARGADO" });
+  const ALTA_GERENTE = (cedula) => ({ cedula, nombre: `GERENTE CONCURRENTE FICTICIO ${cedula}`, cargo: "GERENTE HOSPITALARIO ENCARGADO" });
 
   /** Bloquea filas de firmante en la barrera (transacción abierta). */
   async function bloquearEnBarrera(ids) {
@@ -154,7 +152,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     const resp = await firmante(ID.responsable.id);
     const objetivo = await firmante(ID.jefeArea.id);
     await bloquearEnBarrera([ID.responsable.id]);
-    const peticion = pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable, { password: CLAVE_A });
+    const peticion = pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable);
     await esperarBloqueadas(ESPERA_FIRMANTES);
     await barrera.query("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.responsable.id, CARGO.JEFE_AREA]);
     await barrera.query("COMMIT");
@@ -170,7 +168,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
   test("desactivación del Responsable confirmada mientras su alta de firmante espera → 401 (sesión revocada) y sin alta", { skip: sinPg }, async () => {
     const resp = await firmante(ID.responsable.id);
     await bloquearEnBarrera([ID.responsable.id]);
-    const peticion = pedir("POST", "/api/firmantes/uath", t.responsable, { cedula: "9999999971", nombre: "ALTA CONCURRENTE", password: CLAVE_A, cargo: "JEFE DE AREA" });
+    const peticion = pedir("POST", "/api/firmantes/uath", t.responsable, { cedula: "9999999971", nombre: "ALTA CONCURRENTE", cargo: "JEFE DE AREA" });
     await esperarBloqueadas(ESPERA_FIRMANTES);
     await barrera.query("UPDATE core.firmante SET activo = false WHERE id = $1", [ID.responsable.id]);
     await barrera.query("COMMIT");
@@ -227,7 +225,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     const objetivo = await firmante(ID.jefeArea.id);
     const hashSv = await hashServidor(svJefe);
     await bloquearEnBarrera([ID.jefeArea.id]);
-    const peticion = pedir("PATCH", `/api/servidores/${svJefe}/reset-password`, t.responsable, { password: CLAVE_A });
+    const peticion = pedir("PATCH", `/api/servidores/${svJefe}/reset-password`, t.responsable);
     await esperarBloqueadas(ESPERA_FIRMANTES);
     await barrera.query("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.jefeArea.id, CARGO.RESPONSABLE_UATH]);
     await barrera.query("COMMIT");
@@ -246,7 +244,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     // bloqueo del actor y queda esperando la cuenta.
     await barrera.query("BEGIN");
     await barrera.query("SELECT 1 FROM core.usuario_servidor WHERE servidor_id = $1 FOR UPDATE", [ID.servidor3.servidorId]);
-    const peticion = pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, t.responsable, { password: CLAVE_A });
+    const peticion = pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, t.responsable);
     await esperarBloqueadas("FOR UPDATE OF sv, us");
     // Degradación concurrente: espera al bloqueo del actor que tiene la operación.
     const degradacion = tercera.query("UPDATE core.firmante SET cargo_id = $2 WHERE id = $1", [ID.responsable.id, CARGO.JEFE_AREA]);
@@ -259,9 +257,9 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     assert.equal((await firmante(ID.responsable.id)).cargo_id, CARGO.JEFE_AREA);
     // Iniciada después de la revocación: denegada (01B.3: la sesión quedó
     // revocada → 401; con una sesión nueva, el cargo vigente → 403).
-    const despues = await pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, t.responsable, { password: CLAVE_B });
+    const despues = await pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, t.responsable);
     assert.equal(despues.status, 401);
-    const nueva = await pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, await e.sesion(ID.responsable), { password: CLAVE_B });
+    const nueva = await pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, await e.sesion(ID.responsable));
     assert.equal(nueva.status, 403);
     await restaurar(ID.responsable.id, resp);
     await e.sql("UPDATE core.usuario_servidor SET password_hash = $2 WHERE servidor_id = $1", [ID.servidor3.servidorId, hashSv3]);
@@ -272,17 +270,20 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     const objetivo = await firmante(ID.jefeArea.id);
     const hashSv = await hashServidor(svJefe);
     await bloquearEnBarrera([ID.jefeArea.id]);
-    const a = pedir("PATCH", `/api/servidores/${svJefe}/reset-password`, t.admin, { password: CLAVE_A });
-    const b = pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable, { password: CLAVE_B });
+    const a = pedir("PATCH", `/api/servidores/${svJefe}/reset-password`, t.admin);
+    const b = pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable);
     await esperarBloqueadas(ESPERA_FIRMANTES, 2);
     await barrera.query("ROLLBACK");
     const [ra, rb] = await Promise.all([a, b]);
     assert.equal(ra.status, 200, ra.texto);
     assert.equal(rb.status, 200, rb.texto);
-    assert.equal(await bcrypt.compare(CLAVE_A, await hashServidor(svJefe)), true);
+    // 01B.4C: cada restablecimiento emite su propia credencial temporal.
+    const claveA = ra.json.credencial_temporal.valor;
+    const claveB = rb.json.credencial_temporal.valor;
+    assert.equal(await bcrypt.compare(claveA, await hashServidor(svJefe)), true);
     const f = await firmante(ID.jefeArea.id);
-    const finalA = await bcrypt.compare(CLAVE_A, f.password_hash);
-    const finalB = await bcrypt.compare(CLAVE_B, f.password_hash);
+    const finalA = await bcrypt.compare(claveA, f.password_hash);
+    const finalB = await bcrypt.compare(claveB, f.password_hash);
     assert.equal(finalA !== finalB, true, "la cuenta de firmante queda con exactamente una de las dos claves");
     assert.equal(f.debe_cambiar_password, true);
     await restaurar(ID.jefeArea.id, objetivo);
@@ -296,7 +297,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     process.env.ADMIN_TX_LOCK_TIMEOUT_MS = "100";
     try {
       await bloquearEnBarrera([ID.jefeArea.id]);
-      const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable, { password: CLAVE_A });
+      const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable);
       await barrera.query("ROLLBACK");
       assert.equal(r.status, 409, r.texto);
       assert.equal(r.json?.reintentable, true);
@@ -352,7 +353,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     await esperarBloqueadas(ESPERA_FIRMANTES);
     // El reset del Responsable sobre la cuenta de servidor de esa cédula
     // espera la identificación (el firmante todavía no existe).
-    const reset = pedir("PATCH", `/api/servidores/${sv}/reset-password`, t.responsable, { password: CLAVE_A });
+    const reset = pedir("PATCH", `/api/servidores/${sv}/reset-password`, t.responsable);
     await esperarConsultivos();
     await barrera.query("ROLLBACK");
     const ra = await alta;
@@ -361,7 +362,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     assert.equal(rr.status, 403, rr.texto);
     assert.equal(await hashServidor(sv), hashSv);
     const nuevo = await uno("SELECT password_hash FROM core.firmante WHERE numero_identificacion = $1", [cedula]);
-    assert.equal(await bcrypt.compare(CLAVE_B, nuevo.password_hash), true, "la cuenta del Gerente conserva su clave");
+    assert.equal(await bcrypt.compare(ra.json.credencial_temporal.valor, nuevo.password_hash), true, "la cuenta del Gerente conserva su credencial");
   });
 
   test("alta concurrente de un firmante con la misma cédula, DESPUÉS de bloquearla: el alta espera a que termine el reset (sin intercalarse)", { skip: sinPg }, async () => {
@@ -371,7 +372,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     // en la cuenta de servidor (barrera).
     await barrera.query("BEGIN");
     await barrera.query("SELECT 1 FROM core.usuario_servidor WHERE servidor_id = $1 FOR UPDATE", [sv]);
-    const reset = pedir("PATCH", `/api/servidores/${sv}/reset-password`, t.responsable, { password: CLAVE_A });
+    const reset = pedir("PATCH", `/api/servidores/${sv}/reset-password`, t.responsable);
     await esperarBloqueadas("FOR UPDATE OF sv, us");
     // Un alta de firmante protegido con esa cédula NO puede intercalarse.
     const alta = pedir("POST", "/api/firmantes/uath", t.admin, ALTA_GERENTE(cedula));
@@ -382,12 +383,13 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     assert.equal(rr.json.tambien_firmante, false, "el reset decidió sin vinculada: el alta aún no existía para él");
     const ra = await alta;
     assert.equal(ra.status, 201, ra.texto);
-    assert.equal(await bcrypt.compare(CLAVE_A, await hashServidor(sv)), true);
+    assert.equal(await bcrypt.compare(rr.json.credencial_temporal.valor, await hashServidor(sv)), true);
     const nuevo = await uno("SELECT password_hash FROM core.firmante WHERE numero_identificacion = $1", [cedula]);
-    assert.equal(await bcrypt.compare(CLAVE_B, nuevo.password_hash), true, "el reset no alcanzó a la cuenta creada después");
+    assert.equal(await bcrypt.compare(ra.json.credencial_temporal.valor, nuevo.password_hash), true, "el reset no alcanzó a la cuenta creada después");
+    assert.equal(await bcrypt.compare(rr.json.credencial_temporal.valor, nuevo.password_hash), false);
   });
 
-  test("cambio de identificación durante la creación masiva: no se crea NINGUNA cuenta (409 reintentable); al reintentar, la credencial corresponde a la cédula vigente", { skip: sinPg }, async () => {
+  test("cambio de identificación durante la creación masiva: no se crea NINGUNA cuenta (409 reintentable); al reintentar, la cuenta queda pendiente de entrega (01B.4C)", { skip: sinPg }, async () => {
     const sv = await servidorConCuenta("9999999983", "MASIVO CAMBIA CEDULA", { conCuenta: false });
     const cuentasAntes = (await uno("SELECT count(*)::int AS n FROM core.usuario_servidor")).n;
     // La barrera participa en el protocolo (como una edición de servidor):
@@ -405,9 +407,12 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
 
     const r2 = await pedir("POST", "/api/auth/crear-cuentas-masivo", t.responsable);
     assert.equal(r2.status, 200, r2.texto);
-    const { password_hash } = await uno("SELECT password_hash FROM core.usuario_servidor WHERE servidor_id = $1", [sv]);
-    assert.equal(await bcrypt.compare("9999999984", password_hash), true, "credencial inicial de la cédula vigente");
-    assert.equal(await bcrypt.compare("9999999983", password_hash), false);
+    // 01B.4C (Q-C1): sin credencial entregable; ninguna cédula es credencial.
+    const cuenta = await uno("SELECT password_hash, debe_cambiar_password, credencial_expira_en FROM core.usuario_servidor WHERE servidor_id = $1", [sv]);
+    assert.equal(await bcrypt.compare("9999999984", cuenta.password_hash), false);
+    assert.equal(await bcrypt.compare("9999999983", cuenta.password_hash), false);
+    assert.equal(cuenta.debe_cambiar_password, true);
+    assert.equal(cuenta.credencial_expira_en, null, "pendiente de entrega");
   });
 
   test("importación posicional con alta concurrente de un firmante protegido: espera y omite la fila completa (correo del servidor intacto)", { skip: sinPg }, async () => {
@@ -476,7 +481,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
     const hashSv = await hashServidor(svJefe);
     const f = await firmante(ID.jefeArea.id);
     await conFallo("core.firmante", `NEW.id = '${ID.jefeArea.id}'`, async () => {
-      const r = await pedir("PATCH", `/api/servidores/${svJefe}/reset-password`, t.admin, { password: CLAVE_A });
+      const r = await pedir("PATCH", `/api/servidores/${svJefe}/reset-password`, t.admin);
       assert.equal(r.status, 500);
       assert.doesNotMatch(r.texto, /fallo inyectado/);
     });
@@ -496,7 +501,7 @@ describe("01B.1 B-02 — autorización y escritura en la misma transacción", ()
   test("fallo inyectado al asignar la jefatura → tampoco se crea el firmante (alta y asignación atómicas)", { skip: sinPg }, async () => {
     await conFallo("core.unidad_organica", "true", async () => {
       const r = await pedir("POST", "/api/permisos/jefes-firmante", t.responsable, {
-        cedula: "9999999972", nombre: "JEFE ATOMICO FICTICIO", password: CLAVE_A, unidad_organica_id: UNIDAD.LABORATORIO,
+        cedula: "9999999972", nombre: "JEFE ATOMICO FICTICIO", unidad_organica_id: UNIDAD.LABORATORIO,
       });
       assert.equal(r.status, 500);
     });

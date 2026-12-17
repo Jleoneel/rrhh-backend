@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { perfilDeAlcance } from "../../shared/autorizacion/alcance.js";
 import { pool } from "../../db.js";
-import bcrypt from "bcrypt";
 import {
   requireAuth,
   requireFirmante,
@@ -20,6 +19,15 @@ import {
   responderError,
 } from "../../shared/autorizacion/transaccionAdministrativa.js";
 import { cargoIdsEquivalentes } from "../../shared/constants/cargos.js";
+import {
+  SQL_EXPIRA,
+  auditarEmisionCredencial,
+  credencialEmitida,
+  prepararCredencial,
+  rechazarPasswordAportada,
+  responderConCredencial,
+  traePassword,
+} from "../../shared/autorizacion/credenciales.js";
 
 // Alta de unidades (D-03, decisión del PO): el Asistente UATH (y
 // equivalentes) conserva el alta SIN jefatura; con jefatura, solo
@@ -623,14 +631,17 @@ router.put(
 // 01B.1 (SEC-02, D-03): crear y asignar jefaturas, solo Administrador del
 // Sistema y Responsable UATH. Hash fuera de la transacción; dentro: actor
 // revalidado → unidad bloqueada → alta del firmante → asignación (atómico).
+// 01B.4C (D-08, P4-08): el operador ya no elige la contraseña; se emite una
+// credencial temporal (72 h) devuelta una sola vez y auditada sin su valor.
 router.post(
   "/jefes-firmante",
   requireAuth,
   requireAdministracionUath,
   async (req, res) => {
-    const { cedula, nombre, password, unidad_organica_id } = req.body;
+    if (traePassword(req.body)) return rechazarPasswordAportada(res);
+    const { cedula, nombre, unidad_organica_id } = req.body ?? {};
 
-    if (!cedula || !nombre || !password || !unidad_organica_id) {
+    if (!cedula || !nombre || !unidad_organica_id) {
       return res
         .status(400)
         .json({ message: "Todos los campos son requeridos" });
@@ -642,18 +653,13 @@ router.post(
         .json({ message: "La cédula debe tener 10 dígitos" });
     }
 
-    if (password.length < 6) {
-      return res
-        .status(400)
-        .json({ message: "La contraseña debe tener al menos 6 caracteres" });
-    }
     if (!esUuid(String(unidad_organica_id))) {
       return res.status(404).json({ message: "Unidad no encontrada" });
     }
 
     try {
-      const hash = await bcrypt.hash(password.trim(), 10);
-      await ejecutarAdministrativa(req, { autorizarActor: exigirActorAdministrativo, cedulas: [cedula.trim()] }, async ({ client, jer, actor }) => {
+      const credencial = await prepararCredencial();
+      const emitida = await ejecutarAdministrativa(req, { autorizarActor: exigirActorAdministrativo, cedulas: [cedula.trim()] }, async ({ client, jer, actor }) => {
         // Alta de una cuenta: con la jerarquía no verificable, el RESP no da altas.
         exigirJerarquiaDeterminable(actor, jer);
         const u = await client.query(
@@ -675,20 +681,28 @@ router.post(
 
         const firmanteR = await client.query(
           `
-          INSERT INTO core.firmante (numero_identificacion, nombre, activo, cargo_id, password_hash)
-          VALUES ($1, $2, true, $3, $4)
-          RETURNING id
+          INSERT INTO core.firmante (numero_identificacion, nombre, activo, cargo_id, password_hash,
+                                     debe_cambiar_password, credencial_expira_en)
+          VALUES ($1, $2, true, $3, $4, true, ${SQL_EXPIRA})
+          RETURNING id, credencial_expira_en
         `,
-          [cedula.trim(), nombre.trim().toUpperCase(), cargoR.rows[0].id, hash],
+          [cedula.trim(), nombre.trim().toUpperCase(), cargoR.rows[0].id, credencial.hash],
         );
         await client.query(
           `UPDATE core.unidad_organica SET jefe_id = $1 WHERE id = $2`,
           [firmanteR.rows[0].id, unidad_organica_id],
         );
+        const { id: firmanteId, credencial_expira_en: expiraEn } = firmanteR.rows[0];
+        await auditarEmisionCredencial(client, {
+          actorId: actor.id, cuenta: { tipo: "FIRMANTE", id: firmanteId }, operacion: "ALTA", expiraEn,
+        });
+        return { firmanteId, expiraEn };
       });
-      return res
-        .status(201)
-        .json({ message: "Jefe de área creado y asignado correctamente" });
+      return responderConCredencial(res, 201, {
+        message: "Jefe de área creado y asignado correctamente. Entregue la credencial temporal por el canal institucional.",
+        firmante_id: emitida.firmanteId,
+        credencial_temporal: credencialEmitida(credencial.valor, emitida.expiraEn),
+      });
     } catch (err) {
       return responderError(res, err, "la creación del jefe");
     }

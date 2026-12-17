@@ -166,6 +166,9 @@ before(async () => {
     const c = await conectar(bd.nombre);
     try {
       const us = (await c.query("SELECT id FROM core.usuario_servidor WHERE servidor_id = $1", [fid("5001")])).rows[0];
+      // 01B.4C (I-03): la cuenta ficticia f003 debe cambiar su clave en el
+      // fixture; aquí se usa como identidad OPERATIVA (sesión no restringida).
+      await c.query("UPDATE core.firmante SET debe_cambiar_password = false WHERE id = $1", [fid("f003")]);
       tokens.firmanteUath = await sesionFicticia(c, "FIRMANTE", fid("f003"));
       tokens.jefe = await sesionFicticia(c, "FIRMANTE", fid("f002"));
       tokens.admin = await sesionFicticia(c, "FIRMANTE", fid("f001"));

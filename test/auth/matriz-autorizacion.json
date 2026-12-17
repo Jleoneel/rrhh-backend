@@ -7,7 +7,7 @@
       "rateLimit"
     ],
     "acceso_actual": "Anónimo",
-    "control_objeto_estado": "Busca firmante por cédula (prioridad) y luego servidor; exige activo, hash bcrypt válido; límites 5/cédula y 30/IP por 15 min",
+    "control_objeto_estado": "Busca firmante por cédula (prioridad) y luego servidor; exige activo, hash bcrypt válido; límites 5/cédula y 30/IP por 15 min; 01B.4C: con la contraseña correcta, una credencial temporal no vigente (cambio pendiente y vigencia vencida o NULL: P4-09, Q-C2 A) → 403 CREDENCIAL_TEMPORAL_CADUCADA sin crear sesión; con cambio pendiente la sesión nace RESTRINGIDA (solo cambiar-password y logout)",
     "clasificacion": "comprobado",
     "hallazgos": [
       "SEC-11",
@@ -15,10 +15,11 @@
     ],
     "hallazgos_corregidos": [],
     "pruebas": [
-      "regresion/autenticacion"
+      "regresion/autenticacion",
+      "regresion/credenciales"
     ],
     "revalidacion_actual": "n/a",
-    "politica_objetivo": "Anónimo. Si debe_cambiar_password: token RESTRINGIDO a cambiar-password (D-08). Sin enumeración de usuarios (SEC-11).",
+    "politica_objetivo": "Anónimo. Si debe_cambiar_password: sesión RESTRINGIDA a cambiar-password y logout (D-08, implementado en 01B.4C). Sin enumeración de usuarios (SEC-11).",
     "decisiones": [
       "D-05",
       "D-08"
@@ -34,47 +35,48 @@
     "metodo": "PUT",
     "ruta": "/api/auth/cambiar-password",
     "cadena": [
-      "requireAuth"
+      "requireAuthCambioPassword"
     ],
-    "acceso_actual": "Cualquier sesión (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Solo la cuenta de la sesión (BD); exige contraseña actual; transacción con la cuenta bloqueada y la sesión revalidada; revoca TODAS las sesiones de la cuenta, también la actual, y exige un nuevo inicio de sesión (T8, 01B.3)",
+    "acceso_actual": "Cualquier sesión vigente (FIRMANTE o SERVIDOR), incluida la RESTRINGIDA (cambio de contraseña pendiente; 01B.4C)",
+    "control_objeto_estado": "Solo la cuenta de la sesión (BD); exige contraseña actual; transacción con la cuenta bloqueada y la sesión revalidada; revoca TODAS las sesiones de la cuenta, también la actual, y exige un nuevo inicio de sesión (T8, 01B.3); 01B.4C: política P4-10/Q-C3 en el backend (≥ 15 caracteres, ≤ 72 bytes, distinta de la actual, sin la cédula; 400 PASSWORD_NO_CUMPLE con las reglas, nunca el valor); credencial temporal no vigente → 403 CREDENCIAL_TEMPORAL_CADUCADA sin cambios (comprobado con la cuenta bloqueada); al cambiarla: debe_cambiar_password = false y credencial_expira_en = NULL",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [
       "regresion/autenticacion",
-      "regresion/sesiones"
+      "regresion/sesiones",
+      "regresion/credenciales"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Sesión propia, incluido el token restringido de D-08. Al cambiarla se revocan las demás sesiones (D-05).",
     "decisiones": [
       "D-05",
       "D-08"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "prioridad": null,
     "incompatibilidad": null,
     "aclaracion": null,
     "fuente": "src/modules/auth/auth.routes.js:26",
-    "fase_implementacion": "01B.3",
-    "residual": "D-08: el token restringido a cambiar-password (debe_cambiar_password) no está implementado (01B.4)."
+    "fase_implementacion": "01B.4"
   },
   {
     "metodo": "POST",
     "ruta": "/api/auth/logout",
     "cadena": [
-      "requireAuth"
+      "requireAuthCambioPassword"
     ],
-    "acceso_actual": "Cualquier sesión vigente (FIRMANTE o SERVIDOR)",
-    "control_objeto_estado": "Revoca ÚNICAMENTE la sesión actual (core.sesion); otras sesiones de la cuenta siguen vigentes (T3); cierra los SSE de esa sesión en el proceso",
+    "acceso_actual": "Cualquier sesión vigente (FIRMANTE o SERVIDOR), incluida la RESTRINGIDA (01B.4C)",
+    "control_objeto_estado": "Revoca ÚNICAMENTE la sesión actual (core.sesion); otras sesiones de la cuenta siguen vigentes (T3); cierra los SSE de esa sesión en el proceso; 01B.4C: se admite también con la credencial temporal caducada",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [
-      "regresion/sesiones"
+      "regresion/sesiones",
+      "regresion/credenciales"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Sesión propia. Cierra solo la sesión actual, sin afectar a otros dispositivos (T3, D-05).",
     "decisiones": [
       "D-05"
@@ -95,21 +97,22 @@
       "requireCargo"
     ],
     "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Servidores sin cuenta (lista y hashes fuera de la transacción); se omiten los vinculados a cuentas que el actor no puede administrar (omitidos_por_jerarquia); contraseña inicial = cédula (SEC-09); bloqueo global de identificaciones (identificaciones.js): cédulas y vínculos estables hasta el COMMIT; candidatos re-bloqueados: si alguna cédula cambió desde el cálculo del hash, 409 reintentable sin crear ninguna cuenta",
+    "control_objeto_estado": "Servidores sin cuenta (lista y hashes fuera de la transacción); se omiten los vinculados a cuentas que el actor no puede administrar (omitidos_por_jerarquia); bloqueo global de identificaciones (identificaciones.js): cédulas y vínculos estables hasta el COMMIT; candidatos re-bloqueados: si alguna cédula cambió desde la lectura de candidatos, 409 reintentable sin crear ninguna cuenta; 01B.4C (Q-C1): NO emite credenciales: cuentas PENDIENTES DE ENTREGA (hash de un secreto aleatorio descartado, cambio obligatorio, sin vigencia: no pueden iniciar sesión); la credencial se emite individualmente al entregarla (PATCH /api/servidores/:id/reset-password); 01B.4C, B-01 (I1): se omiten también las personas con cuenta de firmante, activa o no (omitidos_con_cuenta_firmante)",
     "clasificacion": "comprobado",
-    "hallazgos": [
-      "SEC-09"
-    ],
+    "hallazgos": [],
     "hallazgos_corregidos": [
       "SEC-02",
-      "SEC-08"
+      "SEC-08",
+      "SEC-09"
     ],
     "pruebas": [
       "regresion/administracion",
       "regresion/autorizacion",
       "regresion/jerarquia-configuracion",
       "regresion/cuentas-vinculadas",
-      "regresion/concurrencia"
+      "regresion/concurrencia",
+      "regresion/credenciales",
+      "regresion/credenciales-vinculadas"
     ],
     "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Credenciales iniciales no predecibles (D-08).",
@@ -118,11 +121,10 @@
       "D-08",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "fase_implementacion": "01B.1",
-    "residual": "D-08/SEC-09: contraseña inicial derivable (cédula).",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.4",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden la operación (hoy cualquier FIRMANTE). Cambia el procedimiento de entrega de la clave inicial (ya no es la cédula).",
     "aclaracion": "A-09",
     "fuente": "src/modules/auth/auth.routes.js:41"
@@ -142,7 +144,7 @@
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "RESP, ADM (sin cambios).",
     "decisiones": [
       "D-05"
@@ -167,7 +169,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "RESP, ADM (sin cambios).",
     "decisiones": [
       "D-05"
@@ -225,7 +227,7 @@
     "pruebas": [
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
@@ -259,7 +261,7 @@
       "regresion/alcance-informacion",
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
@@ -350,7 +352,7 @@
       "regresion/alcance-informacion",
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
@@ -385,7 +387,7 @@
       "regresion/alcance-informacion",
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
@@ -451,7 +453,7 @@
       "regresion/alcance-informacion",
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
@@ -513,7 +515,7 @@
       "regresion/alcance-informacion",
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
@@ -604,7 +606,7 @@
     "pruebas": [
       "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "P4-02/P4-03/P4-05 (ratificadas).",
     "decisiones": [
       "D-06",
@@ -632,7 +634,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (sin decisión específica; ¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -657,7 +659,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -682,7 +684,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -702,7 +704,7 @@
       "requireCargo"
     ],
     "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Atómico: firmantes vinculados (misma cédula) bloqueados junto al actor y sometidos a la misma jerarquía; si alguno es propio o de rango igual/superior, 403 sin cambiar ninguna cuenta; vínculo verificado tras el bloqueo; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo",
+    "control_objeto_estado": "Atómico: firmantes vinculados (misma cédula) bloqueados junto al actor y sometidos a la misma jerarquía; si alguno es propio o de rango igual/superior, 403 sin cambiar ninguna cuenta; vínculo verificado tras el bloqueo; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5); la cuenta de firmante vinculada recibe la MISMA credencial y vigencia (una fila de auditoría por cuenta); también entrega la credencial de las cuentas pendientes de la creación masiva; 01B.4C, B-01 (I1): con alguna cuenta de firmante vinculada INACTIVA → 409 CUENTA_FIRMANTE_INACTIVA_VINCULADA sin efectos; servidor SIN cuenta de servidor y con cuenta de firmante activa → la credencial se emite solo para la cuenta de firmante (solo_firmante, auditoría propagada_desde SERVIDOR_SIN_CUENTA), sin crear cuenta de servidor; sin cuenta ni firmante → 404 como antes",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -714,7 +716,9 @@
       "regresion/concurrencia",
       "regresion/jerarquia-configuracion",
       "regresion/cuentas-vinculadas",
-      "regresion/sesiones"
+      "regresion/sesiones",
+      "regresion/credenciales",
+      "regresion/credenciales-vinculadas"
     ],
     "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP (cuentas de servidores, D-02). Nunca restablece cuentas de FIRMANTE de rango igual o superior (D-01). Credencial no predecible (D-08).",
@@ -724,11 +728,10 @@
       "D-08",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "fase_implementacion": "01B.1",
-    "residual": "D-08: clave elegida por el operador; cambio obligatorio no aplicado en backend.",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.4",
+    "prioridad": null,
     "incompatibilidad": "ASIS pierde el restablecimiento de claves de servidores. Deja de propagarse en silencio a la cuenta de firmante con la misma cédula.",
     "aclaracion": "A-02",
     "fuente": "src/modules/servidores/servidores.routes.js:641"
@@ -779,7 +782,7 @@
       "regresion/recursos-notificaciones",
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-07",
@@ -813,7 +816,7 @@
       "regresion/recursos-notificaciones",
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-07",
@@ -867,7 +870,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Sesión propia.",
     "decisiones": [
       "D-05"
@@ -898,7 +901,7 @@
     "pruebas": [
       "regresion/acciones-firma-edicion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Firmante con el cargo VIGENTE en BD (no el del token) y su turno de firma (SEC-04).",
     "decisiones": [
       "D-05"
@@ -922,7 +925,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Propias.",
     "decisiones": [
       "D-05"
@@ -976,7 +979,7 @@
       "regresion/alcance-informacion",
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "P4-02 y Q-D5-1 (ratificadas): ADM, RESP, ASIS, GER global; JEFE sus unidades y su participación (mismo alcance que su listado); FIRM sin jefatura, sus trámites y en los que participa; SRV sin acceso.",
     "decisiones": [
       "D-06",
@@ -1006,7 +1009,7 @@
     "pruebas": [
       "regresion/autenticacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1030,7 +1033,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1054,7 +1057,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1078,7 +1081,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1103,7 +1106,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -1127,7 +1130,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1151,7 +1154,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1175,7 +1178,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1199,7 +1202,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1223,7 +1226,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1247,7 +1250,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -1278,7 +1281,7 @@
       "regresion/alcance-informacion",
       "regresion/alcance-acciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D2-1 y Q-D2-2 (ratificadas, 2026-12-16): ADM, RESP, ASIS global; JEFE sus unidades (puesto o propuesta) y su participación; GER y FIRM sin jefatura, propias y participación (paso vigente o firma histórica); SRV solo la propia.",
     "decisiones": [
       "D-06",
@@ -1333,7 +1336,7 @@
       "requireCargo"
     ],
     "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Cargo privilegiado (ADM, RESP, Gerente, Asistente UATH y equivalentes) solo si el actor es ADM; jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); hash fuera de la transacción; clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas",
+    "control_objeto_estado": "Cargo privilegiado (ADM, RESP, Gerente, Asistente UATH y equivalentes) solo si el actor es ADM; jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); hash fuera de la transacción; clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -1344,7 +1347,8 @@
       "regresion/administracion",
       "regresion/autorizacion",
       "regresion/concurrencia",
-      "regresion/jerarquia-configuracion"
+      "regresion/jerarquia-configuracion",
+      "regresion/credenciales"
     ],
     "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Solo ADM asigna cargos administrativos privilegiados. Clave inicial no predecible (D-08).",
@@ -1353,11 +1357,10 @@
       "D-08",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "fase_implementacion": "01B.1",
-    "residual": "D-08: clave inicial elegida por el operador (no aleatoria).",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.4",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden el alta de firmantes. RESP no puede crear cuentas con cargo privilegiado.",
     "aclaracion": "A-02",
     "fuente": "src/modules/firmantes/firmantes.routes.js:25"
@@ -1406,7 +1409,7 @@
       "requireCargo"
     ],
     "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada (RESP solo rango inferior; nunca la propia); jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); fija debe_cambiar_password",
+    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada (RESP solo rango inferior; nunca la propia); jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); fija debe_cambiar_password; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5); 01B.4C, B-01: cuenta de firmante INACTIVA → 409 CUENTA_INACTIVA sin efectos (su credencial no serviría para iniciar sesión)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -1417,7 +1420,9 @@
       "regresion/autorizacion",
       "regresion/concurrencia",
       "regresion/jerarquia-configuracion",
-      "regresion/sesiones"
+      "regresion/sesiones",
+      "regresion/credenciales",
+      "regresion/credenciales-vinculadas"
     ],
     "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM; RESP solo sobre cuentas de rango inferior. Nunca la propia por esta vía. Revoca sesiones (D-05); clave no predecible (D-08).",
@@ -1426,11 +1431,10 @@
       "D-05",
       "D-08"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "fase_implementacion": "01B.1",
-    "residual": "D-08: clave elegida por el operador; el cambio obligatorio no se aplica en backend (N-05).",
-    "prioridad": "P1",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.4",
+    "prioridad": null,
     "incompatibilidad": "ASIS pierde el restablecimiento de claves de firmantes. RESP pierde el de cuentas superiores (admin).",
     "aclaracion": "A-02",
     "fuente": "src/modules/firmantes/firmantes.routes.js:27"
@@ -1514,7 +1518,7 @@
       "regresion/recursos-notificaciones",
       "regresion/sesiones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatarios: titulares VIGENTES del cargo. SSE revalidado al conectar y cerrado ante revocación (D-05).",
     "decisiones": [
       "D-05",
@@ -1546,7 +1550,7 @@
       "regresion/notificaciones-firma-flujo",
       "regresion/recursos-notificaciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Titulares vigentes del cargo, con estado de lectura individual (P4-06).",
     "decisiones": [
       "D-05",
@@ -1578,7 +1582,7 @@
       "regresion/notificaciones-firma-flujo",
       "regresion/recursos-notificaciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Titulares vigentes del cargo; marca solo la lectura propia (P4-06).",
     "decisiones": [
       "D-05",
@@ -1610,7 +1614,7 @@
       "regresion/notificaciones-firma-flujo",
       "regresion/recursos-notificaciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Titulares vigentes del cargo destinatario; lectura propia (P4-06); ajena o inexistente → 404 (P4-05).",
     "decisiones": [
       "D-05",
@@ -1637,7 +1641,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
     "decisiones": [
       "D-05"
@@ -1661,7 +1665,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -1687,7 +1691,7 @@
     "pruebas": [
       "regresion/recursos-notificaciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario; ajena o inexistente → 404 (P4-05).",
     "decisiones": [
       "D-05",
@@ -1713,7 +1717,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -1733,7 +1737,7 @@
       "requireCargo"
     ],
     "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Todas las cuentas de servidor",
+    "control_objeto_estado": "Todas las cuentas de servidor; 01B.4C: estado_credencial derivado (ACTIVA, TEMPORAL_VIGENTE, TEMPORAL_CADUCADA, PENDIENTE_ENTREGA) y vigencia, sin hashes",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -1741,7 +1745,8 @@
     ],
     "pruebas": [
       "regresion/administracion",
-      "regresion/autorizacion"
+      "regresion/autorizacion",
+      "regresion/credenciales"
     ],
     "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP.",
@@ -1765,7 +1770,7 @@
       "requireCargo"
     ],
     "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Servidor sin cuenta; la cuenta de firmante vinculada (misma cédula) se somete a la jerarquía; respuesta sin hash; clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo",
+    "control_objeto_estado": "Servidor sin cuenta; la cuenta de firmante vinculada (misma cédula) se somete a la jerarquía; respuesta sin hash; clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5); 01B.4C, B-01 (I1): si la persona tiene cuenta de firmante (misma cédula), tras la jerarquía (403) no se crea cuenta de servidor redundante ni se emite credencial: 409 CUENTA_FIRMANTE_VINCULADA (activa; recuperación con «Generar credencial temporal») o CUENTA_FIRMANTE_INACTIVA_VINCULADA (inactiva; reactivación previa), sin efectos",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -1776,7 +1781,9 @@
       "regresion/administracion",
       "regresion/autorizacion",
       "regresion/cuentas-vinculadas",
-      "regresion/concurrencia"
+      "regresion/concurrencia",
+      "regresion/credenciales",
+      "regresion/credenciales-vinculadas"
     ],
     "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Credencial no predecible (D-08).",
@@ -1785,11 +1792,10 @@
       "D-08",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "fase_implementacion": "01B.1",
-    "residual": "D-08: clave inicial elegida por el operador.",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.4",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden el alta de cuentas.",
     "aclaracion": "A-09",
     "fuente": "src/modules/permisos/usuarios-servidor.routes.js:162"
@@ -1878,7 +1884,7 @@
       "regresion/sesiones",
       "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "P4-01 (ratificada): ADM, RESP, ASIS y equivalentes consultan los saldos ajenos; JEFE, GER y FIRM sin acceso; cada persona consulta el suyo (mi-saldo).",
     "decisiones": [
       "D-02",
@@ -1980,7 +1986,7 @@
       "regresion/autorizacion",
       "regresion/sesiones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "SRV propio.",
     "decisiones": [
       "D-05"
@@ -2007,7 +2013,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -2036,7 +2042,7 @@
     "pruebas": [
       "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "P4-02/P4-03 (ratificadas).",
     "decisiones": [
       "D-06",
@@ -2096,7 +2102,7 @@
     "pruebas": [
       "regresion/traslados"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión y la cuenta; requireCargo revalida además activo y cargo. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión y la cuenta; requireCargo revalida además activo y cargo. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ADM, RESP, ASIS y equivalentes (A-05, 2026-12-16); datos mínimos para el traslado; cédula completa solo para estos cargos (ratificado por el PO el 2026-12-16).",
     "decisiones": [
       "D-03",
@@ -2158,7 +2164,7 @@
     "pruebas": [
       "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "P4-02/P4-03/P4-05 (ratificadas).",
     "decisiones": [
       "D-06",
@@ -2186,7 +2192,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -2211,7 +2217,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Propuesta: ADM, RESP (altera la cadena de aprobación; D-03).",
     "decisiones": [
       "D-03",
@@ -2237,7 +2243,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Propuesta: ADM, RESP (derecho anual de vacaciones; D-02).",
     "decisiones": [
       "D-02",
@@ -2292,7 +2298,7 @@
       "requireCargo"
     ],
     "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Crea JEFE DE AREA (cargo no privilegiado) y lo asigna a la unidad, atómico (unidad inexistente → 404 sin alta); clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas",
+    "control_objeto_estado": "Crea JEFE DE AREA (cargo no privilegiado) y lo asigna a la unidad, atómico (unidad inexistente → 404 sin alta); clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -2302,7 +2308,8 @@
     "pruebas": [
       "regresion/administracion",
       "regresion/autorizacion",
-      "regresion/concurrencia"
+      "regresion/concurrencia",
+      "regresion/credenciales"
     ],
     "revalidacion_actual": "completa en la escritura: transacción administrativa que bloquea (FOR UPDATE, orden por id) y relee al actor —activo y ADM/RESP por identificador— y a las filas objetivo antes de persistir; requireCargo queda como filtro previo; la sesión del actor se revalida con su cuenta bloqueada (cuenta → sesión, FOR SHARE) antes de decidir (01B.3)",
     "politica_objetivo": "ADM, RESP. Clave inicial no predecible (D-08).",
@@ -2311,11 +2318,10 @@
       "D-08",
       "D-05"
     ],
-    "conformidad": "parcial",
-    "implementacion": "parcial",
-    "fase_implementacion": "01B.1",
-    "residual": "D-08: clave inicial elegida por el operador.",
-    "prioridad": "P2",
+    "conformidad": "conforme",
+    "implementacion": "implementada",
+    "fase_implementacion": "01B.4",
+    "prioridad": null,
     "incompatibilidad": "ASIS y jefes pierden el alta de jefes.",
     "aclaracion": "A-09",
     "fuente": "src/modules/permisos/jefes.routes.js:498"
@@ -2337,7 +2343,7 @@
     "pruebas": [
       "regresion/duplicados"
     ],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D5-2 (ratificada, 2026-12-16): ADM, RESP, ASIS y equivalentes (AUX, ANALISTA_TH), en la consulta y en el descarte (constante compartida CARGOS_DUPLICADOS).",
     "decisiones": [
       "D-06",
@@ -2367,7 +2373,7 @@
     "pruebas": [
       "regresion/duplicados"
     ],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Q-D5-2 (ratificada, 2026-12-16): ADM, RESP, ASIS y equivalentes (AUX, ANALISTA_TH), en la consulta y en el descarte (constante compartida CARGOS_DUPLICADOS).",
     "decisiones": [
       "D-05"
@@ -2398,7 +2404,7 @@
     "pruebas": [
       "regresion/sesiones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "SRV propio.",
     "decisiones": [
       "D-05"
@@ -2426,7 +2432,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "SRV propio (unidad vigente en BD, no la del token).",
     "decisiones": [
       "D-05"
@@ -2455,7 +2461,7 @@
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "SRV dueño, PENDIENTE.",
     "decisiones": [
       "D-05"
@@ -2482,7 +2488,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -2510,7 +2516,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -2537,7 +2543,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "FIRM dueño, PENDIENTE.",
     "decisiones": [
       "D-05"
@@ -2566,7 +2572,7 @@
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Jefe asignado (incluido GER: asignadas).",
     "decisiones": [
       "D-05"
@@ -2620,7 +2626,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Cualquier sesión (catálogo).",
     "decisiones": [
       "D-05"
@@ -2649,7 +2655,7 @@
     "pruebas": [
       "regresion/recursos-notificaciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Exclusivamente ADM y RESP (P4-07; consumidor: Gestión de Jefes, asignación de jefaturas reservada por D-03); datos mínimos.",
     "decisiones": [
       "D-07",
@@ -2681,7 +2687,7 @@
     "pruebas": [
       "regresion/sesiones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
     "decisiones": [
       "D-05"
@@ -2711,7 +2717,7 @@
     "pruebas": [
       "regresion/sesiones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario. SSE revalidado y cerrado ante revocación.",
     "decisiones": [
       "D-05"
@@ -2739,7 +2745,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2766,7 +2772,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2794,7 +2800,7 @@
     "pruebas": [
       "regresion/recursos-notificaciones"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Exclusivamente el destinatario; ajena o inexistente → 404 (P4-05).",
     "decisiones": [
       "D-07",
@@ -2824,7 +2830,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2851,7 +2857,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2878,7 +2884,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2905,7 +2911,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2932,7 +2938,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Destinatario.",
     "decisiones": [
       "D-05"
@@ -2961,7 +2967,7 @@
     "pruebas": [
       "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "D-06/P4-03 (ratificadas; planificación §2): global ADM, RESP, ASIS; JEFE sus unidades y aquello en lo que participa; GER solo propias y en las que participa (sin unidades); FIRM sin jefatura, lo propio y lo que tiene asignado.",
     "decisiones": [
       "D-06",
@@ -2991,7 +2997,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "SRV propio.",
     "decisiones": [
       "D-05"
@@ -3018,7 +3024,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "SRV propio (unidad vigente en BD).",
     "decisiones": [
       "D-05"
@@ -3047,7 +3053,7 @@
     "pruebas": [
       "regresion/autorizacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "SRV dueño, no APROBADO.",
     "decisiones": [
       "D-05"
@@ -3074,7 +3080,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -3101,7 +3107,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "FIRM propio.",
     "decisiones": [
       "D-05"
@@ -3128,7 +3134,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "FIRM dueño, no APROBADO.",
     "decisiones": [
       "D-05"
@@ -3155,7 +3161,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Quien corresponda a la etapa (jefe, GER, UATH asignados).",
     "decisiones": [
       "D-05"
@@ -3187,7 +3193,7 @@
       "regresion/alcance-informacion",
       "regresion/vacaciones-documental"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "D-06/P4-03 (ratificadas): global ADM, RESP, ASIS; JEFE sus unidades y su participación; GER solo propias y participación. B-01: documentos solo propios y con participación, separados de la información operativa.",
     "decisiones": [
       "D-05",
@@ -3220,7 +3226,7 @@
       "regresion/alcance-informacion",
       "regresion/vacaciones-documental"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "D-06/P4-03/P4-05 (ratificadas) y B-01 (2026-12-16): sin documentos por unidad.",
     "decisiones": [
       "D-05",
@@ -3282,7 +3288,7 @@
       "regresion/alcance-informacion",
       "regresion/vacaciones-documental"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "D-06/P4-05 (ratificadas).",
     "decisiones": [
       "D-05",
@@ -3399,7 +3405,7 @@
       "regresion/alcance-informacion",
       "regresion/vacaciones-documental"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "D-06/P4-05 (ratificadas).",
     "decisiones": [
       "D-05",
@@ -3431,7 +3437,7 @@
       "regresion/sesiones",
       "regresion/administracion"
     ],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -3456,7 +3462,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción",
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ASIS y equivalentes + ADM, como hoy (¿incluir RESP? A-05).",
     "decisiones": [
       "D-05"
@@ -3521,7 +3527,7 @@
     "pruebas": [
       "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "§2.1 de la matriz (P4-02, ratificada): lectura global ADM, RESP, ASIS y GER; JEFE sus unidades; FIRM sin jefatura, sin acceso.",
     "decisiones": [
       "D-05",
@@ -3553,7 +3559,7 @@
     "pruebas": [
       "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "§2.1 de la matriz (P4-02, ratificada): lectura global ADM, RESP, ASIS y GER; JEFE sus unidades; FIRM sin jefatura, sin acceso.",
     "decisiones": [
       "D-05",
@@ -3585,7 +3591,7 @@
     "pruebas": [
       "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "§2.1 de la matriz (P4-02, ratificada): lectura global ADM, RESP, ASIS y GER; JEFE sus unidades; FIRM sin jefatura, sin acceso.",
     "decisiones": [
       "D-05",
@@ -3615,7 +3621,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "SRV propio.",
     "decisiones": [
       "D-05"
@@ -3646,7 +3652,7 @@
       "regresion/administracion",
       "regresion/alcance-informacion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura)",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; el alcance (alcance.js) se calcula con la BD en cada petición, sin caché (CA4-10); 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "§2.1 de la matriz (P4-02, ratificada): lectura global ADM, RESP, ASIS y GER; JEFE sus unidades; FIRM sin jefatura, sin acceso.",
     "decisiones": [
       "D-05",
@@ -3676,7 +3682,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Escritura: ADM, RESP, ASIS (cargo vigente); JEFE sus unidades. GER solo como jefe de sus unidades (la consulta global no concede escritura).",
     "decisiones": [
       "D-05"
@@ -3703,7 +3709,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Igual que crear.",
     "decisiones": [
       "D-05"
@@ -3730,7 +3736,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Igual que crear.",
     "decisiones": [
       "D-05"
@@ -3754,7 +3760,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Propio.",
     "decisiones": [
       "D-05"
@@ -3778,7 +3784,7 @@
     "hallazgos": [],
     "hallazgos_corregidos": [],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "Propio.",
     "decisiones": [
       "D-05"
@@ -3810,7 +3816,7 @@
       "regresion/sesiones",
       "regresion/administracion"
     ],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ADM vigente (revalidado; D-05).",
     "decisiones": [
       "D-05"
@@ -3837,7 +3843,7 @@
       "SEC-08"
     ],
     "pruebas": [],
-    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa",
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
     "politica_objetivo": "ADM vigente.",
     "decisiones": [
       "D-05"

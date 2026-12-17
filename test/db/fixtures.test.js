@@ -165,7 +165,13 @@ test("app real: login de servidor con unidad y puesto asignados", { skip: sinPg 
   assert.equal(r.json.firmante.tipo_usuario, "SERVIDOR");
   assert.equal(r.json.firmante.unidad_organica_id, ID.unidadEnfermeria);
   assert.equal(r.json.firmante.cargo_nombre, "ENFERMERO (FICTICIO)");
-  assert.equal((await login("9999999912")).json.firmante.debe_cambiar_password, true);
+  // 01B.4C (P4-09, Q-C2 A): la cuenta ficticia 9999999912 debe cambiar su
+  // clave y no tiene credencial temporal vigente (anterior a 01B.4C): con la
+  // clave correcta, no hay sesión y se pide una credencial nueva a la UATH.
+  const pendiente = await login("9999999912");
+  assert.equal(pendiente.status, 403);
+  assert.equal(pendiente.json.codigo, "CREDENCIAL_TEMPORAL_CADUCADA");
+  assert.equal(pendiente.json.token, undefined);
 });
 
 test("app real: rechazos de login (clave errónea, inactivo, baja, inexistente)", { skip: sinPg }, async () => {

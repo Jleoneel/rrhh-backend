@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { pool } from "../../db.js";
-import bcrypt from "bcrypt";
 import { requireAuth } from "../../shared/middleware/auth.middleware.js";
 import {
   RespuestaControlada,
@@ -15,7 +14,18 @@ import {
 } from "../../shared/autorizacion/transaccionAdministrativa.js";
 import {
   exigirVinculadasAdministrables,
+  rechazarAltaVinculada,
 } from "../../shared/autorizacion/cuentasServidor.js";
+import {
+  SQL_EXPIRA,
+  auditarEmisionCredencial,
+  credencialEmitida,
+  prepararCredencial,
+  rechazarPasswordAportada,
+  responderConCredencial,
+  sqlEstadoCredencial,
+  traePassword,
+} from "../../shared/autorizacion/credenciales.js";
 
 const cedulaDeServidor = async (client, servidorId) =>
   (await client.query(`SELECT numero_identificacion FROM core.servidor WHERE id = $1`, [servidorId]))
@@ -123,6 +133,8 @@ router.get(
         d.nombre AS denominacion_puesto,
         us.id AS usuario_id,
         us.activo AS usuario_activo,
+        ${sqlEstadoCredencial("us")} AS estado_credencial,
+        TO_CHAR(us.credencial_expira_en AT TIME ZONE 'America/Guayaquil', 'YYYY-MM-DD HH24:MI') AS credencial_expira_en,
         sv.email,
         TO_CHAR(sv.fecha_ingreso, 'YYYY-MM-DD') AS fecha_ingreso
       FROM core.servidor sv
@@ -159,29 +171,25 @@ router.get(
 // POST /api/permisos/usuarios-servidor
 // 01B.1: transacción administrativa (actor revalidado con su fila bloqueada)
 // y protección de la cuenta de FIRMANTE vinculada (misma cédula).
+// 01B.4C (D-08, P4-08): el operador ya no elige la contraseña; se emite una
+// credencial temporal (72 h) devuelta una sola vez y auditada sin su valor.
 router.post(
   "/usuarios-servidor",
   requireAuth,
   requireAdministracionUath,
   async (req, res) => {
-    const { servidor_id, password } = req.body;
+    if (traePassword(req.body)) return rechazarPasswordAportada(res);
+    const { servidor_id } = req.body ?? {};
 
-    if (!servidor_id || !password) {
-      return res
-        .status(400)
-        .json({ message: "servidor_id y password son requeridos" });
-    }
-    if (password.length < 6) {
-      return res
-        .status(400)
-        .json({ message: "La contraseña debe tener al menos 6 caracteres" });
+    if (!servidor_id) {
+      return res.status(400).json({ message: "servidor_id es requerido" });
     }
     if (!esUuid(String(servidor_id))) {
       return res.status(404).json({ message: "Servidor no encontrado" });
     }
 
     try {
-      const hash = await bcrypt.hash(password.trim(), 10);
+      const credencial = await prepararCredencial();
       const cuenta = await ejecutarAdministrativa(
         req,
         { autorizarActor: exigirActorAdministrativo, cedulas: (client) => cedulaDeServidor(client, servidor_id) },
@@ -193,23 +201,37 @@ router.post(
           if (!sv.rows.length) throw new RespuestaControlada(404, "Servidor no encontrado");
           const cedula = sv.rows[0].numero_identificacion;
           if (!cedulas.includes(cedula)) throw new ConflictoReintentable("la cédula del servidor cambió");
-          exigirVinculadasAdministrables(actor, jer, firmantes, cedula);
+          // Jerarquía primero (403 para la cuenta propia o de rango igual o superior).
+          const vinculadas = exigirVinculadasAdministrables(actor, jer, firmantes, cedula);
 
           const existe = await client.query(
             `SELECT id FROM core.usuario_servidor WHERE servidor_id = $1`,
             [servidor_id],
           );
           if (existe.rowCount > 0) throw new RespuestaControlada(409, "Este servidor ya tiene usuario creado");
+          // 01B.4C, B-01 (I1): sin cuenta redundante ni credencial inutilizable
+          // para una persona con cuenta de firmante (409 sin efectos).
+          rechazarAltaVinculada(vinculadas);
 
           const { rows } = await client.query(
-            `INSERT INTO core.usuario_servidor (servidor_id, password_hash)
-             VALUES ($1, $2) RETURNING id, servidor_id, activo, created_at`,
-            [servidor_id, hash],
+            `INSERT INTO core.usuario_servidor (servidor_id, password_hash, debe_cambiar_password, credencial_expira_en)
+             VALUES ($1, $2, true, ${SQL_EXPIRA}) RETURNING id, servidor_id, activo, created_at, credencial_expira_en`,
+            [servidor_id, credencial.hash],
           );
-          return rows[0];
+          const { credencial_expira_en: expiraEn, ...fila } = rows[0];
+          await auditarEmisionCredencial(client, {
+            actorId: actor.id,
+            cuenta: { tipo: "USUARIO_SERVIDOR", id: fila.id, servidorId: fila.servidor_id },
+            operacion: "ALTA",
+            expiraEn,
+          });
+          return { fila, expiraEn };
         },
       );
-      return res.status(201).json(cuenta);
+      return responderConCredencial(res, 201, {
+        ...cuenta.fila,
+        credencial_temporal: credencialEmitida(credencial.valor, cuenta.expiraEn),
+      });
     } catch (err) {
       return responderError(res, err, "la creación del usuario");
     }

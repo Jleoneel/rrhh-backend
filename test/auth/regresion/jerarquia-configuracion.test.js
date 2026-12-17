@@ -20,7 +20,6 @@ import { sinPg } from "../../support/bd.js";
 import { iniciarEscenario, ID, CARGO, UNIDAD } from "../../support/escenario-auth.js";
 import { CARGO_IDS } from "../../../src/shared/constants/cargos.js";
 
-const CLAVE_NUEVA = "Nueva#Ficticia2026";
 const GERENTE_CONFIGURADO = process.env.GERENTE_CARGO_ID;
 const ATESTACION_CONFIGURADA = process.env.GERENTE_CARGO_NOMBRE;
 
@@ -64,9 +63,9 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
   async function gerenteProtegido() {
     const f = await firmante(ID.gerente.id);
     const c = await cuenta(cuentas.gerente);
-    assert.equal((await pedir("PATCH", `/api/firmantes/${ID.gerente.id}/reset-password`, t.responsable, { password: CLAVE_NUEVA })).status, 403);
+    assert.equal((await pedir("PATCH", `/api/firmantes/${ID.gerente.id}/reset-password`, t.responsable)).status, 403);
     assert.equal((await pedir("PUT", `/api/firmantes/${ID.gerente.id}`, t.responsable, { activo: false })).status, 403);
-    assert.equal((await pedir("PATCH", `/api/servidores/${cuentas.gerente}/reset-password`, t.responsable, { password: CLAVE_NUEVA })).status, 403);
+    assert.equal((await pedir("PATCH", `/api/servidores/${cuentas.gerente}/reset-password`, t.responsable)).status, 403);
     assert.equal((await pedir("PUT", `/api/permisos/usuarios-servidor/${c.id}`, t.responsable, { activo: false })).status, 403);
     assert.deepEqual(await firmante(ID.gerente.id), f);
     assert.deepEqual(await cuenta(cuentas.gerente), c);
@@ -78,12 +77,12 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
     try {
       // Antes de reatestar: la atestación no corresponde → fallo seguro.
       await gerenteProtegido();
-      const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable, { password: CLAVE_NUEVA });
+      const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable);
       assert.equal(r.status, 403);
       assert.match(r.json?.message ?? "", /no verificable/);
       // El administrador sí puede (y el efecto es real).
       const antes = await firmante(ID.gerente.id);
-      assert.equal((await pedir("PATCH", `/api/firmantes/${ID.gerente.id}/reset-password`, t.admin, { password: CLAVE_NUEVA })).status, 200);
+      assert.equal((await pedir("PATCH", `/api/firmantes/${ID.gerente.id}/reset-password`, t.admin)).status, 200);
       assert.notEqual((await firmante(ID.gerente.id)).password_hash, antes.password_hash);
       await e.sql("UPDATE core.firmante SET password_hash = $2, debe_cambiar_password = false WHERE id = $1", [ID.gerente.id, antes.password_hash]);
 
@@ -91,12 +90,12 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
       // ser verificable; el Gerente sigue protegido por su id y el RESP
       // administra cuentas inferiores.
       process.env.GERENTE_CARGO_NOMBRE = "  direccion   general ficticia ";
-      const g = await pedir("PATCH", `/api/firmantes/${ID.gerente.id}/reset-password`, t.responsable, { password: CLAVE_NUEVA });
+      const g = await pedir("PATCH", `/api/firmantes/${ID.gerente.id}/reset-password`, t.responsable);
       assert.equal(g.status, 403);
       assert.doesNotMatch(g.json?.message ?? "", /no verificable/, "denegado por jerarquía, no por configuración");
       await gerenteProtegido();
       const jefe = await firmante(ID.jefeArea.id);
-      assert.equal((await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable, { password: CLAVE_NUEVA })).status, 200);
+      assert.equal((await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable)).status, 200);
       await e.sql("UPDATE core.firmante SET password_hash = $2, debe_cambiar_password = false WHERE id = $1", [ID.jefeArea.id, jefe.password_hash]);
     } finally {
       await e.sql("UPDATE core.cargo SET nombre = $2 WHERE id = $1", [CARGO.GERENTE, nombre]);
@@ -112,7 +111,7 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
        SELECT 'PARECIDO FICTICIO', '9999999961', $1, password_hash, true FROM core.firmante WHERE id = $2 RETURNING id, password_hash`,
       [cargo.id, ID.admin.id],
     );
-    const r = await pedir("PATCH", `/api/firmantes/${f.id}/reset-password`, t.responsable, { password: CLAVE_NUEVA });
+    const r = await pedir("PATCH", `/api/firmantes/${f.id}/reset-password`, t.responsable);
     assert.equal(r.status, 200, r.texto);
     assert.notEqual((await firmante(f.id)).password_hash, f.password_hash);
     // Y el Gerente real sigue protegido.
@@ -155,10 +154,10 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
            ON CONFLICT (numero_identificacion) DO UPDATE SET nombres = EXCLUDED.nombres RETURNING id`,
         );
         for (const [m, ruta, body] of [
-          ["PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, { password: CLAVE_NUEVA }],
+          ["PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`],
           ["PUT", `/api/firmantes/${ID.jefeArea.id}`, { activo: false }],
-          ["PATCH", `/api/servidores/${cuentas.jefeArea}/reset-password`, { password: CLAVE_NUEVA }],
-          ["PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, { password: CLAVE_NUEVA }],
+          ["PATCH", `/api/servidores/${cuentas.jefeArea}/reset-password`],
+          ["PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`],
           ["PUT", `/api/permisos/usuarios-servidor/${c.id}`, { activo: false }],
           ["POST", "/api/auth/crear-cuentas-masivo", undefined],
         ]) {
@@ -167,10 +166,10 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
           assert.match(r.json?.message ?? "", /no verificable/);
         }
         // Altas de cuentas (cargo no privilegiado y jefe de área): también dependen de la jerarquía.
-        const alta = await pedir("POST", "/api/firmantes/uath", t.responsable, { cedula: "9999999962", nombre: "ALTA FICTICIA", password: CLAVE_NUEVA, cargo: "JEFE DE AREA" });
+        const alta = await pedir("POST", "/api/firmantes/uath", t.responsable, { cedula: "9999999962", nombre: "ALTA FICTICIA", cargo: "JEFE DE AREA" });
         assert.equal(alta.status, 403, alta.texto);
         assert.equal((await e.sql("SELECT 1 FROM core.firmante WHERE numero_identificacion = '9999999962'")).rowCount, 0);
-        const jefe = await pedir("POST", "/api/permisos/jefes-firmante", t.responsable, { cedula: "9999999964", nombre: "JEFE FICTICIO", password: CLAVE_NUEVA, unidad_organica_id: UNIDAD.LABORATORIO });
+        const jefe = await pedir("POST", "/api/permisos/jefes-firmante", t.responsable, { cedula: "9999999964", nombre: "JEFE FICTICIO", unidad_organica_id: UNIDAD.LABORATORIO });
         assert.equal(jefe.status, 403, jefe.texto);
         assert.equal((await e.sql("SELECT 1 FROM core.firmante WHERE numero_identificacion = '9999999964'")).rowCount, 0);
         assert.deepEqual(await firmante(ID.jefeArea.id), f);
@@ -182,7 +181,7 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
         await gerenteProtegido();
 
         // El administrador no depende de esa configuración.
-        const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.admin, { password: CLAVE_NUEVA });
+        const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.admin);
         assert.equal(r.status, 200, r.texto);
         await e.sql("UPDATE core.firmante SET password_hash = $2, debe_cambiar_password = false WHERE id = $1", [ID.jefeArea.id, f.password_hash]);
       } finally {
@@ -193,7 +192,7 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
 
   test("con la configuración válida, el Responsable UATH administra cuentas inferiores (legítimo)", { skip: sinPg }, async () => {
     const f = await firmante(ID.jefeArea.id);
-    const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable, { password: CLAVE_NUEVA });
+    const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable);
     assert.equal(r.status, 200, r.texto);
     assert.notEqual((await firmante(ID.jefeArea.id)).password_hash, f.password_hash);
     await e.sql("UPDATE core.firmante SET password_hash = $2, debe_cambiar_password = false WHERE id = $1", [ID.jefeArea.id, f.password_hash]);

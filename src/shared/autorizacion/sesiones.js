@@ -18,6 +18,7 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import { pool } from "../../db.js";
 import { esCargoAdmin, RespuestaControlada } from "./jerarquiaCuentas.js";
+import { sqlCredencialCaducada } from "./credenciales.js";
 
 export const SESION_HORAS = 8; // T2 (decisión definitiva del PO)
 export const ALGORITMO = "HS256";
@@ -75,6 +76,9 @@ export async function consultaConLimite(texto, valores, ms = verificacionTimeout
 // que el login); con 0 asignaciones activas queda null y con más de una
 // (anomalía: el índice único parcial lo impide en el baseline) también null,
 // sin elegir una arbitrariamente. La jefatura es la misma regla del login.
+// 01B.4C (D-08): también el estado de la credencial de la cuenta, leído en
+// cada petición (T7): `debe_cambiar` restringe la sesión y `credencial_caducada`
+// indica que su credencial temporal ya no está vigente.
 const SQL_SESION = `
   SELECT s.id, s.tipo_usuario, s.firmante_id, s.usuario_servidor_id,
          s.version_cuenta::text AS version_cuenta, s.expira_en,
@@ -82,9 +86,11 @@ const SQL_SESION = `
          s.expira_en <= now() AS expirada,
          f.activo AS firmante_activo, f.cargo_id, f.nombre AS firmante_nombre,
          f.version_sesion::text AS firmante_version,
+         f.debe_cambiar_password AS firmante_debe_cambiar, ${sqlCredencialCaducada("f")} AS firmante_caducada,
          (f.id IS NOT NULL AND EXISTS (
             SELECT 1 FROM core.unidad_organica u WHERE u.jefe_id = f.id OR u.jefe_superior_id = f.id)) AS es_jefe,
          us.activo AS cuenta_servidor_activa, us.version_sesion::text AS servidor_version, us.servidor_id,
+         us.debe_cambiar_password AS servidor_debe_cambiar, ${sqlCredencialCaducada("us")} AS servidor_caducada,
          sv.activo AS servidor_activo, sv.nombres AS servidor_nombre,
          asig.n AS asignaciones_activas, asig.unidad AS unidad_organica_id
     FROM core.sesion s
@@ -124,6 +130,9 @@ export function verificarToken(token) {
 /**
  * Decide la validez de una fila de SQL_SESION frente a los claims.
  * Devuelve { ok: true, user, sesion } o { ok: false, codigo }.
+ * 01B.4C: `sesion.restringida` (la cuenta debe cambiar su contraseña) y
+ * `sesion.credencialCaducada`; quien decide qué permite una sesión
+ * restringida es el middleware (auth.middleware.js).
  */
 export function evaluarSesion(fila, claims) {
   if (!fila) return { ok: false, codigo: CODIGO_SESION.REVOCADA };
@@ -138,7 +147,11 @@ export function evaluarSesion(fila, claims) {
     }
     return {
       ok: true,
-      sesion: { sid: fila.id, tipo: "FIRMANTE", cuentaId: fila.firmante_id, version: fila.version_cuenta, expiraEn: fila.expira_en },
+      sesion: {
+        sid: fila.id, tipo: "FIRMANTE", cuentaId: fila.firmante_id, version: fila.version_cuenta, expiraEn: fila.expira_en,
+        restringida: fila.firmante_debe_cambiar !== false,
+        credencialCaducada: fila.firmante_caducada === true,
+      },
       user: {
         firmante_id: fila.firmante_id,
         cargo_id: fila.cargo_id,
@@ -163,7 +176,11 @@ export function evaluarSesion(fila, claims) {
   }
   return {
     ok: true,
-    sesion: { sid: fila.id, tipo: "SERVIDOR", cuentaId: fila.usuario_servidor_id, version: fila.version_cuenta, expiraEn: fila.expira_en },
+    sesion: {
+      sid: fila.id, tipo: "SERVIDOR", cuentaId: fila.usuario_servidor_id, version: fila.version_cuenta, expiraEn: fila.expira_en,
+      restringida: fila.servidor_debe_cambiar !== false,
+      credencialCaducada: fila.servidor_caducada === true,
+    },
     user: {
       firmante_id: fila.usuario_servidor_id,
       cargo_id: undefined,
@@ -278,7 +295,11 @@ export async function revocarSesion(sid, motivo = "LOGOUT") {
   return rowCount > 0;
 }
 
-/** Lote para la revalidación SSE: de los `sids` dados, los que siguen vigentes. */
+/**
+ * Lote para la revalidación SSE: de los `sids` dados, los que siguen vigentes.
+ * 01B.4C: una sesión restringida (la cuenta debe cambiar su contraseña) no
+ * mantiene conexiones SSE, igual que requireAuth no las abre.
+ */
 export async function sesionesVigentes(sids, ms) {
   const { rows } = await consultaConLimite(
     `SELECT s.id
@@ -290,8 +311,9 @@ export async function sesionesVigentes(sids, ms) {
         AND s.revocada_en IS NULL
         AND s.expira_en > now()
         AND CASE WHEN s.tipo_usuario = 'FIRMANTE'
-                 THEN f.activo AND f.version_sesion = s.version_cuenta
-                 ELSE us.activo AND sv.activo AND us.version_sesion = s.version_cuenta END`,
+                 THEN f.activo AND f.version_sesion = s.version_cuenta AND NOT f.debe_cambiar_password
+                 ELSE us.activo AND sv.activo AND us.version_sesion = s.version_cuenta
+                      AND NOT us.debe_cambiar_password END`,
     [sids],
     ms,
   );

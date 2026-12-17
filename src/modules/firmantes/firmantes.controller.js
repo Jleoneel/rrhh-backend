@@ -1,4 +1,3 @@
-import bcrypt from "bcrypt";
 import { pool } from "../../db.js";
 import { CARGO_NOMBRES } from "../../shared/constants/cargos.js";
 import {
@@ -12,11 +11,23 @@ import {
   ejecutarAdministrativa,
   responderError,
 } from "../../shared/autorizacion/transaccionAdministrativa.js";
+import {
+  SQL_EXPIRA,
+  auditarEmisionCredencial,
+  credencialEmitida,
+  prepararCredencial,
+  rechazarPasswordAportada,
+  responderConCredencial,
+  traePassword,
+} from "../../shared/autorizacion/credenciales.js";
 
 // 01B.1 (B-02): toda escritura se decide y persiste en UNA transacción con
 // las filas del actor y del objetivo bloqueadas y revalidadas
 // (transaccionAdministrativa.js). Los hashes bcrypt se calculan ANTES de
 // abrirla para no prolongar los bloqueos.
+// 01B.4C (D-08, P4-08): el operador ya no elige la contraseña. El alta y el
+// restablecimiento emiten una credencial temporal aleatoria (72 h), que se
+// devuelve UNA vez (no-store) y se audita sin su valor (Q-C5).
 const MENSAJES_CUENTA = {
   propia: "No puede modificar su propio cargo ni su estado",
   superior: "No puede modificar una cuenta de rango igual o superior",
@@ -58,12 +69,13 @@ export async function listFirmantesUath(req, res) {
 }
 
 export async function createFirmanteUath(req, res) {
-  const { cedula, nombre, password, cargo } = req.body;
+  if (traePassword(req.body)) return rechazarPasswordAportada(res);
+  const { cedula, nombre, cargo } = req.body ?? {};
 
-  if (!cedula || !nombre || !password || !cargo) {
+  if (!cedula || !nombre || !cargo) {
     return res
       .status(400)
-      .json({ message: "cedula, nombre, password y cargo son requeridos" });
+      .json({ message: "cedula, nombre y cargo son requeridos" });
   }
 
   if (!CARGOS_PERMITIDOS.includes(cargo)) {
@@ -76,7 +88,7 @@ export async function createFirmanteUath(req, res) {
   }
 
   try {
-    const hash = await bcrypt.hash(String(password), 10);
+    const credencial = await prepararCredencial();
     // La cédula nueva se bloquea (identificaciones.js): ninguna operación
     // sobre cuentas vinculadas a ella puede decidir a la vez que el alta.
     const firmante = await ejecutarAdministrativa(req, { autorizarActor: exigirActorAdministrativo, cedulas: [cleanCedula] }, async ({ client, jer, actor }) => {
@@ -93,15 +105,24 @@ export async function createFirmanteUath(req, res) {
 
       const { rows } = await client.query(
         `
-        INSERT INTO core.firmante (numero_identificacion, nombre, activo, cargo_id, password_hash)
-        VALUES ($1, $2, true, $3, $4)
-        RETURNING id, numero_identificacion AS cedula, nombre, activo, cargo_id
+        INSERT INTO core.firmante (numero_identificacion, nombre, activo, cargo_id, password_hash,
+                                   debe_cambiar_password, credencial_expira_en)
+        VALUES ($1, $2, true, $3, $4, true, ${SQL_EXPIRA})
+        RETURNING id, numero_identificacion AS cedula, nombre, activo, cargo_id, credencial_expira_en
       `,
-        [cleanCedula, String(nombre).trim(), cargoId, hash],
+        [cleanCedula, String(nombre).trim(), cargoId, credencial.hash],
       );
-      return rows[0];
+      const { credencial_expira_en: expiraEn, ...fila } = rows[0];
+      await auditarEmisionCredencial(client, {
+        actorId: actor.id, cuenta: { tipo: "FIRMANTE", id: fila.id }, operacion: "ALTA", expiraEn,
+      });
+      return { fila, expiraEn };
     });
-    return res.status(201).json({ message: "Firmante creado", firmante });
+    return responderConCredencial(res, 201, {
+      message: "Firmante creado. Entregue la credencial temporal por el canal institucional.",
+      firmante: firmante.fila,
+      credencial_temporal: credencialEmitida(credencial.valor, firmante.expiraEn),
+    });
   } catch (error) {
     return responderError(res, error, "la creación del firmante");
   }
@@ -176,15 +197,16 @@ export async function updateFirmante(req, res) {
   }
 }
 
+const MENSAJE_CUENTA_INACTIVA =
+  "La cuenta de firmante está inactiva y no puede iniciar sesión: no se emite ninguna credencial. " +
+  "Reactívela primero, si corresponde institucionalmente, y genere después la credencial temporal.";
+
 export async function resetPasswordFirmante(req, res) {
   const { id } = req.params;
-  const { password } = req.body;
-
-  if (!password)
-    return res.status(400).json({ message: "password es requerido" });
+  if (traePassword(req.body)) return rechazarPasswordAportada(res);
 
   try {
-    const hash = await bcrypt.hash(String(password), 10);
+    const credencial = await prepararCredencial();
     const firmante = await ejecutarAdministrativa(
       req,
       { autorizarActor: exigirActorAdministrativo, firmantes: [id] },
@@ -193,17 +215,32 @@ export async function resetPasswordFirmante(req, res) {
         if (!objetivo) throw new RespuestaControlada(404, "Firmante no encontrado");
         // SEC-12 / D-01: nunca la propia ni la de una cuenta de rango igual o superior.
         exigirAdministrable(actor, objetivo, jer, MENSAJES_RESET);
+        // 01B.4C, B-01: una cuenta inactiva no puede iniciar sesión; su
+        // credencial sería inutilizable (409 sin efectos).
+        if (objetivo.activo !== true) {
+          throw new RespuestaControlada(409, MENSAJE_CUENTA_INACTIVA, { codigo: "CUENTA_INACTIVA" });
+        }
         const { rows } = await client.query(
           `
-          UPDATE core.firmante SET password_hash = $2, debe_cambiar_password = true WHERE id = $1
-          RETURNING id, numero_identificacion AS cedula, nombre
+          UPDATE core.firmante
+             SET password_hash = $2, debe_cambiar_password = true, credencial_expira_en = ${SQL_EXPIRA}
+           WHERE id = $1
+          RETURNING id, numero_identificacion AS cedula, nombre, credencial_expira_en
         `,
-          [objetivo.id, hash],
+          [objetivo.id, credencial.hash],
         );
-        return rows[0];
+        const { credencial_expira_en: expiraEn, ...fila } = rows[0];
+        await auditarEmisionCredencial(client, {
+          actorId: actor.id, cuenta: { tipo: "FIRMANTE", id: fila.id }, operacion: "RESTABLECIMIENTO", expiraEn,
+        });
+        return { fila, expiraEn };
       },
     );
-    return res.json({ message: "Contraseña actualizada", firmante });
+    return responderConCredencial(res, 200, {
+      message: "Credencial temporal emitida. Entregue la credencial por el canal institucional.",
+      firmante: firmante.fila,
+      credencial_temporal: credencialEmitida(credencial.valor, firmante.expiraEn),
+    });
   } catch (error) {
     return responderError(res, error, "el restablecimiento de contraseña");
   }

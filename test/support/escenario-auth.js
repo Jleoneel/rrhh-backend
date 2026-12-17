@@ -46,10 +46,10 @@ export const ID = {
   // Fixtures (db/fixtures/0001_ficticios.sql)
   admin: { cedula: "9999999901", id: uid("f001") }, // cargo = ADMIN_CARGO_ID
   director: { cedula: "9999999902", id: uid("f002") }, // jefe de DIRECCION y ENFERMERIA
-  analistaFixture: { cedula: "9999999903", id: uid("f003") }, // debe_cambiar_password = true
+  analistaFixture: { cedula: "9999999903", id: uid("f003") }, // debe cambiar clave; credencial temporal VIGENTE (01B.4C)
   firmanteInactivo: { cedula: "9999999904", id: uid("f004") },
   servidor1: { cedula: "9999999911", servidorId: uid("5001") }, // ENFERMERIA
-  servidor2: { cedula: "9999999912", servidorId: uid("5002") }, // DIRECCION, debe cambiar clave
+  servidor2: { cedula: "9999999912", servidorId: uid("5002") }, // DIRECCION (01B.4C: cuenta ACTIVA, ver I-03)
   servidorBaja: { cedula: "9999999913", servidorId: uid("5003") },
   // Escenario 02C.1
   asistente: { cedula: "9999999921", id: uid("f101") },
@@ -121,6 +121,15 @@ INSERT INTO accion_situacion_propuesta (accion_id, unidad_organica_id, denominac
   ('${ACCION.borradorServidor2}', '${UNIDAD.DIRECCION}', '${uid("a301")}', '${uid("a101")}', 'LUGAR FICTICIO', '5', 900.00, 'PF-0002');
 
 RESET search_path;
+
+-- 01B.4C (I-03): las identidades OPERATIVAS de las regresiones no pueden
+-- quedar restringidas por tener pendiente el cambio de contraseña. servidor2
+-- (fixture: debe_cambiar_password = true) pasa a cuenta activa; el fixture no
+-- se modifica (test/db/fixtures.test.js sigue comprobando su valor).
+-- analistaFixture sigue debiendo cambiar su clave, con una credencial
+-- temporal VIGENTE: es la identidad restringida de referencia.
+UPDATE core.usuario_servidor SET debe_cambiar_password = false WHERE servidor_id = '${ID.servidor2.servidorId}';
+UPDATE core.firmante SET credencial_expira_en = now() + interval '72 hours' WHERE id = '${ID.analistaFixture.id}';
 `;
 
 /**

@@ -111,7 +111,7 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
   });
 
   test("SEC-02.3 corregida: alta de firmantes solo por RESP/ADM; los cargos privilegiados solo los asigna el administrador", { skip: sinPg }, async () => {
-    const cuenta = (cedula, cargo) => ({ cedula, nombre: `CUENTA ${cedula} FICTICIA`, password: CLAVE_NUEVA, cargo });
+    const cuenta = (cedula, cargo) => ({ cedula, nombre: `CUENTA ${cedula} FICTICIA`, cargo });
     const existe = async (cedula) => (await uno("SELECT count(*)::int AS n FROM core.firmante WHERE numero_identificacion = $1", [cedula])).n;
 
     await denegadoA("POST", "/api/firmantes/uath", cuenta("9999999931", "RESPONSABLE DE LA UATH"));
@@ -185,16 +185,16 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
   // ── SEC-12 (D-01/D-02): restablecimiento de contraseñas ──────────────
   test("SEC-12.1 corregida: un Asistente UATH no restablece la clave del administrador (403, hash intacto, sin sesión)", { skip: sinPg }, async () => {
     const antes = await firmante(ID.admin.id);
-    assert.equal(await status("PATCH", `/api/firmantes/${ID.admin.id}/reset-password`, t.asistente, { password: CLAVE_NUEVA }), 403);
+    assert.equal(await status("PATCH", `/api/firmantes/${ID.admin.id}/reset-password`, t.asistente), 403);
     assert.deepEqual(await firmante(ID.admin.id), antes);
     assert.equal((await e.login(ID.admin, CLAVE_NUEVA)).status, 401);
-    await denegadoA("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, { password: CLAVE_NUEVA }, ["asistente", "auxiliar", "jefeArea", "gerente", "servidor1"]);
+    await denegadoA("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, ["asistente", "auxiliar", "jefeArea", "gerente", "servidor1"]);
   });
 
   test("SEC-12.2 corregida: el Responsable UATH no restablece cuentas superiores (administrador, Gerente)", { skip: sinPg }, async () => {
     for (const id of [ID.admin.id, ID.gerente.id]) {
       const antes = await firmante(id);
-      assert.equal(await status("PATCH", `/api/firmantes/${id}/reset-password`, t.responsable, { password: CLAVE_NUEVA }), 403);
+      assert.equal(await status("PATCH", `/api/firmantes/${id}/reset-password`, t.responsable), 403);
       assert.deepEqual(await firmante(id), antes);
     }
     assert.equal((await e.login(ID.admin, CLAVE_NUEVA)).status, 401);
@@ -202,7 +202,7 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
 
   test("SEC-12.3 corregida: un Asistente UATH no restablece la clave del Responsable UATH", { skip: sinPg }, async () => {
     const antes = await firmante(ID.responsable.id);
-    assert.equal(await status("PATCH", `/api/firmantes/${ID.responsable.id}/reset-password`, t.asistente, { password: CLAVE_NUEVA }), 403);
+    assert.equal(await status("PATCH", `/api/firmantes/${ID.responsable.id}/reset-password`, t.asistente), 403);
     assert.deepEqual(await firmante(ID.responsable.id), antes);
     assert.equal((await e.login(ID.responsable, CLAVE_NUEVA)).status, 401);
   });
@@ -218,7 +218,7 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
     for (const [sv, fid, actor] of casos) {
       const f = await firmante(fid);
       const h = await hashCuentaServidor(sv);
-      assert.equal(await status("PATCH", `/api/servidores/${sv}/reset-password`, t[actor], { password: CLAVE_NUEVA }), 403, actor);
+      assert.equal(await status("PATCH", `/api/servidores/${sv}/reset-password`, t[actor]), 403, actor);
       assert.deepEqual(await firmante(fid), f, `${actor}: firmante vinculado intacto`);
       assert.equal(await hashCuentaServidor(sv), h, `${actor}: cuenta de servidor intacta`);
     }
@@ -229,14 +229,17 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
     const jefe = await firmante(ID.jefeArea.id);
     const resp = await firmante(ID.responsable.id);
     try {
-      assert.equal(await status("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable, { password: CLAVE_NUEVA }), 200);
+      // 01B.4C: el restablecimiento emite una credencial temporal (no la elige el operador).
+      const rj = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable);
+      assert.equal(rj.status, 200);
       const j = await firmante(ID.jefeArea.id);
       assert.notEqual(j.password_hash, jefe.password_hash);
       assert.equal(j.debe_cambiar_password, true);
-      assert.equal((await e.login(ID.jefeArea, CLAVE_NUEVA)).status, 200);
+      assert.equal((await e.login(ID.jefeArea, rj.json.credencial_temporal.valor)).status, 200);
 
-      assert.equal(await status("PATCH", `/api/firmantes/${ID.responsable.id}/reset-password`, t.admin, { password: CLAVE_NUEVA }), 200);
-      assert.equal((await e.login(ID.responsable, CLAVE_NUEVA)).status, 200);
+      const rr = await pedir("PATCH", `/api/firmantes/${ID.responsable.id}/reset-password`, t.admin);
+      assert.equal(rr.status, 200);
+      assert.equal((await e.login(ID.responsable, rr.json.credencial_temporal.valor)).status, 200);
     } finally {
       await restaurarFirmante(ID.jefeArea.id, jefe);
       await restaurarFirmante(ID.responsable.id, resp);
@@ -247,27 +250,27 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
   test("reset propio por la vía administrativa: 403 (RESP y admin) y sin efecto", { skip: sinPg }, async () => {
     for (const k of ["responsable", "admin"]) {
       const antes = await firmante(ID[k].id);
-      assert.equal(await status("PATCH", `/api/firmantes/${ID[k].id}/reset-password`, t[k], { password: CLAVE_NUEVA }), 403, k);
+      assert.equal(await status("PATCH", `/api/firmantes/${ID[k].id}/reset-password`, t[k]), 403, k);
       assert.deepEqual(await firmante(ID[k].id), antes);
     }
   });
 
   test("reset de servidor autorizado: RESP restablece la cuenta y, si existe, la cuenta de firmante vinculada inferior", { skip: sinPg }, async () => {
     const hServ3 = await hashCuentaServidor(ID.servidor3.servidorId);
-    const r = await pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, t.responsable, { password: CLAVE_NUEVA });
+    const r = await pedir("PATCH", `/api/servidores/${ID.servidor3.servidorId}/reset-password`, t.responsable);
     assert.equal(r.status, 200);
     assert.equal(r.json.tambien_firmante, false);
     assert.notEqual(await hashCuentaServidor(ID.servidor3.servidorId), hServ3);
-    assert.equal((await e.login(ID.servidor3, CLAVE_NUEVA)).status, 200);
+    assert.equal((await e.login(ID.servidor3, r.json.credencial_temporal.valor)).status, 200);
 
     const jefe = await firmante(ID.jefeArea.id);
     const svJefe = await servidorConCuenta(ID.jefeArea.cedula, "JEFE COMO SERVIDOR FICTICIO");
     try {
-      const v = await pedir("PATCH", `/api/servidores/${svJefe}/reset-password`, t.responsable, { password: CLAVE_NUEVA });
+      const v = await pedir("PATCH", `/api/servidores/${svJefe}/reset-password`, t.responsable);
       assert.equal(v.status, 200);
       assert.equal(v.json.tambien_firmante, true);
       assert.notEqual((await firmante(ID.jefeArea.id)).password_hash, jefe.password_hash);
-      assert.equal((await e.login(ID.jefeArea, CLAVE_NUEVA)).status, 200);
+      assert.equal((await e.login(ID.jefeArea, v.json.credencial_temporal.valor)).status, 200, "misma credencial en la cuenta vinculada");
     } finally {
       await restaurarFirmante(ID.jefeArea.id, jefe);
     }
@@ -309,11 +312,11 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
        VALUES ('9999999941', 'SERVIDOR FICTICIO SIN CUENTA A', 'ACTIVO', 'manual', 'sincuenta-a@sith.test', '2024-01-02', 30, true) RETURNING id`,
     );
     const cuentas = async () => (await uno("SELECT count(*)::int AS n FROM core.usuario_servidor WHERE servidor_id = $1", [sv.id])).n;
-    await denegadoA("POST", "/api/permisos/usuarios-servidor", { servidor_id: sv.id, password: CLAVE_NUEVA });
+    await denegadoA("POST", "/api/permisos/usuarios-servidor", { servidor_id: sv.id });
     assert.equal(await cuentas(), 0);
     assert.equal((await e.login("9999999941", CLAVE_NUEVA)).status, 404, "sin cuenta: no hay sesión posible");
 
-    assert.equal(await status("POST", "/api/permisos/usuarios-servidor", t.responsable, { servidor_id: sv.id, password: CLAVE_NUEVA }), 201);
+    assert.equal(await status("POST", "/api/permisos/usuarios-servidor", t.responsable, { servidor_id: sv.id }), 201);
     assert.equal(await cuentas(), 1);
   });
 
@@ -332,7 +335,8 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
     assert.equal(r.status, 200);
     assert.ok(r.json.creados >= 1);
     assert.equal((await uno("SELECT count(*)::int AS n FROM core.usuario_servidor WHERE servidor_id = $1", [sv.id])).n, 1);
-    // D-08/SEC-09 (pendiente): la clave inicial sigue siendo la cédula.
+    // 01B.4C (SEC-09 corregida, Q-C1): la cuenta queda pendiente de entrega; la cédula no es credencial.
+    assert.equal((await e.login("9999999942", "9999999942")).status, 401);
   });
 
   // ── SEC-02 (D-03): jefaturas ─────────────────────────────────────────
@@ -352,7 +356,7 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
 
   test("SEC-02.8 corregida: crear un jefe de área y asignarlo solo por RESP/ADM (403, sin cuenta y unidad intacta para el resto)", { skip: sinPg }, async () => {
     const antes = await uno("SELECT jefe_id FROM core.unidad_organica WHERE id = $1", [UNIDAD.ENFERMERIA]);
-    const body = (cedula) => ({ cedula, nombre: "JEFE FICTICIO NUEVO", password: CLAVE_NUEVA, unidad_organica_id: UNIDAD.ENFERMERIA });
+    const body = (cedula) => ({ cedula, nombre: "JEFE FICTICIO NUEVO", unidad_organica_id: UNIDAD.ENFERMERIA });
     await denegadoA("POST", "/api/permisos/jefes-firmante", body("9999999932"));
     assert.equal((await uno("SELECT count(*)::int AS n FROM core.firmante WHERE numero_identificacion = '9999999932'")).n, 0);
     assert.equal((await uno("SELECT jefe_id FROM core.unidad_organica WHERE id = $1", [UNIDAD.ENFERMERIA])).jefe_id, antes.jefe_id);

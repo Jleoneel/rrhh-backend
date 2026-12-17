@@ -43,8 +43,9 @@ const IMPLEMENTACION = {
 // Hallazgos corregidos: no pueden seguir abiertos en ninguna entrada ni
 // conservar caracterizaciones en vulnerabilidades/. SEC-02 y SEC-12 en
 // 01B.1; SEC-03 (y N-03) en 01B.2; SEC-08 en 01B.3; SEC-10 y N-02 en 01B.4B
-// (SEC-10 con el residual D-06 de 01B.4A documentado en sus entradas).
-const CORREGIDOS = new Set(["SEC-02", "SEC-12", "SEC-03", "N-03", "SEC-08", "SEC-10", "N-02"]);
+// (SEC-10 con el residual D-06 de 01B.4A documentado en sus entradas);
+// SEC-09 y N-05 en 01B.4C (D-08).
+const CORREGIDOS = new Set(["SEC-02", "SEC-12", "SEC-03", "N-03", "SEC-08", "SEC-10", "N-02", "SEC-09", "N-05"]);
 const inventario = await inventarioRutas();
 
 test("inventario: rutas únicas, sin middlewares a nivel de router ni anónimos sin identificar", () => {
@@ -61,14 +62,25 @@ test("la matriz cubre exactamente los endpoints de la aplicación", () => {
   assert.deepEqual([...enMatriz].filter((k) => !enApp.has(k)), [], "endpoints de la matriz que ya no existen");
 });
 
+// 01B.4C (D-08): requireAuth deniega por defecto las sesiones restringidas
+// (cuenta con cambio de contraseña pendiente). La variante que las admite,
+// requireAuthCambioPassword, queda limitada a esta lista CERRADA.
+const RUTAS_SESION_RESTRINGIDA = new Set(["PUT /api/auth/cambiar-password", "POST /api/auth/logout"]);
+
 test("toda ruta salvo el login exige requireAuth como primer control de acceso", () => {
   for (const r of inventario) {
     if (clave(r) === "POST /api/auth/login") {
       assert.deepEqual(r.cadena, ["rateLimit", "rateLimit"]);
       continue;
     }
-    assert.equal(r.cadena[0], "requireAuth", clave(r));
+    const esperado = RUTAS_SESION_RESTRINGIDA.has(clave(r)) ? "requireAuthCambioPassword" : "requireAuth";
+    assert.equal(r.cadena[0], esperado, clave(r));
   }
+});
+
+test("01B.4C: solo cambiar-password y logout admiten la sesión restringida", () => {
+  const admiten = inventario.filter((r) => r.cadena.includes("requireAuthCambioPassword")).map(clave).sort();
+  assert.deepEqual(admiten, [...RUTAS_SESION_RESTRINGIDA].sort());
 });
 
 test("cadena de autorización fijada para los endpoints conformes o con corrección implementada", () => {

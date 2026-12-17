@@ -7,6 +7,25 @@ import {
   verificarSesionEnTransaccion,
 } from "../../shared/autorizacion/sesiones.js";
 import { cerrarConexionesDeSesion } from "../../shared/utils/sseManager.js";
+import {
+  CODIGO_CREDENCIAL,
+  MENSAJE_CREDENCIAL,
+  sqlCredencialCaducada,
+} from "../../shared/autorizacion/credenciales.js";
+import {
+  cuerpoNoCumple,
+  normalizarPassword,
+  reglasDeForma,
+  validarPasswordNueva,
+} from "../../shared/autorizacion/politicaPassword.js";
+
+// 01B.4C (D-08, P4-10): credencial temporal no vigente → sin sesión. Se
+// comprueba DESPUÉS de validar la contraseña (no añade enumeración).
+const credencialCaducada = (res) =>
+  res.status(403).json({
+    message: MENSAJE_CREDENCIAL[CODIGO_CREDENCIAL.CADUCADA],
+    codigo: CODIGO_CREDENCIAL.CADUCADA,
+  });
 
 function esHashValido(hash) {
   return (
@@ -30,6 +49,7 @@ export async function loginByCedula(req, res) {
         f.id, f.numero_identificacion, f.nombre,
         f.cargo_id, f.activo, f.password_hash, f.debe_cambiar_password,
         f.version_sesion::text AS version_sesion,
+        ${sqlCredencialCaducada("f")} AS credencial_caducada,
         c.nombre AS cargo_nombre
       FROM core.firmante f
       LEFT JOIN core.cargo c ON c.id = f.cargo_id
@@ -67,6 +87,8 @@ export async function loginByCedula(req, res) {
           code: "INVALID_PASSWORD",
         });
       }
+
+      if (firmante.credencial_caducada) return credencialCaducada(res);
 
       // Informativo para la interfaz; la autorización se recalcula con la BD
       // en cada petición (01B.3, T4) con la misma regla.
@@ -110,6 +132,7 @@ export async function loginByCedula(req, res) {
       SELECT
         us.id, us.password_hash, us.activo, us.debe_cambiar_password,
         us.version_sesion::text AS version_sesion,
+        ${sqlCredencialCaducada("us")} AS credencial_caducada,
         sv.id AS servidor_id, sv.activo AS servidor_activo,
         sv.nombres, sv.numero_identificacion,
         u.id AS unidad_organica_id,
@@ -159,6 +182,8 @@ export async function loginByCedula(req, res) {
       });
     }
 
+    if (servidor.credencial_caducada) return credencialCaducada(res);
+
     const { token } = await crearSesion({
       tipo: "SERVIDOR",
       cuentaId: servidor.id,
@@ -195,6 +220,10 @@ export async function loginByCedula(req, res) {
 // la sesión revalidada; el trigger incrementa version_sesion y con ello revoca
 // TODAS las sesiones de la cuenta, también la actual: se exige un nuevo inicio
 // de sesión. No se emite token nuevo.
+// 01B.4C (D-08): única operación (con el logout) que admite una sesión
+// restringida. Política P4-10 + Q-C3 (politicaPassword.js). Una credencial
+// temporal no vigente no sirve para fijar otra (403, sin cambios). Al
+// completarse: debe_cambiar_password = false y credencial_expira_en = NULL.
 export async function cambiarPassword(req, res) {
   const { passwordActual, passwordNueva } = req.body ?? {};
 
@@ -204,17 +233,14 @@ export async function cambiarPassword(req, res) {
   if (typeof passwordActual !== "string" || typeof passwordNueva !== "string") {
     return res.status(400).json({ message: "Datos inválidos" });
   }
-  if (passwordNueva.length < 6) {
-    return res.status(400).json({
-      message: "La nueva contraseña debe tener al menos 6 caracteres",
-    });
-  }
+  const deForma = reglasDeForma(passwordNueva);
+  if (deForma.length) return res.status(400).json(cuerpoNoCumple(deForma));
 
   const esServidor = req.sesion?.tipo === "SERVIDOR";
   const tabla = esServidor ? "core.usuario_servidor" : "core.firmante";
   const cuentaId = req.sesion?.cuentaId;
   // El hash nuevo se calcula ANTES de abrir la transacción (no prolongar bloqueos).
-  const nuevoHash = await bcrypt.hash(passwordNueva.trim(), 10);
+  const nuevoHash = await bcrypt.hash(normalizarPassword(passwordNueva), 10);
 
   let client;
   try {
@@ -222,15 +248,32 @@ export async function cambiarPassword(req, res) {
     await client.query("BEGIN");
     await client.query("SET LOCAL lock_timeout = '5s'");
     // Orden de bloqueo: cuenta → sesión (como el resto de escrituras críticas).
-    const r = await client.query(`SELECT password_hash FROM ${tabla} WHERE id = $1 FOR UPDATE`, [cuentaId]);
+    const r = esServidor
+      ? await client.query(
+          `SELECT us.password_hash, sv.numero_identificacion AS cedula, ${sqlCredencialCaducada("us")} AS caducada
+             FROM core.usuario_servidor us JOIN core.servidor sv ON sv.id = us.servidor_id
+            WHERE us.id = $1 FOR UPDATE OF us`,
+          [cuentaId],
+        )
+      : await client.query(
+          `SELECT f.password_hash, f.numero_identificacion AS cedula, ${sqlCredencialCaducada("f")} AS caducada
+             FROM core.firmante f WHERE f.id = $1 FOR UPDATE`,
+          [cuentaId],
+        );
     await verificarSesionEnTransaccion(client, req);
     if (r.rowCount === 0) throw new RespuestaControlada(404, "Usuario no encontrado");
-    const hash = r.rows[0].password_hash?.trim();
+    const cuenta = r.rows[0];
+    if (cuenta.caducada) {
+      throw new RespuestaControlada(403, MENSAJE_CREDENCIAL[CODIGO_CREDENCIAL.CADUCADA], { codigo: CODIGO_CREDENCIAL.CADUCADA });
+    }
+    const hash = cuenta.password_hash?.trim();
     const valida = hash ? await bcrypt.compare(passwordActual.trim(), hash) : false;
     if (!valida) throw new RespuestaControlada(401, "La contraseña actual es incorrecta", { codigo: "PASSWORD_ACTUAL_INCORRECTA" });
+    const incumplidas = validarPasswordNueva(passwordNueva, { actual: passwordActual, cedula: cuenta.cedula });
+    if (incumplidas.length) throw new RespuestaControlada(400, cuerpoNoCumple(incumplidas).message, cuerpoNoCumple(incumplidas));
 
     await client.query(
-      `UPDATE ${tabla} SET password_hash = $1, debe_cambiar_password = false WHERE id = $2`,
+      `UPDATE ${tabla} SET password_hash = $1, debe_cambiar_password = false, credencial_expira_en = NULL WHERE id = $2`,
       [nuevoHash, cuentaId],
     );
     await client.query("COMMIT");

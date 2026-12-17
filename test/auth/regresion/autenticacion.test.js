@@ -59,9 +59,11 @@ describe("02C.1 autenticación — regresión", () => {
     assert.equal((await e.login(ID.auxiliar)).json.firmante.es_jefe, false);
   });
 
+  // 01B.4C (I-03): servidor2 es una cuenta activa en el escenario; el caso de
+  // un servidor con credencial temporal vigente está en regresion/credenciales.
   test("debe_cambiar_password se informa al cliente", { skip: sinPg }, async () => {
     assert.equal((await e.login(ID.analistaFixture)).json.firmante.debe_cambiar_password, true);
-    assert.equal((await e.login(ID.servidor2)).json.firmante.debe_cambiar_password, true);
+    assert.equal((await e.login(ID.servidor2)).json.firmante.debe_cambiar_password, false);
     assert.equal((await e.login(ID.asistente)).json.firmante.debe_cambiar_password, false);
   });
 
@@ -183,6 +185,11 @@ describe("02C.1 autenticación — regresión", () => {
   });
 
   test("cambiar-password de servidor: actualiza usuario_servidor y desactiva debe_cambiar_password", { skip: sinPg }, async () => {
+    // 01B.4C: credencial temporal vigente (la cuenta debe cambiar su clave).
+    await e.sql(
+      "UPDATE core.usuario_servidor SET debe_cambiar_password = true, credencial_expira_en = now() + interval '72 hours' WHERE servidor_id = $1",
+      [ID.servidor2.servidorId],
+    );
     const token = await e.sesion(ID.servidor2);
     const r = await e.pedir("PUT", "/api/auth/cambiar-password", {
       token,
@@ -192,5 +199,7 @@ describe("02C.1 autenticación — regresión", () => {
     const l = await e.login(ID.servidor2, "NuevaFicticia#2");
     assert.equal(l.status, 200);
     assert.equal(l.json.firmante.debe_cambiar_password, false);
+    const cuenta = (await e.sql("SELECT credencial_expira_en FROM core.usuario_servidor WHERE servidor_id = $1", [ID.servidor2.servidorId])).rows[0];
+    assert.equal(cuenta.credencial_expira_en, null, "la vigencia temporal se elimina al cambiarla");
   });
 });

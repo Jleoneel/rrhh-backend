@@ -8,6 +8,8 @@ export const ACCION_AUDITORIA = {
   VACACION_NEGADA: "VACACION_NEGADA",
   PERMISO_APROBADO: "PERMISO_APROBADO",
   PERMISO_RECHAZADO: "PERMISO_RECHAZADO",
+  // 01B.4C (Q-C5): emisión de credenciales temporales (sin la credencial).
+  CREDENCIAL_TEMPORAL_EMITIDA: "CREDENCIAL_TEMPORAL_EMITIDA",
 };
 
 // Agrupa las acciones por categoría — usado por el filtro de "grupo" de
@@ -22,6 +24,7 @@ export const GRUPO_AUDITORIA = {
     "VACACION_NEGADA",
   ],
   PERMISOS: ["PERMISO_APROBADO", "PERMISO_RECHAZADO"],
+  CREDENCIALES: ["CREDENCIAL_TEMPORAL_EMITIDA"],
 };
 
 export const ACCION_AUDITORIA_LABEL = {
@@ -33,4 +36,5 @@ export const ACCION_AUDITORIA_LABEL = {
   VACACION_NEGADA: "Vacación negada",
   PERMISO_APROBADO: "Permiso aprobado",
   PERMISO_RECHAZADO: "Permiso rechazado",
+  CREDENCIAL_TEMPORAL_EMITIDA: "Credencial temporal emitida",
 };
