@@ -2125,7 +2125,7 @@
       "requireCargo"
     ],
     "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID); revalidado bajo bloqueo en la transacción (CARGOS_TRASLADO, compartido con la búsqueda de traslado)",
-    "control_objeto_estado": "Servidor existente y no dado de baja (409), unidad destino existente (404) y activa (409), asignación ACTIVA previa (400) y distinta de la destino (400); identificadores inválidos → 404. Concurrencia serializada por el bloqueo del servidor (una sola asignación activa, nunca 500) y OPTIMISTA (Q-D1-1): unidad_origen_id obligatoria (400 TRASLADO_ORIGEN_REQUERIDO); si ya no es la unidad de la asignación ACTIVA → 409 TRASLADO_DESACTUALIZADO sin efectos. No modifica jefaturas",
+    "control_objeto_estado": "Servidor existente y no dado de baja (409), unidad destino existente (404) y activa (409), asignación ACTIVA previa (400) y distinta de la destino (400); identificadores inválidos → 404. Concurrencia serializada por el bloqueo del servidor (una sola asignación activa, nunca 500) y OPTIMISTA (Q-D1-1): unidad_origen_id obligatoria (400 TRASLADO_ORIGEN_REQUERIDO); si ya no es la unidad de la asignación ACTIVA → 409 TRASLADO_DESACTUALIZADO sin efectos. No modifica jefaturas Efecto (INT-MASTER-1217, fix 9ad4f84 de master): actualiza la unidad del MISMO puesto (partida real); no crea puesto ni partida sintética; bloqueo asignación → puesto.",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [],
@@ -2229,6 +2229,33 @@
     "incompatibilidad": "ASIS pierde la operación (si se confirma A-05).",
     "aclaracion": "A-05",
     "fuente": "src/modules/permisos/jefes.routes.js:365"
+  },
+  {
+    "metodo": "PATCH",
+    "ruta": "/api/permisos/unidades-organicas/:id/notificar-aprobaciones",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "control_objeto_estado": "Unidad existente (404); `notificar` booleano (400). Sin control de objeto adicional: solo decide si las aprobaciones de permisos y vacaciones de la unidad avisan al correo fijo de core.configuracion_notificaciones (INT-MASTER-1217, fix 8dd5855 de master)",
+    "clasificacion": "actual",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/int-master-1217"
+    ],
+    "revalidacion_actual": "sí (01B.3): sesión y cuenta revalidadas con la BD en cada petición (revocación por contraseña, estado, baja y revocación administrativa); requireCargo revalida además activo y cargo; sin bloqueo de filas en rutas sin transacción; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "Decisión del PO en master (8dd5855, 2026-12-17): ASIS, RESP y equivalentes + admin, los mismos cargos que ven «Jefes por Unidad». No altera la cadena de aprobación: solo el aviso al correo fijo.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": "A-05",
+    "fuente": "src/modules/permisos/jefes.routes.js:518"
   },
   {
     "metodo": "PATCH",
@@ -3369,7 +3396,7 @@
       "requireFirmante"
     ],
     "acceso_actual": "Cualquier FIRMANTE (tipo de la sesión; cuenta vigente en BD, 01B.3)",
-    "control_objeto_estado": "UATH asignado, distinto de pasos previos; PENDIENTE_UATH",
+    "control_objeto_estado": "UATH asignado; PENDIENTE_UATH. Puede coincidir con el jefe o el gerente de la misma solicitud: rectificación del PO en master (ef553e8, 2026-12-17, INT-MASTER-1217), pendiente de ratificación expresa en la matriz",
     "clasificacion": "actual",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -3379,7 +3406,7 @@
       "regresion/sesiones-escrituras"
     ],
     "revalidacion_actual": "completa en la escritura (01B.3 rev. 3.1, CA-2): la primera sentencia de la transacción de la escritura bloquea la cuenta del actor y su sesión (cuenta → sesión, FOR SHARE) y la revalida; una revocación confirmada antes → 401 sin efectos en la BD ni en disco; si la escritura bloquea primero, la revocación espera a que termine. Las reglas de la ruta no cambian",
-    "politica_objetivo": "UATH asignado, distinto de pasos previos.",
+    "politica_objetivo": "UATH asignado (rectificada por el PO el 2026-12-17: la certificación UATH ya no exige ser distinta de pasos previos; antes «UATH asignado, distinto de pasos previos»). La separación sobre lo PROPIO (Q-R7) llega con M3a.",
     "decisiones": [
       "D-05"
     ],

@@ -91,7 +91,7 @@ describe("01B.4A — Dominio 1: traslados (A-05)", () => {
       [uid("a001"), `PT-${n}`, unidad, uid("a302"), uid("a101"), uid("a201")],
     );
     await e.sql(`INSERT INTO core.asignacion_puesto (puesto_id, servidor_id, fecha_inicio, estado) VALUES ($1, $2, '2021-01-01', 'ACTIVA')`, [pu.id, sv.id]);
-    return { id: sv.id, cedula, origen: unidad };
+    return { id: sv.id, cedula, origen: unidad, puesto: pu.id, partida: `PT-${n}` };
   }
   /** Cuerpo del traslado con la unidad de origen que vio el cliente (Q-D1-1). */
   const cuerpo = (sv, origen = sv.origen) => ({ servidor_id: sv.id, unidad_origen_id: origen });
@@ -104,6 +104,26 @@ describe("01B.4A — Dominio 1: traslados (A-05)", () => {
          FROM core.asignacion_puesto ap JOIN core.puesto p ON p.id = ap.puesto_id WHERE ap.servidor_id = $1`,
       [servidorId],
     );
+  /**
+   * INT-MASTER-1217 (fix 9ad4f84 de master): el traslado actualiza la unidad sobre el MISMO
+   * puesto. La asignación activa sigue en el puesto original, con su partida real, y no se
+   * crea ningún puesto ni partida sintética (MANUAL-…).
+   */
+  async function mismoPuesto(sv, msg = "") {
+    const r = await uno(
+      `SELECT ap.puesto_id, p.partida_individual, p.codigo_modalidad_laboral,
+              (SELECT count(*)::int FROM core.asignacion_puesto x WHERE x.servidor_id = $1) AS asignaciones,
+              (SELECT count(*)::int FROM core.puesto q WHERE q.partida_individual LIKE 'MANUAL-%') AS sinteticos
+         FROM core.asignacion_puesto ap JOIN core.puesto p ON p.id = ap.puesto_id
+        WHERE ap.servidor_id = $1 AND ap.estado = 'ACTIVA'`,
+      [sv.id],
+    );
+    assert.deepEqual(
+      r,
+      { puesto_id: sv.puesto, partida_individual: sv.partida, codigo_modalidad_laboral: "MF-1", asignaciones: 1, sinteticos: 0 },
+      `${msg}: mismo puesto, partida real, sin puestos sintéticos`,
+    );
+  }
   const jefaturas = () => e.sql(`SELECT id, jefe_id, jefe_superior_id FROM core.unidad_organica ORDER BY id`).then((r) => r.rows);
 
   async function esperarBloqueadas(fragmento, cuantas = 1) {
@@ -129,7 +149,8 @@ describe("01B.4A — Dominio 1: traslados (A-05)", () => {
       const antes = await jefaturas();
       const r = await pedir("POST", trasladar(UNIDAD.LABORATORIO), t[k], cuerpo(sv));
       assert.equal(r.status, 201, `${k}: ${r.texto}`);
-      assert.deepEqual(await estado(sv.id), { activas: 1, cerradas: 1, unidad: UNIDAD.LABORATORIO }, k);
+      assert.deepEqual(await estado(sv.id), { activas: 1, cerradas: 0, unidad: UNIDAD.LABORATORIO }, k);
+      await mismoPuesto(sv, k);
       assert.deepEqual(await jefaturas(), antes, `${k}: el traslado no toca jefaturas`);
     }
   });
@@ -260,7 +281,8 @@ describe("01B.4A — Dominio 1: traslados (A-05)", () => {
     const resp = await Promise.all([a, b]);
     assert.deepEqual(resp.map((r) => r.status).sort(), [201, 409]);
     assert.equal(resp.find((r) => r.status === 409).json?.codigo, "TRASLADO_DESACTUALIZADO");
-    assert.deepEqual(await estado(sv.id), { activas: 1, cerradas: 1, unidad: UNIDAD.LABORATORIO });
+    assert.deepEqual(await estado(sv.id), { activas: 1, cerradas: 0, unidad: UNIDAD.LABORATORIO });
+    await mismoPuesto(sv, "concurrencia, mismo destino");
   });
 
   test("Q-D1-1: destinos distintos en concurrencia con el mismo origen → se aplica uno; el otro, 409 TRASLADO_DESACTUALIZADO sin efectos (una sola asignación activa)", { skip: sinPg }, async () => {
@@ -277,9 +299,10 @@ describe("01B.4A — Dominio 1: traslados (A-05)", () => {
     assert.equal(rechazado.json?.codigo, "TRASLADO_DESACTUALIZADO");
     const final = await estado(sv.id);
     assert.equal(final.activas, 1);
-    assert.equal(final.cerradas, 1, "el rechazado no deja efectos");
+    assert.equal(final.cerradas, 0, "el rechazado no deja efectos");
     const aplicado = r[0].status === 201 ? UNIDAD.LABORATORIO : UNIDAD_DESTINO_2;
-    assert.equal(final.unidad, aplicado);
+    assert.equal(final.unidad, aplicado, "la unidad es la del traslado aplicado, no la del rechazado");
+    await mismoPuesto(sv, "concurrencia, destinos distintos");
   });
 
   test("CA4-T4: la unidad desactivada mientras el traslado espera su bloqueo → 409 sin efectos", { skip: sinPg }, async () => {
@@ -316,7 +339,8 @@ describe("01B.4A — Dominio 1: traslados (A-05)", () => {
     const viejo = await pedir("POST", trasladar(UNIDAD_DESTINO_2), t.asistente, cuerpo(sv));
     assert.equal(viejo.status, 409, viejo.texto);
     assert.equal(viejo.json?.codigo, "TRASLADO_DESACTUALIZADO");
-    assert.deepEqual(await estado(sv.id), { activas: 1, cerradas: 1, unidad: UNIDAD.LABORATORIO });
+    assert.deepEqual(await estado(sv.id), { activas: 1, cerradas: 0, unidad: UNIDAD.LABORATORIO });
+    await mismoPuesto(sv, "tras el 409");
     // Un origen que nunca fue el suyo, tampoco.
     const ajeno = await pedir("POST", trasladar(UNIDAD_DESTINO_2), t.asistente, cuerpo(sv, UNIDAD.DIRECCION));
     assert.equal(ajeno.status, 409);
@@ -326,7 +350,8 @@ describe("01B.4A — Dominio 1: traslados (A-05)", () => {
     assert.equal(fila.unidad_actual_id, UNIDAD.LABORATORIO);
     const nuevo = await pedir("POST", trasladar(UNIDAD_DESTINO_2), t.asistente, cuerpo(sv, fila.unidad_actual_id));
     assert.equal(nuevo.status, 201, nuevo.texto);
-    assert.deepEqual(await estado(sv.id), { activas: 1, cerradas: 2, unidad: UNIDAD_DESTINO_2 });
+    assert.deepEqual(await estado(sv.id), { activas: 1, cerradas: 0, unidad: UNIDAD_DESTINO_2 });
+    await mismoPuesto(sv, "segundo traslado");
   });
 
   // ── CA4-T5 ────────────────────────────────────────────────────────────

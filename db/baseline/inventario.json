@@ -2041,6 +2041,12 @@
     },
     {
       "tabla": "core.unidad_organica",
+      "nombre": "unidad_organica_notificar_aprobaciones_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL notificar_aprobaciones"
+    },
+    {
+      "tabla": "core.unidad_organica",
       "nombre": "unidad_organica_omitir_jefe_superior_not_null",
       "tipo": "n",
       "definicion": "NOT NULL omitir_jefe_superior"
@@ -4760,6 +4766,12 @@
         "tipo": "boolean",
         "no_nulo": true,
         "por_defecto": "false"
+      },
+      {
+        "columna": "notificar_aprobaciones",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
       }
     ],
     "core.usuario_servidor": [
