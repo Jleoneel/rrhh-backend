@@ -559,10 +559,15 @@ router.post(
       }
       solicitud = rows[0];
 
-      if (solicitud.jefe_firmante_id === firmante_id || solicitud.gerente_id === firmante_id) {
-        await client.query("ROLLBACK");
-        return res.status(403).json({ message: "No puedes certificar una solicitud que ya aprobaste en pasos anteriores" });
-      }
+      // NO se bloquea aquí aunque jefe_firmante_id/gerente_id coincidan con
+      // firmante_id: a diferencia del paso de jefe superior, la
+      // certificación UATH es un rol institucional único (Responsable de
+      // la UATH) que firma TODA solicitud del hospital — si la jefatura de
+      // una unidad (ej. Talento Humano) estructuralmente también ostenta
+      // ese cargo, firma dos veces con función distinta (jefe inmediato vs.
+      // certificador institucional), no es una auto-aprobación duplicada.
+      // El chequeo de abajo (uath_id !== firmante_id) ya exige que sea
+      // exactamente quien tiene ese cargo para ESTA solicitud.
       if (solicitud.uath_id !== firmante_id) {
         await client.query("ROLLBACK");
         return res.status(403).json({ message: "No autorizado" });
