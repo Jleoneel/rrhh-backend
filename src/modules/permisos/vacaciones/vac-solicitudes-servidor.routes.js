@@ -188,13 +188,18 @@ router.post(
 
       const jefe_firmante_id = unidadR.rows[0]?.jefe_id || null;
       // Si la unidad tiene marcado "omitir jefe superior" (disposición
-      // temporal, no reglamentaria), la solicitud nace sin gerente_id y el
-      // flujo salta directo a UATH al firmar el jefe — mismo mecanismo que
-      // ya existe para unidades sin jefe superior asignado (ver
-      // confirmar-firma-jefe en vac-firmas.routes.js).
-      const gerente_id = unidadR.rows[0]?.omitir_jefe_superior
-        ? null
-        : unidadR.rows[0]?.jefe_superior_id || null;
+      // temporal, no reglamentaria), o si el jefe superior configurado es
+      // la MISMA persona que el jefe inmediato (jefe repetido — misma
+      // persona no puede firmar dos pasos del mismo flujo, ver
+      // confirmar-firma-gerente en vac-firmas.routes.js), la solicitud
+      // nace sin gerente_id y el flujo salta directo a UATH al firmar el
+      // jefe — mismo mecanismo que ya existe para unidades sin jefe
+      // superior asignado.
+      const jefeSuperior = unidadR.rows[0]?.jefe_superior_id || null;
+      const gerente_id =
+        unidadR.rows[0]?.omitir_jefe_superior || jefeSuperior === jefe_firmante_id
+          ? null
+          : jefeSuperior;
 
       const { rows } = await client.query(
         `
