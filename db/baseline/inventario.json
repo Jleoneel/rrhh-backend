@@ -1656,6 +1656,96 @@
       "definicion": "PRIMARY KEY (id)"
     },
     {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "ck_saldo_acumulacion_horas",
+      "tipo": "c",
+      "definicion": "CHECK ((horas >= (0)::numeric))"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "ck_saldo_acumulacion_periodo",
+      "tipo": "c",
+      "definicion": "CHECK ((EXTRACT(day FROM periodo) = (1)::numeric))"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "ck_saldo_acumulacion_resultado",
+      "tipo": "c",
+      "definicion": "CHECK ((resultado = ANY (ARRAY['ACUMULADO'::text, 'TOPE'::text, 'NO_ACTIVO'::text, 'SIN_FECHA_INGRESO'::text, 'YA_ACUMULADO'::text])))"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "saldo_acumulacion_created_at_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL created_at"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "saldo_acumulacion_fecha_corresponde_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL fecha_corresponde"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "saldo_acumulacion_horas_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL horas"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "saldo_acumulacion_periodo_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL periodo"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "saldo_acumulacion_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (servidor_id, periodo)"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "saldo_acumulacion_resultado_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL resultado"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "saldo_acumulacion_servidor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.saldo_acumulacion",
+      "nombre": "saldo_acumulacion_servidor_id_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL servidor_id"
+    },
+    {
+      "tabla": "core.saldo_acumulacion_inicio",
+      "nombre": "ck_saldo_acumulacion_inicio_unico",
+      "tipo": "c",
+      "definicion": "CHECK (unico)"
+    },
+    {
+      "tabla": "core.saldo_acumulacion_inicio",
+      "nombre": "saldo_acumulacion_inicio_desde_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL desde"
+    },
+    {
+      "tabla": "core.saldo_acumulacion_inicio",
+      "nombre": "saldo_acumulacion_inicio_pkey",
+      "tipo": "p",
+      "definicion": "PRIMARY KEY (unico)"
+    },
+    {
+      "tabla": "core.saldo_acumulacion_inicio",
+      "nombre": "saldo_acumulacion_inicio_unico_not_null",
+      "tipo": "n",
+      "definicion": "NOT NULL unico"
+    },
+    {
       "tabla": "core.saldo_permiso",
       "nombre": "saldo_permiso_created_at_not_null",
       "tipo": "n",
@@ -2516,6 +2606,14 @@
     {
       "nombre": "core.regimen_laboral_pkey",
       "definicion": "CREATE UNIQUE INDEX regimen_laboral_pkey ON core.regimen_laboral USING btree (id)"
+    },
+    {
+      "nombre": "core.saldo_acumulacion_inicio_pkey",
+      "definicion": "CREATE UNIQUE INDEX saldo_acumulacion_inicio_pkey ON core.saldo_acumulacion_inicio USING btree (unico)"
+    },
+    {
+      "nombre": "core.saldo_acumulacion_pkey",
+      "definicion": "CREATE UNIQUE INDEX saldo_acumulacion_pkey ON core.saldo_acumulacion USING btree (servidor_id, periodo)"
     },
     {
       "nombre": "core.saldo_permiso_pkey",
@@ -4416,6 +4514,58 @@
         "tipo": "text",
         "no_nulo": true,
         "por_defecto": "'excel'::text"
+      }
+    ],
+    "core.saldo_acumulacion": [
+      {
+        "columna": "servidor_id",
+        "tipo": "uuid",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "periodo",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "fecha_corresponde",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "horas",
+        "tipo": "numeric(5,2)",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "resultado",
+        "tipo": "text",
+        "no_nulo": true,
+        "por_defecto": null
+      },
+      {
+        "columna": "created_at",
+        "tipo": "timestamp with time zone",
+        "no_nulo": true,
+        "por_defecto": "now()"
+      }
+    ],
+    "core.saldo_acumulacion_inicio": [
+      {
+        "columna": "unico",
+        "tipo": "boolean",
+        "no_nulo": true,
+        "por_defecto": "true"
+      },
+      {
+        "columna": "desde",
+        "tipo": "date",
+        "no_nulo": true,
+        "por_defecto": null
       }
     ],
     "core.saldo_permiso": [

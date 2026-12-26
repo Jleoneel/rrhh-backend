@@ -12,6 +12,7 @@ db/
   migrar.js                    ejecutor de migraciones (registro + checksum + bloqueo consultivo)
   sql-analisis.js              analizador léxico y lista permitida de SQL (baseline y migraciones)
   inventario.js                extracción del catálogo (solo lee el catálogo del sistema)
+  consultas/                   consultas de solo lectura para operación (no son migraciones)
   herramientas/                sanitizar-baseline.js, generar-inventario.js
 ```
 
