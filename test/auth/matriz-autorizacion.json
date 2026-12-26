@@ -96,7 +96,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Servidores sin cuenta (lista y hashes fuera de la transacción); se omiten los vinculados a cuentas que el actor no puede administrar (omitidos_por_jerarquia); bloqueo global de identificaciones (identificaciones.js): cédulas y vínculos estables hasta el COMMIT; candidatos re-bloqueados: si alguna cédula cambió desde la lectura de candidatos, 409 reintentable sin crear ninguna cuenta; 01B.4C (Q-C1): NO emite credenciales: cuentas PENDIENTES DE ENTREGA (hash de un secreto aleatorio descartado, cambio obligatorio, sin vigencia: no pueden iniciar sesión); la credencial se emite individualmente al entregarla (PATCH /api/servidores/:id/reset-password); 01B.4C, B-01 (I1): se omiten también las personas con cuenta de firmante, activa o no (omitidos_con_cuenta_firmante)",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -136,7 +136,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): RESPONSABLE_UATH, ADMINISTRADOR_SISTEMA + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): RESPONSABLE_UATH, ADMINISTRADOR_SISTEMA + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -163,7 +163,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): RESPONSABLE_UATH, ADMINISTRADOR_SISTEMA + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): RESPONSABLE_UATH, ADMINISTRADOR_SISTEMA + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Global; registra usuario y cargo del token en log",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -188,7 +188,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Registra como ELABORADOR (elaborado_por) al firmante autenticado, releído y bloqueado en la transacción (activo y cargo de elaboración vigente); el cuerpo no puede fijarlo; autoría inmutable una vez registrada (trigger)",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -283,7 +283,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): RESPONSABLE_UATH, ADMINISTRADOR_SISTEMA + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): RESPONSABLE_UATH, ADMINISTRADOR_SISTEMA + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Solo estados BORRADOR, EN_FIRMA",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -310,7 +310,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Solo el ELABORADOR (elaborado_por) con cargo de edición vigente, en BORRADOR; orden 404 → 403 ACCION_NO_ELABORADOR → 409 ACCION_NO_BORRADOR → 409 ACCION_SIN_AUTORIA_VERIFICABLE; campos omitidos y propuesta ausente/null se conservan; cambio de tipo con firmas registradas → 409 sin cambios",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -409,7 +409,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Solo el ELABORADOR con cargo de edición vigente, en BORRADOR (mismo orden y códigos que PUT /acciones/:id); actualización parcial: solo las claves presentes, los campos omitidos se conservan",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -476,7 +476,7 @@
       "requireCargo",
       "multer"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -537,7 +537,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -565,7 +565,7 @@
       "requireAuth",
       "requireAdmin"
     ],
-    "acceso_actual": "Admin (cargo vigente en BD = ADMIN_CARGO_ID, 01B.3)",
+    "acceso_actual": "Admin (cargo vigente en BD con rol ADMINISTRADOR, 01B.3)",
     "control_objeto_estado": "Cualquier estado salvo INSUBSISTENTE (409)",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -628,7 +628,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional; participa en la serialización de identificaciones (identificaciones.js) al crear o cambiar la cédula (01B.1, O-02/O-03)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -653,7 +653,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -678,7 +678,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional; participa en la serialización de identificaciones (identificaciones.js) al crear o cambiar la cédula (01B.1, O-02/O-03)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -703,7 +703,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Atómico: firmantes vinculados (misma cédula) bloqueados junto al actor y sometidos a la misma jerarquía; si alguno es propio o de rango igual/superior, 403 sin cambiar ninguna cuenta; vínculo verificado tras el bloqueo; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5); la cuenta de firmante vinculada recibe la MISMA credencial y vigencia (una fila de auditoría por cuenta); también entrega la credencial de las cuentas pendientes de la creación masiva; 01B.4C, B-01 (I1): con alguna cuenta de firmante vinculada INACTIVA → 409 CUENTA_FIRMANTE_INACTIVA_VINCULADA sin efectos; servidor SIN cuenta de servidor y con cuenta de firmante activa → la credencial se emite solo para la cuenta de firmante (solo_firmante, auditoría propagada_desde SERVIDOR_SIN_CUENTA), sin crear cuenta de servidor; sin cuenta ni firmante → 404 como antes",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -743,7 +743,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -1100,7 +1100,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -1303,7 +1303,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Lista firmantes de cargos UATH/jefaturas",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -1335,8 +1335,8 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Cargo privilegiado (ADM, RESP, Gerente, Asistente UATH y equivalentes) solo si el actor es ADM; jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); hash fuera de la transacción; clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Cargo privilegiado (ADM, RESP, Gerente, Asistente UATH y equivalentes) solo si el actor es ADM; jerarquía por identificadores estables (core.cargo.rol_sistema) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); hash fuera de la transacción; clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -1372,8 +1372,8 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada: ADM sobre cualquier otra; RESP solo rango inferior (no ADM, RESP ni Gerente); sin cambio de cargo/estado propio; cargos privilegiados solo por ADM; jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); 01B.3: desactivar o cambiar el cargo revoca todas las sesiones del afectado (version_sesion, trigger)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada: ADM sobre cualquier otra; RESP solo rango inferior (no ADM, RESP ni Gerente); sin cambio de cargo/estado propio; cargos privilegiados solo por ADM; jerarquía por identificadores estables (core.cargo.rol_sistema) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); 01B.3: desactivar o cambiar el cargo revoca todas las sesiones del afectado (version_sesion, trigger)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -1408,8 +1408,8 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
-    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada (RESP solo rango inferior; nunca la propia); jerarquía por identificadores estables (ADMIN_CARGO_ID, GERENTE_CARGO_ID atestado por GERENTE_CARGO_NOMBRE, constante RESP) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); fija debe_cambiar_password; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5); 01B.4C, B-01: cuenta de firmante INACTIVA → 409 CUENTA_INACTIVA sin efectos (su credencial no serviría para iniciar sesión)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "control_objeto_estado": "Jerarquía sobre la cuenta objetivo bloqueada (RESP solo rango inferior; nunca la propia); jerarquía por identificadores estables (core.cargo.rol_sistema) validada en la transacción; configuración no verificable (incluido un id de otro cargo o una atestación ambigua) → el RESP no administra cuentas (403); fija debe_cambiar_password; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5); 01B.4C, B-01: cuenta de firmante INACTIVA → 409 CUENTA_INACTIVA sin efectos (su credencial no serviría para iniciar sesión)",
     "clasificacion": "comprobado",
     "hallazgos": [],
     "hallazgos_corregidos": [
@@ -1446,7 +1446,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Revoca todas las sesiones del firmante (version_sesion + 1) en la transacción administrativa; jerarquía D-01 sobre la cuenta objetivo bloqueada (nunca la propia; RESP solo rango inferior)",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -1476,7 +1476,7 @@
       "requireCargo",
       "multer"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Archivo analizado antes de abrir la transacción; staging + sync_distributivo atómicos (no escribe cuentas); bloqueo global de identificaciones (identificaciones.js): cédulas y vínculos estables hasta el COMMIT",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -1736,7 +1736,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Todas las cuentas de servidor; 01B.4C: estado_credencial derivado (ACTIVA, TEMPORAL_VIGENTE, TEMPORAL_CADUCADA, PENDIENTE_ENTREGA) y vigencia, sin hashes",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -1769,7 +1769,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Servidor sin cuenta; la cuenta de firmante vinculada (misma cédula) se somete a la jerarquía; respuesta sin hash; clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5); 01B.4C, B-01 (I1): si la persona tiene cuenta de firmante (misma cédula), tras la jerarquía (403) no se crea cuenta de servidor redundante ni se emite credencial: 409 CUENTA_FIRMANTE_VINCULADA (activa; recuperación con «Generar credencial temporal») o CUENTA_FIRMANTE_INACTIVA_VINCULADA (inactiva; reactivación previa), sin efectos",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -1807,7 +1807,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Estado de la cuenta de servidor; la cuenta de firmante vinculada se somete a la jerarquía (complemento del PO); respuesta con columnas explícitas (sin password_hash); cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; cédula vigente recomprobada tras el bloqueo",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -1844,7 +1844,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Revoca todas las sesiones de la cuenta de servidor (version_sesion + 1); la cuenta de firmante vinculada (misma cédula) se somete a la jerarquía D-01; cédula serializada y recomprobada tras el bloqueo",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -1907,7 +1907,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Cualquier servidor; tope por régimen; auditoría; atómico",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -1941,7 +1941,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Cualquier saldo (fila bloqueada); tope por régimen; movimiento AJUSTE; atómico",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -2094,7 +2094,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Mismos cargos que el traslado (CARGOS_TRASLADO): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Mismos cargos que el traslado (CARGOS_TRASLADO): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Solo lectura. Texto en el cuerpo (5–100 caracteres; comodines literales); como máximo 20 resultados; solo servidores no dados de baja con asignación ACTIVA (y fuera de unidad_destino si se indica). Devuelve exclusivamente servidor_id, nombres, cédula completa (ratificada para estos cargos) y unidad actual; sin datos de cuenta, correo, saldos ni puesto. No registra el texto ni la cédula en los logs",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -2124,7 +2124,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID); revalidado bajo bloqueo en la transacción (CARGOS_TRASLADO, compartido con la búsqueda de traslado)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por el rol ADMINISTRADOR del cargo); revalidado bajo bloqueo en la transacción (CARGOS_TRASLADO, compartido con la búsqueda de traslado)",
     "control_objeto_estado": "Servidor existente y no dado de baja (409), unidad destino existente (404) y activa (409), asignación ACTIVA previa (400) y distinta de la destino (400); identificadores inválidos → 404. Concurrencia serializada por el bloqueo del servidor (una sola asignación activa, nunca 500) y OPTIMISTA (Q-D1-1): unidad_origen_id obligatoria (400 TRASLADO_ORIGEN_REQUERIDO); si ya no es la unidad de la asignación ACTIVA → 409 TRASLADO_DESACTUALIZADO sin efectos. No modifica jefaturas Efecto (INT-MASTER-1217, fix 9ad4f84 de master): actualiza la unidad del MISMO puesto (partida real); no crea puesto ni partida sintética; bloqueo asignación → puesto.",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -2186,7 +2186,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -2211,7 +2211,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -2237,7 +2237,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Unidad existente (404); `notificar` booleano (400). Sin control de objeto adicional: solo decide si las aprobaciones de permisos y vacaciones de la unidad avisan al correo fijo de core.configuracion_notificaciones (INT-MASTER-1217, fix 8dd5855 de master)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -2264,7 +2264,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -2290,7 +2290,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Unidad bloqueada: jefe_id y jefe_superior_id (firmantes existentes, bloqueados)",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -2324,7 +2324,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Crea JEFE DE AREA (cargo no privilegiado) y lo asigna a la unidad, atómico (unidad inexistente → 404 sin alta); clave elegida por el operador; cédula serializada (identificaciones.js) con las operaciones sobre cuentas vinculadas; 01B.4C (D-08, P4-08): el operador no elige la contraseña (si la envía, 400 PASSWORD_NO_ADMITIDA sin efectos); se emite una credencial temporal aleatoria de 20 caracteres, vigente 72 h (credencial_expira_en) y con cambio obligatorio, devuelta una sola vez con Cache-Control: no-store; auditada (CREDENCIAL_TEMPORAL_EMITIDA) sin la credencial ni su hash (Q-C5)",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -2360,7 +2360,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Global para los cargos autorizados (herramienta de mantenimiento); el resto → 403 sin datos",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -2392,7 +2392,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes), RESPONSABLE_UATH + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -3454,7 +3454,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -3483,7 +3483,7 @@
       "requireAuth",
       "requireCargo"
     ],
-    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por ADMIN_CARGO_ID)",
+    "acceso_actual": "Cargos en BD (firmante activo): ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH equivalentes) + admin (bypass explícito por el rol ADMINISTRADOR del cargo)",
     "control_objeto_estado": "Sin control de objeto adicional (catálogo/lectura general)",
     "clasificacion": "actual",
     "hallazgos": [],
@@ -3509,7 +3509,7 @@
       "requireCargo",
       "multer"
     ],
-    "acceso_actual": "Administrador del Sistema (bypass explícito por ADMIN_CARGO_ID) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
+    "acceso_actual": "Administrador del Sistema (bypass explícito por el rol ADMINISTRADOR del cargo) o Responsable UATH; cargo VIGENTE en BD y firmante activo (requireCargo)",
     "control_objeto_estado": "Archivo analizado antes de abrir la transacción; correos de servidor y firmante; filas de cuentas que el actor no puede administrar (propia o rango igual/superior) se omiten completas (omitidos_por_jerarquia); configuración no verificable → 403 al RESP; bloqueo global de identificaciones (identificaciones.js): cédulas y vínculos estables hasta el COMMIT",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -3830,7 +3830,7 @@
       "requireAuth",
       "requireAdmin"
     ],
-    "acceso_actual": "Admin (cargo vigente en BD = ADMIN_CARGO_ID, 01B.3)",
+    "acceso_actual": "Admin (cargo vigente en BD con rol ADMINISTRADOR, 01B.3)",
     "control_objeto_estado": "Global",
     "clasificacion": "comprobado",
     "hallazgos": [],
@@ -3862,7 +3862,7 @@
       "requireAuth",
       "requireAdmin"
     ],
-    "acceso_actual": "Admin (cargo vigente en BD = ADMIN_CARGO_ID, 01B.3)",
+    "acceso_actual": "Admin (cargo vigente en BD con rol ADMINISTRADOR, 01B.3)",
     "control_objeto_estado": "Catálogo",
     "clasificacion": "actual",
     "hallazgos": [],

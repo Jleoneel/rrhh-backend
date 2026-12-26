@@ -101,7 +101,7 @@
     "K09": "SI",
     "K10": "SI",
     "K11": "SI",
-    "K08.MIGRACIONES": "0000,0001,0002,0003,0004,0005,0006,0007"
+    "K08.MIGRACIONES": "0000,0001,0002,0003,0004,0005,0006,0007,0008"
   },
   "con_equivalencias": {
     "_nota": "Mismo conjunto con sith_m0.cargos_equivalentes = CX,CZ: A1, A5 y A8 dejan de tener un único titular posible.",

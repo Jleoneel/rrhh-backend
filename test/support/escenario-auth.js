@@ -14,7 +14,7 @@
 //   en src/shared/constants/cargos.js (no son datos personales); el resto
 //   usa el patrón 00000000-0000-4000-8000-….
 // - El cargo administrador es el del fixture (su id es el ADMIN_CARGO_ID
-//   ficticio del guardián). Se renombra a "ADMINISTRADOR DEL SISTEMA", el
+//   ficticio del guardián, que la aplicación ya no lee: usa cargo.rol_sistema). Se renombra a "ADMINISTRADOR DEL SISTEMA", el
 //   nombre con el que el código lo busca (firmantes.controller.js). Supuesto
 //   documentado en el informe 02C.1: en producción ADMIN_CARGO_ID apunta al
 //   cargo con ese nombre.
@@ -44,7 +44,7 @@ export const UNIDAD = { DIRECCION: uid("d001"), ENFERMERIA: uid("d002"), LABORAT
 /** Identidades: cédula, id en BD y para qué sirven. */
 export const ID = {
   // Fixtures (db/fixtures/0001_ficticios.sql)
-  admin: { cedula: "9999999901", id: uid("f001") }, // cargo = ADMIN_CARGO_ID
+  admin: { cedula: "9999999901", id: uid("f001") }, // cargo con rol ADMINISTRADOR
   director: { cedula: "9999999902", id: uid("f002") }, // jefe de DIRECCION y ENFERMERIA
   analistaFixture: { cedula: "9999999903", id: uid("f003") }, // debe cambiar clave; credencial temporal VIGENTE (01B.4C)
   firmanteInactivo: { cedula: "9999999904", id: uid("f004") },
@@ -71,7 +71,7 @@ export const ACCION = {
 const SQL_ESCENARIO = `
 SET search_path = core, public;
 
-UPDATE cargo SET nombre = 'ADMINISTRADOR DEL SISTEMA' WHERE id = '${process.env.ADMIN_CARGO_ID}';
+UPDATE cargo SET nombre = 'ADMINISTRADOR DEL SISTEMA', rol_sistema = 'ADMINISTRADOR' WHERE id = '${process.env.ADMIN_CARGO_ID}';
 INSERT INTO cargo (id, nombre) VALUES
   ('${CARGO.ASISTENTE_UATH}', '${CARGO_NOMBRES.ASISTENTE_UATH}'),
   ('${CARGO.AUXILIAR_UATH}', '${CARGO_NOMBRES.AUXILIAR_UATH}'),
@@ -79,6 +79,8 @@ INSERT INTO cargo (id, nombre) VALUES
   ('${CARGO.RESPONSABLE_UATH}', '${CARGO_NOMBRES.RESPONSABLE_UATH}'),
   ('${CARGO.JEFE_AREA}', 'JEFE DE AREA'),
   ('${CARGO.GERENTE}', 'GERENTE HOSPITALARIO ENCARGADO');
+UPDATE cargo SET rol_sistema = 'JEFE_AREA' WHERE id = '${CARGO.JEFE_AREA}';
+UPDATE cargo SET rol_sistema = 'GERENTE' WHERE id = '${CARGO.GERENTE}';
 
 INSERT INTO firmante (id, nombre, numero_identificacion, cargo_id, password_hash, email, debe_cambiar_password, activo) VALUES
   ('${ID.asistente.id}', 'ASISTENTE UATH FICTICIO', '${ID.asistente.cedula}', '${CARGO.ASISTENTE_UATH}', '${HASH}', 'asistente@sith.test', false, true),
@@ -146,6 +148,8 @@ export async function iniciarEscenario() {
     // El pool de src/db.js lee DATABASE_URL al importarse por primera vez.
     process.env.DATABASE_URL = bd.url;
     ({ pool } = await import("../../src/db.js"));
+    const { cargarRolesCargo } = await import("../../src/shared/autorizacion/rolesCargo.js");
+    await cargarRolesCargo();
     const { crearApp } = await import("../../src/app.js");
     srv = await iniciarServidor(crearApp());
   } catch (e) {

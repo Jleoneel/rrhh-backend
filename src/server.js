@@ -4,6 +4,7 @@
 import dotenv from "dotenv";
 
 import { crearApp } from "./app.js";
+import { iniciarRolesCargo } from "./shared/autorizacion/rolesCargo.js";
 import { instalarCierreOrdenado } from "./shared/utils/cierreOrdenado.js";
 import { iniciarCronAcumularSaldos } from "./shared/jobs/acumularSaldos.job.js";
 // Import con efecto: programa la purga diaria de firmas intermedias (02:00).
@@ -18,6 +19,7 @@ import "./shared/jobs/purgarFirmasIntermedias.job.js";
 // orden que tenía cuando la aplicación se construía en este archivo.
 dotenv.config({ override: true });
 
+await iniciarRolesCargo();
 const app = crearApp();
 
 const port = process.env.PORT || 3001;

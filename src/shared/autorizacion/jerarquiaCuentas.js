@@ -18,29 +18,16 @@
 //
 // B-01 (revisión Codex): los cargos protegidos se identifican EXCLUSIVAMENTE
 // por identificadores estables, nunca por su nombre visible:
-//   - Administrador: ADMIN_CARGO_ID (misma fuente que login y requireCargo)
-//     y, además, la constante CARGO_IDS.ADMINISTRADOR_SISTEMA.
+//   - Administrador y Gerente: el cargo marcado en core.cargo.rol_sistema.
 //   - Responsable UATH / Asistentes: constantes de src/shared/constants/cargos.js.
-//   - Gerente: GERENTE_CARGO_ID (configuración de despliegue) ATESTADO por
-//     GERENTE_CARGO_NOMBRE (cierre de O-01, revisión final de Codex).
-// La configuración se valida contra core.cargo en la MISMA transacción que
-// la escritura. Si no puede determinarse inequívocamente (variable ausente,
-// UUID inválido, cargo inexistente, identificadores repetidos o atestación
-// que no corresponde), las operaciones del Responsable que dependen de la
-// jerarquía se DENIEGAN. Las del administrador no dependen de ella.
-//
-// Atestación (O-01): un identificador sintácticamente válido de OTRO cargo
-// existente no puede distinguirse del correcto mirando solo el id. El
-// despliegue declara, además del id, la denominación institucional del
-// cargo protegido; la jerarquía solo es válida si el cargo con ese id lleva
-// HOY esa denominación y ningún otro cargo la comparte. El nombre NO
-// identifica (la protección sigue siendo por id): solo VERIFICA la
-// correspondencia. Así, un id equivocado → discrepancia → denegación; un
-// renombre legítimo → discrepancia → denegación al RESP (el cargo sigue
-// protegido por id) hasta que el responsable institucional actualice la
-// atestación. Ningún fallo de configuración deja de proteger una cuenta.
+// Las marcas se leen en la MISMA transacción que la escritura. Si no puede
+// determinarse la jerarquía (un rol sin cargo, o el Responsable inexistente),
+// las operaciones del Responsable que dependen de ella se DENIEGAN. Las del
+// administrador no dependen de ella. Un índice único impide que dos cargos
+// tengan el mismo rol.
 import { requireCargo } from "../middleware/requireCargo.middleware.js";
 import { CARGO_IDS, cargoIdsEquivalentes, CARGO_NOMBRES, idDeCargo, sqlEsCargo } from "../constants/cargos.js";
+import { cargarRolesCargo } from "./rolesCargo.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const esUuid = (v) => typeof v === "string" && UUID_RE.test(v);
@@ -51,66 +38,30 @@ export const requireAdministracionUath = requireCargo([CARGO_IDS.RESPONSABLE_UAT
 export const RANGO = Object.freeze({ ADMIN: 3, SUPERIOR: 2, BASE: 1 });
 
 const IDS_ASISTENTE = cargoIdsEquivalentes(CARGO_IDS.ASISTENTE_UATH);
-const leerId = (nombre) => String(process.env[nombre] ?? "").trim().toLowerCase();
 
-/** Administrador real: solo por ADMIN_CARGO_ID válido (como login y requireCargo). */
+/** Administrador real: solo el cargo marcado con ese rol (como login y requireCargo). */
 export function esCargoAdmin(cargoId) {
-  const admin = leerId("ADMIN_CARGO_ID");
+  const admin = idDeCargo("ADMINISTRADOR_SISTEMA");
   return esUuid(admin) && String(cargoId ?? "").toLowerCase() === admin;
 }
 
 export const esCargoResponsable = (cargoId) => cargoId === CARGO_IDS.RESPONSABLE_UATH;
-
-/** Denominación normalizada para comparar atestaciones (no para identificar). */
-export const normalizarDenominacion = (v) =>
-  String(v ?? "").normalize("NFC").trim().replace(/\s+/g, " ").toLocaleUpperCase("es");
-
-// Cargos protegidos configurados en el despliegue y atestados por su
-// denominación institucional. Reutilizable: otro cargo protegido por
-// configuración se añade aquí con su par de variables.
-const CARGOS_ATESTADOS = [
-  { rol: "Gerente", varId: "GERENTE_CARGO_ID", varDenominacion: "GERENTE_CARGO_NOMBRE" },
-];
 
 /**
  * Carga y valida la jerarquía de cargos protegidos con la conexión dada
  * (normalmente, la transacción de la operación).
  */
 export async function cargarJerarquia(db) {
-  const adminId = leerId("ADMIN_CARGO_ID");
-  const gerenteId = leerId("GERENTE_CARGO_ID");
+  const { ADMINISTRADOR_SISTEMA: adminId, GERENTE: gerenteId } = await cargarRolesCargo(db);
   const respId = CARGO_IDS.RESPONSABLE_UATH;
   const problemas = [];
-
-  if (!esUuid(adminId)) problemas.push("ADMIN_CARGO_ID ausente o inválido");
-  if (!esUuid(gerenteId)) problemas.push("GERENTE_CARGO_ID ausente o inválido");
-  const ids = [adminId, gerenteId, respId];
-  if (new Set(ids).size !== ids.length) problemas.push("identificadores de cargos protegidos repetidos");
-  if (IDS_ASISTENTE.includes(adminId) || IDS_ASISTENTE.includes(gerenteId)) {
-    problemas.push("un cargo protegido coincide con un cargo de Asistente UATH");
+  if (!adminId) problemas.push("ningún cargo tiene el rol ADMINISTRADOR");
+  if (!gerenteId) problemas.push("ningún cargo tiene el rol GERENTE");
+  if ([adminId, gerenteId].some((id) => id === respId || IDS_ASISTENTE.includes(id))) {
+    problemas.push("un cargo de la UATH tiene marcado el rol de Administrador o de Gerente");
   }
-  for (const c of CARGOS_ATESTADOS) {
-    if (!normalizarDenominacion(process.env[c.varDenominacion])) problemas.push(`${c.varDenominacion} ausente`);
-  }
-  if (!problemas.length) {
-    // El catálogo de cargos es pequeño: se lee completo para verificar
-    // existencia y atestaciones con una sola consulta.
-    const { rows } = await db.query(`SELECT id::text AS id, nombre FROM core.cargo`);
-    const porId = new Map(rows.map((r) => [r.id.toLowerCase(), r]));
-    for (const [nombre, id] of [["ADMIN_CARGO_ID", adminId], ["GERENTE_CARGO_ID", gerenteId], ["RESPONSABLE_UATH", respId]]) {
-      if (!porId.has(id)) problemas.push(`${nombre} no corresponde a un cargo existente`);
-    }
-    for (const c of CARGOS_ATESTADOS) {
-      const id = leerId(c.varId);
-      const atestada = normalizarDenominacion(process.env[c.varDenominacion]);
-      const actual = porId.get(id);
-      if (actual && normalizarDenominacion(actual.nombre) !== atestada) {
-        problemas.push(`${c.varId} no corresponde a la denominación atestada en ${c.varDenominacion}`);
-      }
-      const conEsaDenominacion = rows.filter((r) => normalizarDenominacion(r.nombre) === atestada).length;
-      if (conEsaDenominacion > 1) problemas.push(`denominación atestada del cargo ${c.rol} ambigua (${conEsaDenominacion} cargos)`);
-    }
-  }
+  const { rowCount } = await db.query(`SELECT 1 FROM core.cargo WHERE id = $1`, [respId]);
+  if (!rowCount) problemas.push("no existe el cargo de Responsable de la UATH");
 
   const valida = problemas.length === 0;
   const norm = (c) => String(c ?? "").toLowerCase();

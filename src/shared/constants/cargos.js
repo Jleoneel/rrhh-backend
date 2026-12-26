@@ -17,16 +17,27 @@ export const CARGO_IDS = {
 };
 
 // N-18 — Los cargos se reconocen por identificador, no por nombre: así se puede
-// renombrar uno en la base (p. ej. Gerente «encargado» a titular) sin romper
-// documentos ni flujos. Los del Gerente y el Administrador se configuran en
-// GERENTE_CARGO_ID (nombre atestado: GERENTE_CARGO_NOMBRE) y ADMIN_CARGO_ID. Los textos de CARGO_NOMBRES son
-// además la clave con que la pantalla de usuarios elige un cargo.
-// Excepción: JEFE DE AREA no tiene identificador conocido; NO se debe renombrar.
+// renombrar uno en la base sin romper documentos ni flujos. Los de la UATH son
+// fijos (CARGO_IDS). El Administrador, el Gerente y el Jefe de Área los marca la
+// base en core.cargo.rol_sistema (ver autorizacion/rolesCargo.js). Los textos de
+// CARGO_NOMBRES son además la clave con que la pantalla de usuarios elige un cargo.
+export const ROLES_SISTEMA = {
+  ADMINISTRADOR_SISTEMA: "ADMINISTRADOR",
+  GERENTE: "GERENTE",
+  JEFE_AREA: "JEFE_AREA",
+};
+
+let rolesMarcados = {};
+
+/** Guarda en memoria los cargos marcados: filas { id, rol_sistema }. */
+export function fijarRolesCargo(filas) {
+  rolesMarcados = Object.fromEntries(Object.entries(ROLES_SISTEMA)
+    .map(([clave, rol]) => [clave, filas.find((f) => f.rol_sistema === rol)?.id ?? null]));
+  return rolesMarcados;
+}
+
 export function idDeCargo(clave) {
-  const configurado = (variable) => process.env[variable]?.trim().toLowerCase() || null;
-  if (clave === "GERENTE") return configurado("GERENTE_CARGO_ID");
-  if (clave === "ADMINISTRADOR_SISTEMA") return configurado("ADMIN_CARGO_ID") ?? CARGO_IDS[clave];
-  return CARGO_IDS[clave] ?? null;
+  return clave in ROLES_SISTEMA ? rolesMarcados[clave] ?? null : CARGO_IDS[clave] ?? null;
 }
 
 /** Condición SQL que identifica el cargo; agrega su parámetro a `params`. */
