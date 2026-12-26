@@ -119,4 +119,32 @@ describe("saldos: cada solicitud mueve el saldo una sola vez", () => {
     assert.deepEqual(await aLaVez(FILA_SALDO, [SV], solicitar, solicitar), [201, 409]);
     assert.equal(await cuantas("vacacion_solicitud"), 1);
   });
+
+  test("N-06: los días los calcula el servidor; el valor del navegador no cuenta", { skip: sinPg }, async () => {
+    for (const dias_solicitados of [0.5, 99, -3, undefined]) {
+      const r = await solicitar({ fecha_inicio: "2026-08-03", fecha_fin: "2026-08-07", dias_solicitados });
+      assert.equal(r.status, 201, r.texto);
+      const v = await uno(`SELECT dias_solicitados::float8 AS dias FROM core.vacacion_solicitud WHERE servidor_id = $1`, [SV]);
+      assert.equal(v.dias, 5, `enviado: ${dias_solicitados}`);
+      await limpiar();
+    }
+  });
+
+  test("N-06: el saldo se compara con los días reales, no con los enviados", { skip: sinPg }, async () => {
+    const r = await solicitar({ fecha_inicio: "2026-08-01", fecha_fin: "2026-08-26", dias_solicitados: 1 });
+    assert.equal(r.status, 400, r.texto);
+    assert.match(r.json.message, /Solicitado: 26 días/);
+  });
+
+  test("N-06: fechas inexistentes → 400 sin crear nada; año bisiesto y cambio de año bien contados", { skip: sinPg }, async () => {
+    for (const f of ["2026-02-30", "03/08/2026", "ayer"]) {
+      const r = await solicitar({ fecha_inicio: f, fecha_fin: f });
+      assert.equal(r.status, 400, `${f}: ${r.texto}`);
+    }
+    assert.equal(await cuantas("vacacion_solicitud"), 0);
+    const { diasCalendario } = await import("../../../src/shared/utils/saldoVacaciones.js");
+    assert.equal(diasCalendario("2028-02-28", "2028-03-01"), 3);
+    assert.equal(diasCalendario("2026-12-31", "2027-01-01"), 2);
+    assert.equal(diasCalendario("2026-08-04", "2026-08-03"), null);
+  });
 });

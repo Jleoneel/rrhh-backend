@@ -12,7 +12,7 @@ import { cedulaDeUsuario } from "../../../shared/utils/certificadoFirma.js";
 import { generarPdfVacacionBuffer } from "./vacacionesPdf.controller.js";
 import { guardarPdfFirmado } from "./vac-firmas.routes.js";
 import { resolverServidorPropio } from "../../../shared/utils/resolverServidorPropio.js";
-import { bloquearSaldo, reingresarSaldoSiYaDescontado } from "../../../shared/utils/saldoVacaciones.js";
+import { bloquearSaldo, diasCalendario, reingresarSaldoSiYaDescontado } from "../../../shared/utils/saldoVacaciones.js";
 import {
   obtenerCodigoRegimen,
   firmaEsObligatoria,
@@ -72,13 +72,12 @@ router.post(
       tipo,
       fecha_inicio,
       fecha_fin,
-      dias_solicitados,
       telefono_domicilio,
       telefono_movil,
       password,
     } = req.body;
 
-    if (!tipo || !fecha_inicio || !fecha_fin || !dias_solicitados)
+    if (!tipo || !fecha_inicio || !fecha_fin)
       return res
         .status(400)
         .json({ message: "Todos los campos son requeridos" });
@@ -86,6 +85,11 @@ router.post(
       return res
         .status(400)
         .json({ message: "La fecha fin debe ser posterior a la fecha inicio" });
+    // N-06: los días los calcula el servidor; el valor que mande el navegador
+    // no se usa.
+    const dias_solicitados = diasCalendario(fecha_inicio, fecha_fin);
+    if (dias_solicitados === null)
+      return res.status(400).json({ message: "Las fechas indicadas no son válidas" });
 
     // Firmar electrónicamente es opcional para la mayoría — el firmante
     // decide si firma con su propio P12 (manda password) o envía sin

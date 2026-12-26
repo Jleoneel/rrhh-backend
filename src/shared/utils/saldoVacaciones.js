@@ -51,3 +51,19 @@ export async function reingresarSaldoSiYaDescontado(
 // de solapamiento y de saldo.
 export const bloquearSaldo = (client, servidorId) =>
   client.query(`SELECT 1 FROM core.saldo_permiso WHERE servidor_id = $1 FOR UPDATE`, [servidorId]);
+
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const aUtc = (texto) => {
+  if (!FECHA.test(texto ?? "")) return null;
+  const d = new Date(`${texto}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(texto) ? d.getTime() : null;
+};
+
+// N-06: días calendario entre dos fechas AAAA-MM-DD, ambas incluidas (la misma
+// regla del formulario). null si una fecha no existe o el rango está invertido.
+export function diasCalendario(fechaInicio, fechaFin) {
+  const inicio = aUtc(fechaInicio);
+  const fin = aUtc(fechaFin);
+  if (inicio === null || fin === null || fin < inicio) return null;
+  return (fin - inicio) / 86_400_000 + 1;
+}
