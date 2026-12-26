@@ -89,9 +89,8 @@ export function crearApp() {
   // por ?token=, porque los <a>/window.open que abren estas rutas no pueden
   // mandar headers — ver AccionesRecepcionServidor.jsx y VerAccionModal.jsx,
   // que agregan ?token= al construir la URL. requireAccesoUploads además
-  // limita /uploads/acciones/* a UATH/jefes o al servidor dueño de esa
-  // Acción — sin esto, cualquier empleado logueado podía ver documentos de
-  // cualquier otro. Antes de ambas, denegarCertificadosHttp impide entregar
+  // entrega cada archivo solo a quien puede ver su acción, vacación o
+  // permiso. Antes de ambas, denegarCertificadosHttp impide entregar
   // certificados .p12 a nadie (SEC-01). Cadena completa en uploadsProtegidos.js.
   app.use("/uploads", ...uploadsProtegidos(uploadsDir));
 

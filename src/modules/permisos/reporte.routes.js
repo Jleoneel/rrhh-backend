@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { pool } from "../../db.js";
 import { requireAuth, requireFirmante } from "../../shared/middleware/auth.middleware.js";
-import { perfilDeAlcance } from "../../shared/autorizacion/alcance.js";
+import { perfilDeAlcance, parametros } from "../../shared/autorizacion/alcance.js";
+import { predicadoAlcancePermiso } from "./accesoPermiso.js";
 
 const router = Router();
 
@@ -35,17 +36,8 @@ router.get("/reporte", requireAuth, requireFirmante, async (req, res) => {
     let i = 1;
 
     const alcance = await perfilDeAlcance(pool, req.user);
-    if (!alcance.global) {
-      whereClause += ` AND (ps.servidor_id = ANY($${i}::uuid[]) OR ps.jefe_firmante_id = $${i + 1}`;
-      values.push(alcance.servidoresPropios, alcance.firmanteId);
-      i += 2;
-      if (!alcance.esGerente) {
-        whereClause += ` OR ps.unidad_organica_id = ANY($${i}::uuid[])`;
-        values.push(alcance.unidades);
-        i++;
-      }
-      whereClause += ")";
-    }
+    whereClause += ` AND ${predicadoAlcancePermiso(alcance, parametros(values))}`;
+    i = values.length + 1;
 
     if (!verTodos) {
       whereClause += ` AND ps.fecha = $${i}`;

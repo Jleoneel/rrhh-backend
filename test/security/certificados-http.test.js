@@ -169,6 +169,15 @@ before(async () => {
       // 01B.4C (I-03): la cuenta ficticia f003 debe cambiar su clave en el
       // fixture; aquí se usa como identidad OPERATIVA (sesión no restringida).
       await c.query("UPDATE core.firmante SET debe_cambiar_password = false WHERE id = $1", [fid("f003")]);
+      // N-05: cada archivo legítimo pertenece a un registro del servidor 5001.
+      await c.query(
+        `INSERT INTO core.accion_personal (tipo_accion_id, servidor_id, puesto_id, motivo, estado, elaborado_por)
+         VALUES ($1, $2, $3, 'MOTIVO FICTICIO', 'BORRADOR', $4)`,
+        [fid("b001"), fid("5001"), fid("e0001"), fid("f003")],
+      );
+      await c.query(`UPDATE core.accion_personal SET codigo_elaboracion = $1`, [CODIGO_ACCION]);
+      await c.query(`UPDATE core.vacacion_solicitud SET archivo_solicitante = '/uploads/vacaciones/solicitud_1/base/firmado.pdf'`);
+      await c.query(`UPDATE core.permiso_solicitud SET archivo_evidencia = $1`, [`/uploads/evidencias/${ID_FIRMANTE}/certificado_medico.pdf`]);
       tokens.firmanteUath = await sesionFicticia(c, "FIRMANTE", fid("f003"));
       tokens.jefe = await sesionFicticia(c, "FIRMANTE", fid("f002"));
       tokens.admin = await sesionFicticia(c, "FIRMANTE", fid("f001"));
@@ -339,7 +348,7 @@ test("legítimo: anexo de acción con ?token= (window.open del frontend)", { ski
   assert.deepEqual(res.body, CONTENIDO_DOC);
 });
 
-test("legítimo: servidor autenticado accede a ruta fuera de acciones (comportamiento previo)", { skip: sinPg }, async () => {
+test("legítimo: el servidor descarga el archivo de su propia vacación", { skip: sinPg }, async () => {
   const res = await pedir("/uploads/vacaciones/solicitud_1/base/firmado.pdf", {
     token: tokens.servidor,
   });
@@ -347,7 +356,7 @@ test("legítimo: servidor autenticado accede a ruta fuera de acciones (comportam
   assert.deepEqual(res.body, CONTENIDO_VAC);
 });
 
-test('sin falso positivo: evidencia llamada "certificado_medico.pdf" sigue accesible', { skip: sinPg }, async () => {
+test('sin falso positivo: evidencia llamada "certificado_medico.pdf" sigue accesible para su dueño', { skip: sinPg }, async () => {
   const res = await pedir(`/uploads/evidencias/${ID_FIRMANTE}/certificado_medico.pdf`, {
     token: tokens.servidor,
   });

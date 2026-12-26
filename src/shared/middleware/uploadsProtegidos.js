@@ -10,8 +10,8 @@ import { denegarCertificadosHttp } from "./denegarCertificadosHttp.middleware.js
 //    (.p12/.pfx, carpeta certificados/), sin importar quién lo pida.
 // 2. requireAuth — token por header Authorization o por ?token= (los
 //    <a>/window.open del frontend no pueden mandar headers).
-// 3. requireAccesoUploads — /uploads/acciones/* solo para UATH/jefes o el
-//    servidor dueño de esa Acción.
+// 3. requireAccesoUploads — solo a quien puede ver el registro al que
+//    pertenece el archivo; carpetas sin regla, negadas (N-05).
 // 4. express.static — sirve el archivo.
 export function uploadsProtegidos(uploadsDir) {
   return [
