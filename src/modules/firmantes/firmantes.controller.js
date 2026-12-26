@@ -1,5 +1,5 @@
 import { pool } from "../../db.js";
-import { CARGO_NOMBRES } from "../../shared/constants/cargos.js";
+import { CARGO_NOMBRES, claveDeCargo, idDeCargo } from "../../shared/constants/cargos.js";
 import {
   RespuestaControlada,
   cargoPorNombre,
@@ -37,15 +37,7 @@ const MENSAJES_RESET = {
   superior: "No puede restablecer la contraseña de una cuenta de rango igual o superior",
 };
 
-const CARGOS_PERMITIDOS = [
-  CARGO_NOMBRES.ASISTENTE_UATH,
-  CARGO_NOMBRES.AUXILIAR_UATH,
-  CARGO_NOMBRES.ANALISTA_TALENTO_HUMANO,
-  "RESPONSABLE DE LA UATH",
-  "JEFE DE AREA",
-  "ADMINISTRADOR DEL SISTEMA",
-  "GERENTE HOSPITALARIO ENCARGADO",
-];
+const CARGOS_PERMITIDOS = Object.values(CARGO_NOMBRES);
 
 export async function listFirmantesUath(req, res) {
   try {
@@ -57,12 +49,12 @@ export async function listFirmantesUath(req, res) {
         c.nombre AS cargo_nombre
       FROM core.firmante f
       LEFT JOIN core.cargo c ON c.id = f.cargo_id
-      WHERE c.nombre = ANY($1)
+      WHERE c.nombre = ANY($1) OR c.id = ANY($2::uuid[])
       ORDER BY c.nombre, f.nombre ASC;
     `,
-      [CARGOS_PERMITIDOS],
+      [CARGOS_PERMITIDOS, Object.keys(CARGO_NOMBRES).map(idDeCargo).filter(Boolean)],
     );
-    return res.json(rows);
+    return res.json(rows.map((f) => ({ ...f, cargo_clave: claveDeCargo(f.cargo_id, f.cargo_nombre) })));
   } catch (error) {
     return responderError(res, error, "el listado de firmantes");
   }

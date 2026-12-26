@@ -1,3 +1,4 @@
+import { CARGO_IDS } from "../../../shared/constants/cargos.js";
 import path from "path";
 import { puedeVerVacacion, NO_ENCONTRADA } from "./accesoVacacion.js";
 import fs from "fs";
@@ -56,12 +57,12 @@ const _generarPdfBytes = async (id) => {
         ug.nombre AS unidad_gerente,
         (SELECT f.nombre FROM core.firmante f 
         JOIN core.cargo c ON c.id = f.cargo_id
-        WHERE c.nombre = 'RESPONSABLE DE LA UATH' AND f.activo = true
+        WHERE c.id = $2 AND f.activo = true
         LIMIT 1) AS uath_nombre_fallback,
 
         (SELECT c.nombre FROM core.cargo c
         JOIN core.firmante f ON f.cargo_id = c.id
-        WHERE c.nombre = 'RESPONSABLE DE LA UATH' AND f.activo = true
+        WHERE c.id = $2 AND f.activo = true
         LIMIT 1) AS uath_cargo_fallback
 
       FROM core.vacacion_solicitud vs
@@ -81,7 +82,7 @@ const _generarPdfBytes = async (id) => {
       LEFT JOIN core.unidad_organica ug ON ug.jefe_id = vs.gerente_id
       WHERE vs.id = $1 LIMIT 1
     `,
-      [id],
+      [id, CARGO_IDS.RESPONSABLE_UATH],
     );
 
     if (!result.rows.length) {

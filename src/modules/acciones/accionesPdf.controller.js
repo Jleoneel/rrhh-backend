@@ -1,3 +1,4 @@
+import { sqlEsCargo } from "../../shared/constants/cargos.js";
 import path from "path";
 import fs from "fs";
 import { pool } from "../../db.js";
@@ -136,32 +137,22 @@ const _generarPdfAccionBytes = async (id, firmante_id) => {
   );
 
   // Consultar firmantes para los cargos específicos
-  const firmanteResult = await pool.query(
-    `
-SELECT
-  f.nombre,
-  c.nombre AS cargo
-FROM core.firmante f
-JOIN core.cargo c ON c.id = f.cargo_id
-WHERE c.nombre = 'GERENTE HOSPITALARIO ENCARGADO'
-AND c.activo = true
-AND f.activo = true
-ORDER BY f.id
-LIMIT 1;
-`,
-  );
-  const firmanteResult2 = await pool.query(
-    `SELECT
-      f.nombre,
-      c.nombre AS cargo
-        FROM core.firmante f
-        JOIN core.cargo c ON c.id = f.cargo_id
-        WHERE c.nombre = 'RESPONSABLE DE LA UATH'
-        AND c.activo = true
-        AND f.activo = true
+  const titularDe = (clave) => {
+    const params = [];
+    return pool.query(
+      `SELECT f.nombre, c.nombre AS cargo
+         FROM core.firmante f
+         JOIN core.cargo c ON c.id = f.cargo_id
+        WHERE ${sqlEsCargo("c", clave, params)}
+          AND c.activo = true
+          AND f.activo = true
         ORDER BY f.id
-        LIMIT 1;`,
-  );
+        LIMIT 1`,
+      params,
+    );
+  };
+  const firmanteResult = await titularDe("GERENTE");
+  const firmanteResult2 = await titularDe("RESPONSABLE_UATH");
 
   // Consultar datos del usuario autenticado para mostrar en el PDF
   const usuarioResult = await pool.query(

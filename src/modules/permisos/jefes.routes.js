@@ -64,6 +64,7 @@ export const CODIGO_TRASLADO = Object.freeze({
 
 const puedeAsignarJefaturas = (actor, jer) => jer.esAdmin(actor.cargo_id) || jer.esResponsable(actor.cargo_id);
 const idsOpcionales = (...ids) => ids.filter((x) => x != null && x !== "");
+import { CARGO_NOMBRES } from "../../shared/constants/cargos.js";
 
 const router = Router();
 
@@ -692,7 +693,8 @@ router.post(
         if (existe.rowCount > 0) throw new RespuestaControlada(409, "Ya existe un usuario con esa cédula");
 
         const cargoR = await client.query(
-          `SELECT id FROM core.cargo WHERE nombre = 'JEFE DE AREA' AND activo = true LIMIT 1`,
+          `SELECT id FROM core.cargo WHERE nombre = $1 AND activo = true LIMIT 1`,
+          [CARGO_NOMBRES.JEFE_AREA],
         );
         if (!cargoR.rows.length) throw new RespuestaControlada(400, "No existe el cargo JEFE DE AREA");
 

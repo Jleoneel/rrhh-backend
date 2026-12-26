@@ -1,5 +1,6 @@
 import bcrypt from "bcrypt";
 import { pool } from "../../db.js";
+import { CARGO_NOMBRES, idDeCargo } from "../../shared/constants/cargos.js";
 import { esCargoAdmin, RespuestaControlada } from "../../shared/autorizacion/jerarquiaCuentas.js";
 import {
   crearSesion,
@@ -127,6 +128,8 @@ export async function loginByCedula(req, res) {
           es_admin,
           tipo_usuario: "FIRMANTE",
           es_jefe,
+          es_gerente: firmante.cargo_id === idDeCargo("GERENTE"),
+          es_jefe_area: firmante.cargo_nombre === CARGO_NOMBRES.JEFE_AREA,
           debe_cambiar_password: firmante.debe_cambiar_password,
         },
       });

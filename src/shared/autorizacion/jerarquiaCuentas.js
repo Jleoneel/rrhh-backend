@@ -40,7 +40,7 @@
 // protegido por id) hasta que el responsable institucional actualice la
 // atestación. Ningún fallo de configuración deja de proteger una cuenta.
 import { requireCargo } from "../middleware/requireCargo.middleware.js";
-import { CARGO_IDS, cargoIdsEquivalentes } from "../constants/cargos.js";
+import { CARGO_IDS, cargoIdsEquivalentes, CARGO_NOMBRES, idDeCargo, sqlEsCargo } from "../constants/cargos.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const esUuid = (v) => typeof v === "string" && UUID_RE.test(v);
@@ -187,9 +187,15 @@ export function exigirCargoAsignable(actor, cargoId, jer) {
 
 /** Cargo activo por nombre del catálogo (entrada del formulario), devuelto por id. */
 export async function cargoPorNombre(db, nombre) {
+  // N-18: un cargo conocido se busca por su identificador, aunque se renombre.
+  const clave = Object.keys(CARGO_NOMBRES).find((k) => CARGO_NOMBRES[k] === nombre);
+  const params = [];
+  const condicion = clave && idDeCargo(clave)
+    ? sqlEsCargo("c", clave, params)
+    : `UPPER(c.nombre) = UPPER($${params.push(nombre)})`;
   const { rows } = await db.query(
-    `SELECT id AS cargo_id FROM core.cargo WHERE UPPER(nombre) = UPPER($1) AND activo = true ORDER BY id LIMIT 2`,
-    [nombre],
+    `SELECT c.id AS cargo_id FROM core.cargo c WHERE ${condicion} AND c.activo = true ORDER BY c.id LIMIT 2`,
+    params,
   );
   if (rows.length !== 1) return null; // ausente o ambiguo
   return rows[0].cargo_id;

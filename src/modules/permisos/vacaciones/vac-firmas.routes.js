@@ -19,6 +19,7 @@ import { registrarAuditoria } from "../../../shared/utils/auditoria.service.js";
 import { ACCION_AUDITORIA } from "../../../shared/constants/auditoria.js";
 import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../../shared/autorizacion/sesiones.js";
 import { nombreUnico } from "../../../shared/utils/publicacionArchivos.js";
+import { CARGO_IDS } from "../../../shared/constants/cargos.js";
 
 const router = Router();
 
@@ -181,10 +182,10 @@ router.post(
         : "PENDIENTE_UATH";
       let uath_id = null;
       if (!solicitud.gerente_id) {
-        const uathR = await client.query(`
-        SELECT f.id FROM core.firmante f JOIN core.cargo c ON c.id = f.cargo_id
-        WHERE c.nombre = 'RESPONSABLE DE LA UATH' AND f.activo = true LIMIT 1
-      `);
+        const uathR = await client.query(
+        `SELECT id FROM core.firmante WHERE cargo_id = $1 AND activo = true ORDER BY id LIMIT 1`,
+        [CARGO_IDS.RESPONSABLE_UATH],
+      );
         uath_id = uathR.rows[0]?.id || null;
       }
 
@@ -425,10 +426,10 @@ router.post(
 
       const archivoPath = guardarPdfFirmado(signedPdf, id, "superior");
 
-      const uathR = await client.query(`
-      SELECT f.id FROM core.firmante f JOIN core.cargo c ON c.id = f.cargo_id
-      WHERE c.nombre = 'RESPONSABLE DE LA UATH' AND f.activo = true LIMIT 1
-    `);
+      const uathR = await client.query(
+        `SELECT id FROM core.firmante WHERE cargo_id = $1 AND activo = true ORDER BY id LIMIT 1`,
+        [CARGO_IDS.RESPONSABLE_UATH],
+      );
       uath_id = uathR.rows[0]?.id || null;
 
       const updateR = await client.query(
