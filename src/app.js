@@ -31,6 +31,8 @@ import distributivoposicionalRoutes from "./modules/distributivo/distributivo-po
 import cronogramaVacacionesRoutes from "./modules/cronogramaVacaciones/cronogramaVacaciones.routes.js";
 import onboardingRoutes from "./modules/onboarding/onboarding.routes.js";
 import auditoriaRoutes from "./modules/auditoria/auditoria.routes.js";
+import biometricosRoutes from "./modules/biometricos/biometricos.routes.js";
+import { crearRutasAdms } from "./modules/biometricos/adms.routes.js";
 
 export function crearApp() {
   const app = express();
@@ -81,7 +83,9 @@ export function crearApp() {
       credentials: true,
     }),
   );
-  app.use(express.json());
+  // Los relojes envían texto; su cuerpo lo lee adms.routes.js.
+  const json = express.json();
+  app.use((req, res, next) => (/^\/iclock(\/|$)/i.test(req.path) ? next() : json(req, res, next)));
 
   // Crear carpeta uploads si no existe
   const uploadsDir = path.resolve(process.env.UPLOADS_DIR || "uploads");
@@ -128,6 +132,10 @@ export function crearApp() {
   app.use("/api/cronograma-vacaciones", cronogramaVacacionesRoutes);
   app.use("/api/onboarding", onboardingRoutes);
   app.use("/api/auditoria", auditoriaRoutes);
+  app.use("/api/biometricos", biometricosRoutes);
+  // Relojes ZKTeco: el equipo exige la ruta /iclock y no envía credenciales.
+  // Solo se atiende a las direcciones de BIOMETRICO_REDES (ver adms.routes.js).
+  app.use("/iclock", crearRutasAdms());
 
   // Errores que ninguna ruta atendió (JSON mal formado, origen no permitido, un
   // fallo inesperado): respuesta JSON sin detalle interno; el detalle, al registro.

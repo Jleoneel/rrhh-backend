@@ -16,6 +16,7 @@ import { requireCargo } from "../../shared/middleware/requireCargo.middleware.js
 import { CARGO_IDS } from "../../shared/constants/cargos.js";
 import { requireAdministracionUath } from "../../shared/autorizacion/jerarquiaCuentas.js";
 import { bloquearIdentificaciones } from "../../shared/autorizacion/identificaciones.js";
+import { cancelarBorradoServidor, encolarBorradoServidor } from "../biometricos/biometricos.service.js";
 
 const router = Router();
 // GET /api/servidores/:cedula/situacion-actual
@@ -718,6 +719,17 @@ router.patch(
           return rows[0];
         },
       );
+
+      // Baja: se pide a los relojes borrar su huella y rostro (tienen un cupo
+      // de usuarios). Reactivación: se anula lo que aún no se haya entregado.
+      // Un fallo aquí no deshace la baja, que ya está confirmada.
+      try {
+        if (activo) await cancelarBorradoServidor(pool, id);
+        else await encolarBorradoServidor(pool, id, "Servidor dado de baja");
+      } catch (err) {
+        console.error("Error al preparar el borrado en los relojes:", err.message);
+      }
+
       return res.json({
         message: activo
           ? "Servidor reactivado"

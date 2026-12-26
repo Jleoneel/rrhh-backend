@@ -3881,5 +3881,356 @@
     "incompatibilidad": null,
     "aclaracion": null,
     "fuente": "src/modules/auditoria/auditoria.routes.js:121"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/marcaciones",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/asistencia",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/asistencia/exportar",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/marcaciones/exportar",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/panel",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/horario",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/biometricos/horario",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/dispositivos",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/biometricos/dispositivos/:id",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/usuarios",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "PUT",
+    "ruta": "/api/biometricos/usuarios/:id",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/servidores",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/biometricos/comandos",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (cargo vigente en BD)",
+    "control_objeto_estado": "Todo el hospital",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/biometricos"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "ADM, RESP, ASIS y equivalentes; JEFE, GER y servidores sin acceso.",
+    "decisiones": [
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/biometricos/biometricos.routes.js"
   }
 ]
