@@ -45,3 +45,9 @@ export async function reingresarSaldoSiYaDescontado(
 
   return true;
 }
+
+// N-16: serializa las solicitudes de una misma persona. Sin esto, dos envíos
+// simultáneos (doble clic) pasan ambos la comprobación de solicitud en curso,
+// de solapamiento y de saldo.
+export const bloquearSaldo = (client, servidorId) =>
+  client.query(`SELECT 1 FROM core.saldo_permiso WHERE servidor_id = $1 FOR UPDATE`, [servidorId]);

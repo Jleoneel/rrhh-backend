@@ -15,6 +15,7 @@ import {
   nombreArchivoEvidencia,
   TAMANO_MAXIMO_EVIDENCIA,
 } from "../../shared/utils/evidenciaUpload.js";
+import { bloquearSaldo } from "../../shared/utils/saldoVacaciones.js";
 
 const router = Router();
 
@@ -112,6 +113,7 @@ router.post(
 
       const { fecha, hora_salida, hora_regreso } = req.body;
 
+      await bloquearSaldo(client, servidor_id);
       const duplicadoR = await client.query(
         `
   SELECT id FROM core.permiso_solicitud
@@ -268,6 +270,7 @@ router.put("/:id/cancelar", requireAuth, requireServidor, async (req, res) => {
       SELECT id, estado, servidor_id 
       FROM core.permiso_solicitud 
       WHERE id = $1
+      FOR UPDATE
     `,
       [id],
     );

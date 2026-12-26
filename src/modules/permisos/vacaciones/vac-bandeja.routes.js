@@ -371,7 +371,7 @@ router.put("/:id/responder-vacacion", requireAuth, requireFirmante, async (req, 
     // 01B.3 (CA-2): sesión del actor revalidada bajo bloqueo (cuenta → sesión → solicitud).
     await verificarSesionEnTransaccion(client, req);
 
-    const solicitudR = await client.query(`SELECT * FROM core.vacacion_solicitud WHERE id = $1`, [id]);
+    const solicitudR = await client.query(`SELECT * FROM core.vacacion_solicitud WHERE id = $1 FOR UPDATE`, [id]);
 
     if (!solicitudR.rows.length) {
       await client.query("ROLLBACK");

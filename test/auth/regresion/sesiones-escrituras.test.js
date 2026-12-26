@@ -319,7 +319,7 @@ describe("01B.3 — CA-2: escrituras críticas revalidan la sesión bajo bloqueo
     await barrera.query("BEGIN");
     await barrera.query("SELECT 1 FROM core.permiso_solicitud WHERE id = $1 FOR UPDATE", [id]);
     const p = pedir("PUT", `/api/permisos/${id}/responder`, token, { estado: "RECHAZADO" });
-    await esperarBloqueadas("UPDATE core.permiso_solicitud");
+    await esperarBloqueadas("FROM core.permiso_solicitud WHERE id = $1 AND jefe_firmante_id = $2 FOR UPDATE");
     const salida = pedir("POST", "/api/auth/logout", token);
     await esperarBloqueadas("UPDATE core.sesion SET revocada_en");
     await barrera.query("COMMIT");

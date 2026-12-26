@@ -66,7 +66,7 @@ router.put("/:id/responder", requireAuth, requireFirmante, async (req, res) => {
     await verificarSesionEnTransaccion(client, req);
 
     const solicitudR = await client.query(
-      `SELECT * FROM core.permiso_solicitud WHERE id = $1 AND jefe_firmante_id = $2`,
+      `SELECT * FROM core.permiso_solicitud WHERE id = $1 AND jefe_firmante_id = $2 FOR UPDATE`,
       [id, firmante_id],
     );
 

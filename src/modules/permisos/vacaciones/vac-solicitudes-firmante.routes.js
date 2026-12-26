@@ -12,7 +12,7 @@ import { cedulaDeUsuario } from "../../../shared/utils/certificadoFirma.js";
 import { generarPdfVacacionBuffer } from "./vacacionesPdf.controller.js";
 import { guardarPdfFirmado } from "./vac-firmas.routes.js";
 import { resolverServidorPropio } from "../../../shared/utils/resolverServidorPropio.js";
-import { reingresarSaldoSiYaDescontado } from "../../../shared/utils/saldoVacaciones.js";
+import { bloquearSaldo, reingresarSaldoSiYaDescontado } from "../../../shared/utils/saldoVacaciones.js";
 import {
   obtenerCodigoRegimen,
   firmaEsObligatoria,
@@ -143,6 +143,7 @@ router.post(
 
       const { servidor_id, unidad_organica_id } = svR.rows[0];
 
+      await bloquearSaldo(client, servidor_id);
       const pendienteR = await client.query(
         `
       SELECT id FROM core.vacacion_solicitud
@@ -419,6 +420,7 @@ router.put(
         `
       SELECT id, estado, servidor_id, dias_solicitados, fecha_respuesta_jefe
       FROM core.vacacion_solicitud WHERE id = $1
+      FOR UPDATE
     `,
         [id],
       );
@@ -439,6 +441,13 @@ router.put(
         return res
           .status(409)
           .json({ message: "No se puede cancelar una solicitud ya aprobada" });
+      }
+      // Negada: el saldo ya se devolvió al negarla (o nunca se descontó).
+      if (solicitud.estado === "NEGADO") {
+        await client.query("ROLLBACK");
+        return res
+          .status(409)
+          .json({ message: "No se puede cancelar una solicitud ya negada" });
       }
 
       // Mismo caso que en vac-solicitudes-servidor.routes.js: si el jefe

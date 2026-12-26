@@ -1,0 +1,122 @@
+// N-16 / N-06 — El saldo de permisos y vacaciones se mueve una sola vez por
+// solicitud. Aplicación real sobre el PostgreSQL efímero, datos ficticios.
+// Las carreras son deterministas: una conexión de barrera retiene la fila de
+// la solicitud (o del saldo) hasta que las dos peticiones están esperando.
+import "../../support/aislamiento.js";
+
+import { describe, test, before, after, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { sinPg, conectar } from "../../support/bd.js";
+import { iniciarEscenario, ID, UNIDAD } from "../../support/escenario-auth.js";
+
+const SV = ID.servidor3.servidorId;
+
+describe("saldos: cada solicitud mueve el saldo una sola vez", () => {
+  let e, barrera, monitor;
+  const t = {};
+
+  before(async () => {
+    if (sinPg) return;
+    e = await iniciarEscenario();
+    await e.sql(`INSERT INTO core.permiso_tipo (nombre) VALUES ('Personal')`);
+    barrera = await conectar(e.bd.nombre);
+    monitor = await conectar(e.bd.nombre);
+    for (const k of ["servidor3", "jefeArea", "gerente"]) t[k] = await e.sesion(ID[k]);
+  });
+  after(async () => {
+    for (const c of [barrera, monitor]) await c?.end().catch(() => {});
+    await e?.cerrar();
+  });
+  const limpiar = async () => {
+    await e.sql(`DELETE FROM core.notificacion_permiso`);
+    await e.sql(`DELETE FROM core.permiso_movimiento WHERE servidor_id = $1`, [SV]);
+    await e.sql(`DELETE FROM core.vacacion_solicitud WHERE servidor_id = $1`, [SV]);
+    await e.sql(`DELETE FROM core.permiso_solicitud WHERE servidor_id = $1`, [SV]);
+  };
+  beforeEach(async () => {
+    if (sinPg) return;
+    await limpiar();
+    await e.sql(
+      `INSERT INTO core.saldo_permiso (servidor_id, horas_totales, horas_usadas, fecha_ingreso) VALUES ($1, 240, 40, '2020-01-10')
+       ON CONFLICT (servidor_id) DO UPDATE SET horas_totales = 240, horas_usadas = 40`, [SV]);
+  });
+  afterEach(async () => { if (!sinPg) await barrera.query("ROLLBACK").catch(() => {}); });
+
+  const pedir = (m, ruta, token, body) => e.pedir(m, ruta, { token, body });
+  const uno = async (q, p) => (await e.sql(q, p)).rows[0];
+  const usadas = async () => Number((await uno(`SELECT horas_usadas FROM core.saldo_permiso WHERE servidor_id = $1`, [SV])).horas_usadas);
+  const movimientos = async () => (await uno(`SELECT count(*)::int AS n FROM core.permiso_movimiento WHERE servidor_id = $1`, [SV])).n;
+  const cuantas = async (tabla) => (await uno(`SELECT count(*)::int AS n FROM core.${tabla} WHERE servidor_id = $1`, [SV])).n;
+
+  // «Personal» es el nombre que descuenta saldo; el fixture no trae ese tipo.
+  const permiso = async () => (await uno(
+    `INSERT INTO core.permiso_solicitud (servidor_id, permiso_tipo_id, unidad_organica_id, fecha, hora_salida, hora_regreso, horas_solicitadas, jefe_firmante_id, estado)
+     SELECT $1, id, $3, '2026-05-04', '08:00', '10:00', 2, $2, 'PENDIENTE' FROM core.permiso_tipo WHERE nombre = 'Personal' LIMIT 1 RETURNING id`,
+    [SV, ID.jefeArea.id, UNIDAD.LABORATORIO])).id;
+  const vacacion = async (estado, aprobadaPorJefe) => (await uno(
+    `INSERT INTO core.vacacion_solicitud (servidor_id, tipo, fecha_inicio, fecha_fin, dias_solicitados, estado, jefe_firmante_id, gerente_id, fecha_respuesta_jefe)
+     VALUES ($1, 'VACACION_PROGRAMADA', '2026-05-04', '2026-05-05', 2, $2, $3, $4, CASE WHEN $5 THEN now() END) RETURNING id`,
+    [SV, estado, ID.jefeArea.id, ID.gerente.id, aprobadaPorJefe])).id;
+
+  /** Lanza las peticiones con la fila retenida y la libera cuando todas esperan. */
+  async function aLaVez(bloqueo, params, ...peticiones) {
+    await barrera.query("BEGIN");
+    await barrera.query(bloqueo, params);
+    const ps = peticiones.map((f) => f());
+    const fin = Date.now() + 8000;
+    for (;;) {
+      const { rows } = await monitor.query(
+        `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`);
+      if (rows[0].n >= ps.length) break;
+      assert.ok(Date.now() < fin, "las peticiones no llegaron a esperar el bloqueo");
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await barrera.query("COMMIT");
+    return (await Promise.all(ps)).map((r) => r.status).sort();
+  }
+  const FILA_PERMISO = `SELECT 1 FROM core.permiso_solicitud WHERE id = $1 FOR UPDATE`;
+  const FILA_VACACION = `SELECT 1 FROM core.vacacion_solicitud WHERE id = $1 FOR UPDATE`;
+  const FILA_SALDO = `SELECT 1 FROM core.saldo_permiso WHERE servidor_id = $1 FOR UPDATE`;
+
+  test("N-16: permiso aprobado dos veces a la vez → un solo descuento", { skip: sinPg }, async () => {
+    const id = await permiso();
+    const aprobar = () => pedir("PUT", `/api/permisos/${id}/responder`, t.jefeArea, { estado: "APROBADO" });
+    assert.deepEqual(await aLaVez(FILA_PERMISO, [id], aprobar, aprobar), [200, 409]);
+    assert.equal(await usadas(), 42);
+    assert.equal(await movimientos(), 1);
+  });
+
+  test("N-16: vacación negada por el jefe superior dos veces a la vez → una sola devolución", { skip: sinPg }, async () => {
+    const id = await vacacion("PENDIENTE_GERENTE", true);
+    const negar = () => pedir("PUT", `/api/permisos/${id}/responder-vacacion`, t.gerente, { aprobado: false });
+    assert.deepEqual(await aLaVez(FILA_VACACION, [id], negar, negar), [200, 403]);
+    assert.equal(await usadas(), 24);
+    assert.equal(await movimientos(), 1);
+  });
+
+  test("N-16: vacación cancelada dos veces a la vez → una sola devolución", { skip: sinPg }, async () => {
+    const id = await vacacion("PENDIENTE_GERENTE", true);
+    const cancelar = () => pedir("PUT", `/api/permisos/${id}/cancelar-vacacion`, t.servidor3);
+    assert.deepEqual(await aLaVez(FILA_VACACION, [id], cancelar, cancelar), [200, 404]);
+    assert.equal(await usadas(), 24);
+  });
+
+  // Negada por el superior (ya se devolvió) o por el jefe (nunca se descontó):
+  // en ambos casos la fila queda NEGADO con fecha_respuesta_jefe.
+  test("N-16: una vacación ya negada no se puede cancelar ni devuelve saldo", { skip: sinPg }, async () => {
+    const id = await vacacion("NEGADO", true);
+    const r = await pedir("PUT", `/api/permisos/${id}/cancelar-vacacion`, t.servidor3);
+    assert.equal(r.status, 409, r.texto);
+    assert.equal(await usadas(), 40);
+    assert.equal(await cuantas("vacacion_solicitud"), 1);
+  });
+
+  const solicitar = (extra = {}) => pedir("POST", "/api/permisos/solicitar-vacacion", t.servidor3, {
+    tipo: "VACACION_PROGRAMADA", fecha_inicio: "2026-08-03", fecha_fin: "2026-08-04", dias_solicitados: 2, ...extra,
+  });
+
+  test("N-16: doble envío de la misma solicitud de vacaciones → se crea una", { skip: sinPg }, async () => {
+    assert.deepEqual(await aLaVez(FILA_SALDO, [SV], solicitar, solicitar), [201, 409]);
+    assert.equal(await cuantas("vacacion_solicitud"), 1);
+  });
+});
