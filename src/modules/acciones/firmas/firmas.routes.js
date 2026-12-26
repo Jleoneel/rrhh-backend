@@ -24,7 +24,13 @@ import {
   obtenerCodigoRegimen,
   firmaEsObligatoria,
 } from "../../../shared/utils/regimenLaboral.js";
-import { versionAccion, publicarFirma, esReintentableBd } from "./publicacionFirma.js";
+import {
+  versionAccion,
+  publicarFirma,
+  esReintentableBd,
+  firmaPreviaPendiente,
+  cuerpoFirmaFueraDeOrden,
+} from "./publicacionFirma.js";
 import { RespuestaControlada } from "../../../shared/autorizacion/jerarquiaCuentas.js";
 import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../../shared/autorizacion/sesiones.js";
 import {
@@ -320,6 +326,12 @@ router.post(
           .json({ message: "No tienes una firma pendiente en esta acción" });
 
       const firma = firmaR.rows[0];
+
+      // N-04: la cadena se firma en orden. publicarFirma lo vuelve a comprobar
+      // con la acción bloqueada; aquí se evita generar y firmar en vano.
+      const previa = await firmaPreviaPendiente(pool, accionId, firma.orden);
+      if (previa) return res.status(409).json(cuerpoFirmaFueraDeOrden(previa));
+
       const rolFirma = firma.rol_firma.toLowerCase();
 
       // B2-01: versión de la acción ANTES de leer sus datos o documentos; la

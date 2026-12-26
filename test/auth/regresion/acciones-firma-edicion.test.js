@@ -323,6 +323,19 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     assert.equal(leerPublicado(ok[0].json.archivo).subarray(0, 5).toString(), "%PDF-");
   });
 
+  test("N-04: nadie firma antes de su turno → 409 FIRMA_FUERA_DE_ORDEN, sin cambios ni documentos; en su turno, sí", { skip: sinPg }, async () => {
+    const id = await crear();
+    const antes = await estado(id);
+    const r = await firmar("responsable", id);
+    assert.equal(r.status, 409, r.texto);
+    assert.equal(r.json.codigo, "FIRMA_FUERA_DE_ORDEN");
+    assert.match(r.json.message, /ASISTENTE DE LA UATH/);
+    assert.deepEqual(await estado(id), antes);
+    assert.equal(documentos(antes.fila.codigo_elaboracion).length, 0);
+    assert.equal((await firmar("asistente", id)).status, 200);
+    assert.equal((await firmar("responsable", id)).status, 200);
+  });
+
   test("B2-01: eliminación del borrador durante la firma → 404; nada publicado ni huérfano", { skip: sinPg }, async () => {
     const id = await crear();
     const { codigo_elaboracion: codigo } = (await estado(id)).fila;

@@ -40,6 +40,7 @@ import { verificarSesionEnTransaccion } from "../../../shared/autorizacion/sesio
 export const CODIGO_FIRMA = {
   ACCION_MODIFICADA: "ACCION_MODIFICADA_DURANTE_FIRMA",
   FIRMA_NO_PENDIENTE: "FIRMA_NO_PENDIENTE",
+  FUERA_DE_ORDEN: "FIRMA_FUERA_DE_ORDEN",
 };
 
 // Columnas de documento que puede publicar una firma institucional (lista fija;
@@ -73,6 +74,26 @@ export async function versionAccion(db, accionId) {
   return `${v.accion}|${v.propuesta ?? "-"}|${v.firmas ?? "-"}`;
 }
 
+/** N-04: primer paso anterior a `orden` que sigue sin firmar, o null. */
+export async function firmaPreviaPendiente(db, accionId, orden) {
+  const { rows } = await db.query(
+    `SELECT cargo_id
+       FROM core.accion_firma
+      WHERE accion_id = $1 AND orden < $2 AND rol_firma <> 'RECIBIDO' AND estado <> 'FIRMADO'
+      ORDER BY orden, id
+      LIMIT 1`,
+    [accionId, orden],
+  );
+  if (!rows.length) return null;
+  const cargo = await db.query(`SELECT nombre FROM core.cargo WHERE id = $1`, [rows[0].cargo_id]);
+  return { cargo: cargo.rows[0]?.nombre ?? null };
+}
+
+export const cuerpoFirmaFueraDeOrden = ({ cargo }) => ({
+  message: `Todavía no es tu turno: antes debe firmar ${cargo ?? "el paso anterior"}.`,
+  codigo: CODIGO_FIRMA.FUERA_DE_ORDEN,
+});
+
 /**
  * Publica una firma ya producida (paso 3). Devuelve el estado resultante de la
  * acción. Lanza RespuestaControlada (404/409) o el error de BD; en ese caso no
@@ -100,7 +121,7 @@ export async function publicarFirma({ accionId, firmaId, firmanteId, columna, ar
       if (!accion.rowCount) throw new RespuestaControlada(404, "Acción no encontrada");
 
       const firma = await client.query(
-        `SELECT estado FROM core.accion_firma WHERE id = $1 AND accion_id = $2 FOR UPDATE`,
+        `SELECT estado, orden FROM core.accion_firma WHERE id = $1 AND accion_id = $2 FOR UPDATE`,
         [firmaId, accionId],
       );
       if (!firma.rowCount || firma.rows[0].estado !== "PENDIENTE") {
@@ -109,6 +130,12 @@ export async function publicarFirma({ accionId, firmaId, firmanteId, columna, ar
           "La firma ya no está pendiente (fue registrada o la cadena de firmas cambió). No se registró ningún cambio.",
           { codigo: CODIGO_FIRMA.FIRMA_NO_PENDIENTE },
         );
+      }
+
+      const previa = await firmaPreviaPendiente(client, accionId, firma.rows[0].orden);
+      if (previa) {
+        const { message, codigo } = cuerpoFirmaFueraDeOrden(previa);
+        throw new RespuestaControlada(409, message, { codigo });
       }
 
       if ((await versionAccion(client, accionId)) !== version) {
