@@ -22,6 +22,7 @@ WORKDIR /app
 
 # Dependencias primero: se cachean mientras package*.json no cambie.
 COPY package.json package-lock.json ./
+COPY vendor ./vendor
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY src ./src
