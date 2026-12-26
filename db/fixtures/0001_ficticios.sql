@@ -6,18 +6,18 @@
 -- - UUID con patrón 00000000-0000-4000-8000-…; nombres con la marca FICTICIO.
 -- - Contraseña de todos los usuarios: "Ficticia#2026" (hash bcrypt, coste 10).
 -- - Sin certificados: p12_path NULL y p12_activo false.
--- - El cargo administrador usa el ADMIN_CARGO_ID ficticio que fija el
---   guardián de pruebas (test/support/aislamiento.js).
+-- - El cargo administrador es el marcado con rol_sistema = ADMINISTRADOR; su
+--   id coincide con el ficticio de test/support/aislamiento.js.
 --
 -- Solo se cargan en bases creadas sobre el PostgreSQL efímero de pruebas.
 
 SET search_path = core, public;
 
 -- Catálogos ---------------------------------------------------------------
-INSERT INTO cargo (id, nombre) VALUES
-  ('00000000-0000-4000-8000-000000000000', 'ADMINISTRADOR UATH (FICTICIO)'),
-  ('00000000-0000-4000-8000-00000000c002', 'ANALISTA DE TALENTO HUMANO (FICTICIO)'),
-  ('00000000-0000-4000-8000-00000000c003', 'DIRECTOR DE AREA (FICTICIO)');
+INSERT INTO cargo (id, nombre, rol_sistema) VALUES
+  ('00000000-0000-4000-8000-000000000000', 'ADMINISTRADOR UATH (FICTICIO)', 'ADMINISTRADOR'),
+  ('00000000-0000-4000-8000-00000000c002', 'ANALISTA DE TALENTO HUMANO (FICTICIO)', NULL),
+  ('00000000-0000-4000-8000-00000000c003', 'DIRECTOR DE AREA (FICTICIO)', NULL);
 
 INSERT INTO regimen_laboral (id, codigo, nombre, origen) VALUES
   ('00000000-0000-4000-8000-00000000a001', 'RL-F01', 'REGIMEN FICTICIO', 'manual');

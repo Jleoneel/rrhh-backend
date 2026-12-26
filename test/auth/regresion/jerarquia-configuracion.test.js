@@ -1,17 +1,12 @@
 // 01B.1 — B-01 (revisión Codex): jerarquía de cargos por IDENTIFICADORES
 // ESTABLES y fallo seguro ante configuración no verificable.
 //
-// - El Gerente se identifica por GERENTE_CARGO_ID (ficticio en el entorno
-//   aislado, = CARGO.GERENTE del escenario), ATESTADO por GERENTE_CARGO_NOMBRE;
-//   el administrador por ADMIN_CARGO_ID; el Responsable UATH por su
-//   constante. Renombrar un cargo no le quita la protección y un cargo con
-//   nombre parecido no la adquiere.
-// - Si la configuración falta, es inválida, no corresponde a un cargo
-//   existente, repite identificadores, apunta a OTRO cargo existente o su
-//   atestación es ambigua, el Responsable UATH NO administra cuentas (403,
-//   sin efectos); el administrador no depende de ella.
-// La configuración se lee en cada operación: las pruebas la alteran en el
-// proceso y la restauran.
+// - El Administrador y el Gerente son los cargos marcados en
+//   core.cargo.rol_sistema; el Responsable UATH, su constante. Renombrar un
+//   cargo no le quita la protección y un nombre parecido no la concede.
+// - Si falta un rol o lo tiene un cargo de la UATH, el Responsable NO
+//   administra cuentas (403, sin efectos); el administrador no depende de ello.
+// Las marcas se leen en cada operación: las pruebas las alteran y las restauran.
 import "../../support/aislamiento.js";
 
 import { describe, test, before, after, afterEach } from "node:test";
@@ -19,9 +14,6 @@ import assert from "node:assert/strict";
 import { sinPg } from "../../support/bd.js";
 import { iniciarEscenario, ID, CARGO, UNIDAD } from "../../support/escenario-auth.js";
 import { CARGO_IDS } from "../../../src/shared/constants/cargos.js";
-
-const GERENTE_CONFIGURADO = process.env.GERENTE_CARGO_ID;
-const ATESTACION_CONFIGURADA = process.env.GERENTE_CARGO_NOMBRE;
 
 describe("01B.1 B-01 — jerarquía por identificadores estables y configuración verificable", () => {
   let e;
@@ -35,10 +27,11 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
     for (const k of ["gerente", "jefeArea"]) cuentas[k] = await servidorConCuenta(ID[k].cedula, `VINCULADO ${k}`);
   });
   after(async () => { await e?.cerrar(); });
-  afterEach(() => {
-    process.env.GERENTE_CARGO_ID = GERENTE_CONFIGURADO;
-    process.env.GERENTE_CARGO_NOMBRE = ATESTACION_CONFIGURADA;
-  });
+  const marcarGerente = async (id) => {
+    await e.sql("UPDATE core.cargo SET rol_sistema = NULL WHERE rol_sistema = 'GERENTE'");
+    if (id) await e.sql("UPDATE core.cargo SET rol_sistema = 'GERENTE' WHERE id = $1", [id]);
+  };
+  afterEach(async () => { if (!sinPg) await marcarGerente(CARGO.GERENTE); });
 
   const pedir = (m, ruta, token, body) => e.pedir(m, ruta, { token, body });
   const uno = async (sql, p) => (await e.sql(sql, p)).rows[0];
@@ -71,25 +64,10 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
     assert.deepEqual(await cuenta(cuentas.gerente), c);
   }
 
-  test("renombre LEGÍTIMO del cargo de Gerente: sigue protegido; el RESP queda denegado hasta reatestar y luego opera con normalidad", { skip: sinPg }, async () => {
+  test("renombrar el cargo de Gerente no cambia nada: sigue protegido y el RESP administra a los demás", { skip: sinPg }, async () => {
     const { nombre } = await uno("SELECT nombre FROM core.cargo WHERE id = $1", [CARGO.GERENTE]);
     await e.sql("UPDATE core.cargo SET nombre = 'DIRECCION GENERAL FICTICIA' WHERE id = $1", [CARGO.GERENTE]);
     try {
-      // Antes de reatestar: la atestación no corresponde → fallo seguro.
-      await gerenteProtegido();
-      const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.responsable);
-      assert.equal(r.status, 403);
-      assert.match(r.json?.message ?? "", /no verificable/);
-      // El administrador sí puede (y el efecto es real).
-      const antes = await firmante(ID.gerente.id);
-      assert.equal((await pedir("PATCH", `/api/firmantes/${ID.gerente.id}/reset-password`, t.admin)).status, 200);
-      assert.notEqual((await firmante(ID.gerente.id)).password_hash, antes.password_hash);
-      await e.sql("UPDATE core.firmante SET password_hash = $2, debe_cambiar_password = false WHERE id = $1", [ID.gerente.id, antes.password_hash]);
-
-      // Reatestación institucional (solo configuración): la jerarquía vuelve a
-      // ser verificable; el Gerente sigue protegido por su id y el RESP
-      // administra cuentas inferiores.
-      process.env.GERENTE_CARGO_NOMBRE = "  direccion   general ficticia ";
       const g = await pedir("PATCH", `/api/firmantes/${ID.gerente.id}/reset-password`, t.responsable);
       assert.equal(g.status, 403);
       assert.doesNotMatch(g.json?.message ?? "", /no verificable/, "denegado por jerarquía, no por configuración");
@@ -100,6 +78,26 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
     } finally {
       await e.sql("UPDATE core.cargo SET nombre = $2 WHERE id = $1", [CARGO.GERENTE, nombre]);
     }
+  });
+
+  test("un rol solo puede tenerlo un cargo, y solo existen los tres previstos", { skip: sinPg }, async () => {
+    await assert.rejects(e.sql("UPDATE core.cargo SET rol_sistema = 'GERENTE' WHERE id = $1", [CARGO.JEFE_AREA]), /uq_cargo_rol_sistema/);
+    await assert.rejects(e.sql("UPDATE core.cargo SET rol_sistema = 'OTRO' WHERE id = $1", [CARGO.DIRECTOR_FIXTURE]), /ck_cargo_rol_sistema/);
+  });
+
+  test("pasar el rol de Administrador a otro cargo se aplica en la siguiente petición, sin reiniciar", { skip: sinPg }, async () => {
+    const mover = async (de, a) => {
+      await e.sql("UPDATE core.cargo SET rol_sistema = NULL WHERE id = $1", [de]);
+      await e.sql("UPDATE core.cargo SET rol_sistema = 'ADMINISTRADOR' WHERE id = $1", [a]);
+    };
+    assert.equal((await pedir("GET", "/api/auditoria", t.admin)).status, 200);
+    await mover(CARGO.ADMIN, CARGO.DIRECTOR_FIXTURE);
+    try {
+      assert.equal((await pedir("GET", "/api/auditoria", t.admin)).status, 403);
+    } finally {
+      await mover(CARGO.DIRECTOR_FIXTURE, CARGO.ADMIN);
+    }
+    assert.equal((await pedir("GET", "/api/auditoria", t.admin)).status, 200);
   });
 
   test("nombre PARECIDO al de un cargo protegido no concede protección (el nombre no se usa)", { skip: sinPg }, async () => {
@@ -118,31 +116,14 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
     await gerenteProtegido();
   });
 
-  // [caso, GERENTE_CARGO_ID, GERENTE_CARGO_NOMBRE, preparación opcional (devuelve limpieza)]
-  const SIN_CAMBIO = Symbol("sin-cambio");
-  for (const [caso, valorId, valorNombre, preparar] of [
-    ["GERENTE_CARGO_ID ausente", undefined, SIN_CAMBIO],
-    ["GERENTE_CARGO_ID vacía", "", SIN_CAMBIO],
-    ["GERENTE_CARGO_ID con formato inválido", "gerente-hospitalario", SIN_CAMBIO],
-    ["GERENTE_CARGO_ID de un cargo inexistente", "00000000-0000-4000-8000-0000000fffff", SIN_CAMBIO],
-    ["GERENTE_CARGO_ID repetida con el Responsable UATH", CARGO_IDS.RESPONSABLE_UATH, SIN_CAMBIO],
-    ["GERENTE_CARGO_ID igual a un cargo de Asistente UATH", CARGO_IDS.ASISTENTE_UATH, SIN_CAMBIO],
-    // O-01: id válido de OTRO cargo existente, con la atestación del Gerente.
-    ["GERENTE_CARGO_ID válido pero de OTRO cargo existente (JEFE DE AREA)", CARGO.JEFE_AREA, SIN_CAMBIO],
-    ["GERENTE_CARGO_NOMBRE (atestación) ausente", SIN_CAMBIO, undefined],
-    ["GERENTE_CARGO_NOMBRE que no corresponde al cargo configurado", SIN_CAMBIO, "JEFE DE AREA"],
-    ["atestación AMBIGUA (otro cargo con la misma denominación)", SIN_CAMBIO, SIN_CAMBIO, async () => {
-      const otro = await uno(`INSERT INTO core.cargo (nombre, activo) VALUES (' gerente hospitalario  encargado', false) RETURNING id`);
-      return () => e.sql("DELETE FROM core.cargo WHERE id = $1", [otro.id]);
-    }],
+  for (const [caso, cargoGerente] of [
+    ["ningún cargo con el rol GERENTE", null],
+    ["rol GERENTE en el cargo de Responsable UATH", CARGO_IDS.RESPONSABLE_UATH],
+    ["rol GERENTE en un cargo de Asistente UATH", CARGO_IDS.ASISTENTE_UATH],
   ]) {
     test(`${caso}: el Responsable UATH no administra cuentas (403, sin efectos); el administrador sí`, { skip: sinPg }, async () => {
-      if (valorId === undefined) delete process.env.GERENTE_CARGO_ID;
-      else if (valorId !== SIN_CAMBIO) process.env.GERENTE_CARGO_ID = valorId;
-      if (valorNombre === undefined) delete process.env.GERENTE_CARGO_NOMBRE;
-      else if (valorNombre !== SIN_CAMBIO) process.env.GERENTE_CARGO_NOMBRE = valorNombre;
-      const limpiar = preparar ? await preparar() : null;
-      try {
+      await marcarGerente(cargoGerente);
+      {
         // Cuenta INFERIOR (jefe de área): normalmente administrable por el RESP.
         const f = await firmante(ID.jefeArea.id);
         const c = await cuenta(cuentas.jefeArea);
@@ -184,8 +165,6 @@ describe("01B.1 B-01 — jerarquía por identificadores estables y configuració
         const r = await pedir("PATCH", `/api/firmantes/${ID.jefeArea.id}/reset-password`, t.admin);
         assert.equal(r.status, 200, r.texto);
         await e.sql("UPDATE core.firmante SET password_hash = $2, debe_cambiar_password = false WHERE id = $1", [ID.jefeArea.id, f.password_hash]);
-      } finally {
-        await limpiar?.();
       }
     });
   }

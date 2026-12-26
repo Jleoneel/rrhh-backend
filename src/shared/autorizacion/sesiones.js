@@ -17,7 +17,8 @@
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import { pool } from "../../db.js";
-import { esCargoAdmin, RespuestaControlada } from "./jerarquiaCuentas.js";
+import { RespuestaControlada } from "./jerarquiaCuentas.js";
+import { ROLES_SISTEMA } from "../constants/cargos.js";
 import { sqlCredencialCaducada } from "./credenciales.js";
 
 export const SESION_HORAS = 8; // T2 (decisión definitiva del PO)
@@ -84,7 +85,7 @@ const SQL_SESION = `
          s.version_cuenta::text AS version_cuenta, s.expira_en,
          s.revocada_en IS NOT NULL AS revocada,
          s.expira_en <= now() AS expirada,
-         f.activo AS firmante_activo, f.cargo_id, f.nombre AS firmante_nombre,
+         f.activo AS firmante_activo, f.cargo_id, c.rol_sistema AS cargo_rol, f.nombre AS firmante_nombre,
          f.version_sesion::text AS firmante_version,
          f.debe_cambiar_password AS firmante_debe_cambiar, ${sqlCredencialCaducada("f")} AS firmante_caducada,
          (f.id IS NOT NULL AND EXISTS (
@@ -95,6 +96,7 @@ const SQL_SESION = `
          asig.n AS asignaciones_activas, asig.unidad AS unidad_organica_id
     FROM core.sesion s
     LEFT JOIN core.firmante f ON f.id = s.firmante_id
+    LEFT JOIN core.cargo c ON c.id = f.cargo_id
     LEFT JOIN core.usuario_servidor us ON us.id = s.usuario_servidor_id
     LEFT JOIN core.servidor sv ON sv.id = us.servidor_id
     LEFT JOIN LATERAL (
@@ -156,7 +158,7 @@ export function evaluarSesion(fila, claims) {
         firmante_id: fila.firmante_id,
         cargo_id: fila.cargo_id,
         nombre: fila.firmante_nombre,
-        es_admin: esCargoAdmin(fila.cargo_id),
+        es_admin: fila.cargo_rol === ROLES_SISTEMA.ADMINISTRADOR_SISTEMA,
         tipo_usuario: "FIRMANTE",
         servidor_id: null,
         unidad_organica_id: null,

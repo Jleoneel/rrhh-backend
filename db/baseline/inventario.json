@@ -804,6 +804,12 @@
       "definicion": "PRIMARY KEY (id)"
     },
     {
+      "tabla": "core.cargo",
+      "nombre": "ck_cargo_rol_sistema",
+      "tipo": "c",
+      "definicion": "CHECK ((rol_sistema = ANY (ARRAY['ADMINISTRADOR'::text, 'GERENTE'::text, 'JEFE_AREA'::text])))"
+    },
+    {
       "tabla": "core.configuracion_notificaciones",
       "nombre": "configuracion_notificaciones_id_check",
       "tipo": "c",
@@ -2670,6 +2676,10 @@
       "definicion": "CREATE UNIQUE INDEX uq_accion_numero_elaboracion_tipo ON core.accion_personal USING btree (numero_elaboracion, tipo_accion_id)"
     },
     {
+      "nombre": "core.uq_cargo_rol_sistema",
+      "definicion": "CREATE UNIQUE INDEX uq_cargo_rol_sistema ON core.cargo USING btree (rol_sistema) WHERE (rol_sistema IS NOT NULL)"
+    },
+    {
       "nombre": "core.uq_saldo_servidor",
       "definicion": "CREATE UNIQUE INDEX uq_saldo_servidor ON core.saldo_permiso USING btree (servidor_id)"
     },
@@ -3790,6 +3800,12 @@
         "tipo": "boolean",
         "no_nulo": true,
         "por_defecto": "true"
+      },
+      {
+        "columna": "rol_sistema",
+        "tipo": "text",
+        "no_nulo": false,
+        "por_defecto": null
       }
     ],
     "core.configuracion_notificaciones": [

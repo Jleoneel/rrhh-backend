@@ -10,10 +10,10 @@
 //   acción se toma ANTES de leerlo o generarlo (publicacionFirma.js).
 //
 // Barreras deterministas:
-// - «durante la firma»: una conexión de barrera bloquea core.cargo (ACCESS
-//   EXCLUSIVE); la firma espera en su lectura de datos del firmante (paso 4),
-//   DESPUÉS de tomar la versión y ANTES de publicar. La edición simple no usa
-//   core.cargo; el re-clonado sí (FK de accion_firma), y queda esperando con la
+// - «durante la firma»: se retiene, dentro del proceso, la lectura de datos
+//   del firmante (paso 4), DESPUÉS de tomar la versión y ANTES de publicar.
+//   Además se bloquean las filas de core.cargo: la edición simple no las
+//   necesita; el re-clonado sí (FK de accion_firma), y queda esperando con la
 //   acción ya bloqueada.
 // - «durante la publicación»: la barrera bloquea la fila de la firma; la
 //   publicación queda esperando con la acción ya bloqueada.
@@ -24,6 +24,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import pg from "pg";
 import { sinPg, conectar } from "../../support/bd.js";
 import { iniciarEscenario, ID, CARGO } from "../../support/escenario-auth.js";
 
@@ -58,6 +59,20 @@ const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
   let e;
   let barrera;
+  // Lectura retenida: { n, libre, liberar } mientras dura la barrera.
+  let retencion = null;
+  const consultar = pg.Client.prototype.query;
+  pg.Client.prototype.query = function (...args) {
+    const texto = args[0]?.text ?? args[0];
+    if (!retencion || typeof texto !== "string" || !texto.includes(ESPERA_DATOS_FIRMANTE)) return consultar.apply(this, args);
+    retencion.n += 1;
+    return retencion.libre.then(() => consultar.apply(this, args));
+  };
+  const soltar = async () => {
+    retencion?.liberar();
+    retencion = null;
+    await barrera.query("ROLLBACK");
+  };
   let monitor;
   let UP;
   let baseSha;
@@ -120,7 +135,7 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
 
   afterEach(async () => {
     if (sinPg) return;
-    await barrera.query("ROLLBACK").catch(() => {});
+    await soltar().catch(() => {});
     delete process.env.ADMIN_TX_LOCK_TIMEOUT_MS;
   });
 
@@ -188,7 +203,16 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
 
   async function bloquearDuranteFirma() {
     await barrera.query("BEGIN");
-    await barrera.query("LOCK TABLE core.cargo IN ACCESS EXCLUSIVE MODE");
+    await barrera.query("SELECT 1 FROM core.cargo FOR UPDATE");
+    retencion = { n: 0 };
+    retencion.libre = new Promise((r) => { retencion.liberar = r; });
+  }
+  async function esperarRetenidas(n = 1) {
+    for (let i = 0; i < 4000; i++) {
+      if (retencion.n >= n) return;
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    throw new Error("la firma no llegó a leer los datos del firmante");
   }
 
   // ── Comportamiento base preservado ───────────────────────────────────
@@ -222,13 +246,13 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     const id = await crear();
     await bloquearDuranteFirma();
     const pFirma = firmar("asistente", id);
-    await esperarBloqueadas(ESPERA_DATOS_FIRMANTE);
+    await esperarRetenidas();
 
     const rEd = await editar(id, { motivo: "MOTIVO EDITADO DURANTE LA FIRMA" });
     assert.equal(rEd.status, 200, rEd.texto);
     const tras = await estado(id);
 
-    await barrera.query("ROLLBACK");
+    await soltar();
     const r = await pFirma;
     assert.equal(r.status, 409, r.texto);
     assert.equal(r.json.codigo, "ACCION_MODIFICADA_DURANTE_FIRMA");
@@ -259,9 +283,9 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     const token = await e.sesion(ID.asistente);
     await bloquearDuranteFirma();
     const pFirma = pedir("POST", `/api/firmas/acciones/${id}/firmar`, token, { password: P12_CLAVE });
-    await esperarBloqueadas(ESPERA_DATOS_FIRMANTE);
+    await esperarRetenidas();
     assert.equal((await pedir("POST", "/api/auth/logout", token)).status, 204);
-    await barrera.query("ROLLBACK");
+    await soltar();
     const r = await pFirma;
     assert.equal(r.status, 401, r.texto);
     assert.equal(r.json.codigo, "SESION_REVOCADA");
@@ -279,7 +303,7 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     const pEd = editar(id, { motivo: "MOTIVO QUE NO DEBE APLICARSE" });
     await esperarBloqueadas(ESPERA_EDICION_ACCION);
 
-    await barrera.query("ROLLBACK");
+    await soltar();
     const [r, rEd] = await Promise.all([pFirma, pEd]);
     assert.equal(r.status, 200, r.texto);
     assert.equal(rEd.status, 409, rEd.texto);
@@ -295,11 +319,11 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     const id = await crear();
     await bloquearDuranteFirma();
     const pFirma = firmar("asistente", id);
-    await esperarBloqueadas(ESPERA_DATOS_FIRMANTE);
+    await esperarRetenidas();
     const pEd = editar(id, { tipoAccionNombre: TIPO_A });
     await esperarBloqueadas(ESPERA_RECLONADO); // la edición ya tiene la acción bloqueada
 
-    await barrera.query("ROLLBACK");
+    await soltar();
     const [r, rEd] = await Promise.all([pFirma, pEd]);
     assert.equal(rEd.status, 200, rEd.texto);
     assert.equal(r.status, 409, r.texto);
@@ -318,8 +342,8 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     await bloquearDuranteFirma();
     const pA = firmar("asistente", id);
     const pB = firmar("auxiliar", id);
-    await esperarBloqueadas(ESPERA_DATOS_FIRMANTE, 2);
-    await barrera.query("ROLLBACK");
+    await esperarRetenidas(2);
+    await soltar();
     const rs = await Promise.all([pA, pB]);
     const ok = rs.filter((r) => r.status === 200);
     const rechazada = rs.filter((r) => r.status === 409);
@@ -371,10 +395,10 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     const { codigo_elaboracion: codigo } = (await estado(id)).fila;
     await bloquearDuranteFirma();
     const pFirma = firmar("asistente", id);
-    await esperarBloqueadas(ESPERA_DATOS_FIRMANTE);
+    await esperarRetenidas();
     const rDel = await pedir("DELETE", `/api/acciones/${id}`, t.responsable);
     assert.equal(rDel.status, 200, rDel.texto);
-    await barrera.query("ROLLBACK");
+    await soltar();
     const r = await pFirma;
     assert.equal(r.status, 404, r.texto);
     assert.equal(await uno(`SELECT id FROM core.accion_personal WHERE id = $1`, [id]), undefined);
@@ -395,7 +419,7 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     await barrera.query("BEGIN");
     await barrera.query(`SELECT id FROM core.accion_personal WHERE id = $1 FOR UPDATE`, [id]);
     const r2 = await firmar("asistente", id);
-    await barrera.query("ROLLBACK");
+    await soltar();
     assert.equal(r2.status, 409, r2.texto);
     assert.equal(r2.json.reintentable, true);
     assert.deepEqual(await estado(id), antes);

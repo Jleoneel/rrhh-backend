@@ -15,7 +15,7 @@
 //   sin herencia a subunidades. Es la misma regla que `es_jefe`.
 // - Propias: servidores con la misma cédula que el firmante (vínculo vigente
 //   de `resolverServidorPropio`).
-// - Gerente: `GERENTE_CARGO_ID` ATESTADO (`cargarJerarquia`, 01B.1). Si la
+// - Gerente: cargo con rol GERENTE (`cargarJerarquia`). Si la
 //   jerarquía no es válida, nadie se identifica como Gerente (falla de forma
 //   segura: alcance más restrictivo).
 import { CARGO_IDS, cargoPuedeActuarComo } from "../constants/cargos.js";

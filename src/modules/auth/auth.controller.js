@@ -1,7 +1,7 @@
 import bcrypt from "bcrypt";
 import { pool } from "../../db.js";
-import { CARGO_NOMBRES, idDeCargo } from "../../shared/constants/cargos.js";
-import { esCargoAdmin, RespuestaControlada } from "../../shared/autorizacion/jerarquiaCuentas.js";
+import { ROLES_SISTEMA } from "../../shared/constants/cargos.js";
+import { RespuestaControlada } from "../../shared/autorizacion/jerarquiaCuentas.js";
 import {
   crearSesion,
   revocarSesion,
@@ -75,7 +75,8 @@ export async function loginByCedula(req, res) {
         f.cargo_id, f.activo, f.password_hash, f.debe_cambiar_password,
         f.version_sesion::text AS version_sesion,
         ${sqlCredencialCaducada("f")} AS credencial_caducada,
-        c.nombre AS cargo_nombre
+        c.nombre AS cargo_nombre, c.rol_sistema,
+        EXISTS (SELECT 1 FROM core.tipo_accion_firma taf WHERE taf.cargo_id = f.cargo_id AND taf.activo) AS firma_acciones
       FROM core.firmante f
       LEFT JOIN core.cargo c ON c.id = f.cargo_id
       WHERE f.numero_identificacion = $1
@@ -98,7 +99,7 @@ export async function loginByCedula(req, res) {
 
       // Informativo para la interfaz; la autorización se recalcula con la BD
       // en cada petición (01B.3, T4) con la misma regla.
-      const es_admin = esCargoAdmin(firmante.cargo_id);
+      const es_admin = firmante.rol_sistema === ROLES_SISTEMA.ADMINISTRADOR_SISTEMA;
 
       const jefeR = await pool.query(
         `SELECT id FROM core.unidad_organica 
@@ -128,8 +129,10 @@ export async function loginByCedula(req, res) {
           es_admin,
           tipo_usuario: "FIRMANTE",
           es_jefe,
-          es_gerente: firmante.cargo_id === idDeCargo("GERENTE"),
-          es_jefe_area: firmante.cargo_nombre === CARGO_NOMBRES.JEFE_AREA,
+          es_gerente: firmante.rol_sistema === ROLES_SISTEMA.GERENTE,
+          es_jefe_area: firmante.rol_sistema === ROLES_SISTEMA.JEFE_AREA,
+          // Su cargo consta en la línea de firmas de algún tipo de acción.
+          firma_acciones: firmante.firma_acciones,
           debe_cambiar_password: firmante.debe_cambiar_password,
         },
       });

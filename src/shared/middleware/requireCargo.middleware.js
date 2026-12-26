@@ -23,10 +23,11 @@ export function requireCargo(cargosPermitidos = []) {
       }
 
       const sql = `
-        SELECT cargo_id
-        FROM core.firmante
-        WHERE id = $1
-          AND activo = true
+        SELECT f.cargo_id, c.rol_sistema = 'ADMINISTRADOR' AS es_admin
+        FROM core.firmante f
+        LEFT JOIN core.cargo c ON c.id = f.cargo_id
+        WHERE f.id = $1
+          AND f.activo = true
         LIMIT 1;
       `;
       const { rows } = await pool.query(sql, [firmanteId]);
@@ -39,11 +40,10 @@ export function requireCargo(cargosPermitidos = []) {
 
       // El Administrador del Sistema pasa cualquier requireCargo, sin
       // importar la lista de cargos permitidos que reciba cada ruta —
-      // misma fuente de verdad (ADMIN_CARGO_ID) que usa el login para
-      // decidir es_admin, así no hay que mantener la lista de cargos
+      // misma fuente de verdad (core.cargo.rol_sistema) que usa el login
+      // para decidir es_admin, así no hay que mantener la lista de cargos
       // permitidos de cada endpoint actualizada a mano para incluirlo.
-      const adminCargoId = (process.env.ADMIN_CARGO_ID || "").trim();
-      const esAdmin = adminCargoId !== "" && cargoId === adminCargoId;
+      const esAdmin = rows[0].es_admin === true;
 
       const autorizado =
         esAdmin ||

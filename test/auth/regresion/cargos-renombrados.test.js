@@ -9,18 +9,15 @@ import { CARGO_NOMBRES, claveDeCargo, sqlEsCargo } from "../../../src/shared/con
 
 describe("cargos renombrados", () => {
   let e;
-  const atestada = process.env.GERENTE_CARGO_NOMBRE;
   before(async () => {
     if (sinPg) return;
     e = await iniciarEscenario();
     await e.sql(`UPDATE core.cargo SET nombre = 'DIRECCION DE TALENTO FICTICIA' WHERE id = $1`, [CARGO.RESPONSABLE_UATH]);
     await e.sql(`UPDATE core.cargo SET nombre = 'GERENTE TITULAR FICTICIO' WHERE id = $1`, [CARGO.GERENTE]);
-    process.env.GERENTE_CARGO_NOMBRE = "GERENTE TITULAR FICTICIO";
+    await e.sql(`UPDATE core.cargo SET nombre = 'JEFATURA FICTICIA' WHERE id = $1`, [CARGO.JEFE_AREA]);
+    await e.sql(`UPDATE core.cargo SET nombre = 'SOPORTE FICTICIO' WHERE id = $1`, [CARGO.ADMIN]);
   });
-  after(async () => {
-    process.env.GERENTE_CARGO_NOMBRE = atestada;
-    await e?.cerrar();
-  });
+  after(async () => { await e?.cerrar(); });
 
   test("los titulares se encuentran por el identificador del cargo", { skip: sinPg }, async () => {
     for (const [clave, id] of [["GERENTE", ID.gerente.id], ["RESPONSABLE_UATH", ID.responsable.id]]) {
@@ -36,6 +33,7 @@ describe("cargos renombrados", () => {
     assert.deepEqual([g.es_gerente, g.es_jefe_area], [true, false]);
     const j = (await e.login(ID.jefeArea)).json.firmante;
     assert.deepEqual([j.es_gerente, j.es_jefe_area], [false, true]);
+    assert.equal((await e.login(ID.admin)).json.firmante.es_admin, true);
   });
 
   test("Usuarios UATH: lista a los renombrados con su clave, y se puede asignar el cargo", { skip: sinPg }, async () => {
@@ -44,7 +42,7 @@ describe("cargos renombrados", () => {
     const g = json.find((f) => f.id === ID.gerente.id);
     assert.equal(g.cargo_nombre, "GERENTE TITULAR FICTICIO");
     assert.equal(g.cargo_clave, CARGO_NOMBRES.GERENTE);
-    for (const [cedula, clave, cargoId] of [["9999999951", "GERENTE", CARGO.GERENTE], ["9999999952", "AUXILIAR_UATH", CARGO.AUXILIAR_UATH]]) {
+    for (const [cedula, clave, cargoId] of [["9999999951", "GERENTE", CARGO.GERENTE], ["9999999952", "AUXILIAR_UATH", CARGO.AUXILIAR_UATH], ["9999999953", "JEFE_AREA", CARGO.JEFE_AREA]]) {
       const r = await e.pedir("POST", "/api/firmantes/uath", { token, body: { cedula, nombre: `CUENTA ${cedula} FICTICIA`, cargo: CARGO_NOMBRES[clave] } });
       assert.equal(r.status, 201, r.texto);
       assert.equal(r.json.firmante.cargo_id, cargoId);

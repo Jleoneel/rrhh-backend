@@ -14,6 +14,7 @@ import dotenv from "dotenv";
 import pg from "pg";
 import { leerMigraciones } from "./migrar.js";
 import { cargarJerarquia } from "../src/shared/autorizacion/jerarquiaCuentas.js";
+import { marcarRolesCargo } from "../src/shared/autorizacion/rolesCargo.js";
 
 const columna = (tabla, nombre) => `EXISTS (SELECT 1 FROM information_schema.columns
   WHERE table_schema = 'core' AND table_name = '${tabla}' AND column_name = '${nombre}')`;
@@ -28,7 +29,8 @@ export const MARCAS = {
   "0005": columna("unidad_organica", "notificar_aprobaciones"),
   "0006": tabla("saldo_acumulacion"),
   "0007": columna("auditoria", "servidor_actor_id"),
-  "0008": ["dispositivo", "usuario", "marcacion", "comando", "horario_config"].map((n) => tabla(`biometrico_${n}`)).join(" AND "),
+  "0008": columna("cargo", "rol_sistema"),
+  "0009": ["dispositivo", "usuario", "marcacion", "comando", "horario_config"].map((n) => tabla(`biometrico_${n}`)).join(" AND "),
 };
 
 /** Migraciones de esta versión que la base aún no tiene. No modifica nada. */
@@ -54,7 +56,7 @@ export async function pendientes(cliente) {
   return migraciones.filter((m) => !rows[0][m.version]);
 }
 
-/** Aplica las pendientes, todas o ninguna. Devuelve sus versiones. */
+/** Aplica las pendientes, todas o ninguna, y marca los roles de cargo. Devuelve sus versiones. */
 export async function aplicar(cliente) {
   await cliente.query("BEGIN");
   try {
@@ -68,6 +70,7 @@ export async function aplicar(cliente) {
         throw new Error(`${m.version}_${m.nombre}: ${e.message}`, { cause: e });
       }
     }
+    await marcarRolesCargo(cliente);
     await cliente.query("COMMIT");
     return lista.map((m) => m.version);
   } catch (e) {
@@ -76,12 +79,16 @@ export async function aplicar(cliente) {
   }
 }
 
-/** Problemas del .env que impedirían funcionar bien. Nunca incluye valores. */
+/** Problemas del .env o de los roles de cargo que impedirían funcionar bien. Nunca incluye valores. */
 export async function problemasConfiguracion(cliente, env = process.env) {
   const lista = ["JWT_SECRET", "FRONTEND_URL", "SMTP_HOST"].filter((v) => !env[v]?.trim())
     .map((v) => `${v} no está definida${v === "SMTP_HOST" ? ": no se enviará ningún correo" : ""}`);
-  const jerarquia = await cargarJerarquia(cliente);
-  if (!jerarquia.valida) lista.push(...jerarquia.motivo.split("; "));
+  // Sin la 0008 no hay roles que revisar: se marcan al aplicarla.
+  const { rows: [r] } = await cliente.query(`SELECT ${MARCAS["0008"]} AS hay`);
+  if (r.hay) {
+    const jerarquia = await cargarJerarquia(cliente);
+    if (!jerarquia.valida) lista.push(...jerarquia.motivo.split("; "));
+  }
   return lista;
 }
 
@@ -106,12 +113,12 @@ async function principal() {
       if (lista.length) process.exitCode = 1;
     }
     const problemas = await problemasConfiguracion(cliente);
-    console.log(problemas.length ? `Configuración (.env) por corregir:\n- ${problemas.join("\n- ")}` : "Configuración (.env): correcta.");
+    console.log(problemas.length ? `Configuración por corregir:\n- ${problemas.join("\n- ")}` : "Configuración: correcta.");
     if (problemas.length) process.exitCode = 1;
-    if (!process.env.GERENTE_CARGO_ID?.trim() || !process.env.GERENTE_CARGO_NOMBRE?.trim()) {
-      const { rows } = await cliente.query(`SELECT id, nombre FROM core.cargo WHERE nombre ILIKE '%GERENTE%' ORDER BY nombre`);
-      console.log(["Cargos de Gerente registrados (elija el vigente para GERENTE_CARGO_ID y GERENTE_CARGO_NOMBRE):",
-        ...rows.map((r) => `  ${r.id}  ${r.nombre}`)].join("\n"));
+    if (problemas.some((x) => x.includes("ningún cargo tiene el rol"))) {
+      const { rows } = await cliente.query(`SELECT id, nombre FROM core.cargo WHERE nombre ~* 'gerente|administrador' ORDER BY nombre`);
+      console.log(["Marque el cargo con: UPDATE core.cargo SET rol_sistema = 'GERENTE' (o 'ADMINISTRADOR') WHERE id = '…'. Candidatos:",
+        ...rows.map((c) => `  ${c.id}  ${c.nombre}`)].join("\n"));
     }
   } finally {
     await cliente.end();
