@@ -97,6 +97,7 @@ export function abrirStream(req, res, key) {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no"); // nginx entrega cada aviso al momento
   res.flushHeaders();
 
   const con = {
