@@ -8,8 +8,7 @@ import { denegarCertificadosHttp } from "./denegarCertificadosHttp.middleware.js
 //
 // 1. denegarCertificadosHttp — SEC-01: nunca entrega material criptográfico
 //    (.p12/.pfx, carpeta certificados/), sin importar quién lo pida.
-// 2. requireAuth — token por header Authorization o por ?token= (los
-//    <a>/window.open del frontend no pueden mandar headers).
+// 2. requireAuth — token en la cabecera Authorization, nunca en la URL (N-07).
 // 3. requireAccesoUploads — solo a quien puede ver el registro al que
 //    pertenece el archivo; carpetas sin regla, negadas (N-05).
 // 4. express.static — sirve el archivo.

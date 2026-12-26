@@ -234,7 +234,7 @@ for (const [rol, clave] of [
   });
 }
 
-test("token por ?token= (como lo usa el frontend): tampoco recibe el certificado", async () => {
+test("token por ?token=: tampoco recibe el certificado", async () => {
   const res = await pedir(`${RUTA_CERT}?token=${tokens.admin}`);
   assertDenegado(res, "?token=");
 });
@@ -340,12 +340,12 @@ test("legítimo: firmante descarga un anexo de acción", { skip: sinPg }, async 
   assert.deepEqual(res.body, CONTENIDO_DOC);
 });
 
-test("legítimo: anexo de acción con ?token= (window.open del frontend)", { skip: sinPg }, async () => {
+test("N-07: el token en la URL no autentica (ni el válido de quien sí tiene acceso)", { skip: sinPg }, async () => {
   const res = await pedir(
     `/uploads/acciones/${CODIGO_ACCION}/anexos/documento.pdf?token=${tokens.firmanteUath}`,
   );
-  assert.equal(res.status, 200);
-  assert.deepEqual(res.body, CONTENIDO_DOC);
+  assert.equal(res.status, 401);
+  assert.ok(!res.body.includes(CONTENIDO_DOC));
 });
 
 test("legítimo: el servidor descarga el archivo de su propia vacación", { skip: sinPg }, async () => {

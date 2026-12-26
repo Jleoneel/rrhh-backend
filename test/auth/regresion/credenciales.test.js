@@ -104,7 +104,7 @@ describe("01B.4C — gestión de credenciales (D-08)", () => {
   }
 
   // ── CA4-8 (N-05): sesión restringida ──────────────────────────────────
-  test("CA4-8: sesión con cambio pendiente → 403 CAMBIO_PASSWORD_REQUERIDO, sin datos (firmante y servidor; header y ?token=)", { skip: sinPg }, async () => {
+  test("CA4-8: sesión con cambio pendiente → 403 CAMBIO_PASSWORD_REQUERIDO, sin datos (firmante y servidor); ?token= ya no autentica (N-07)", { skip: sinPg }, async () => {
     const lf = await e.login(ID.analistaFixture);
     assert.equal(lf.status, 200);
     assert.equal(lf.json.firmante.debe_cambiar_password, true);
@@ -119,8 +119,10 @@ describe("01B.4C — gestión de credenciales (D-08)", () => {
         assert.equal(r.json.codigo, "CAMBIO_PASSWORD_REQUERIDO");
       }
       const q = await e.pedir("GET", `/uploads/acciones/x/anexos/doc.pdf?token=${encodeURIComponent(token)}`);
-      assert.equal(q.status, 403, "descarga con ?token=");
-      assert.equal(q.json.codigo, "CAMBIO_PASSWORD_REQUERIDO");
+      assert.equal(q.status, 401, "el token en la URL no se acepta");
+      const d = await pedir("GET", "/uploads/acciones/x/anexos/doc.pdf", token);
+      assert.equal(d.status, 403, "descarga");
+      assert.equal(d.json.codigo, "CAMBIO_PASSWORD_REQUERIDO");
     }
   });
 

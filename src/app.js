@@ -85,10 +85,9 @@ export function crearApp() {
   // Exponer archivos estáticos — PROTEGIDO en dos capas: antes era público
   // (cualquiera podía descargar PDFs de Acciones de Personal, anexos y
   // certificados P12 sin login, solo adivinando la ruta — codigo_elaboracion
-  // es secuencial). requireAuth acepta el token por header Authorization o
-  // por ?token=, porque los <a>/window.open que abren estas rutas no pueden
-  // mandar headers — ver AccionesRecepcionServidor.jsx y VerAccionModal.jsx,
-  // que agregan ?token= al construir la URL. requireAccesoUploads además
+  // es secuencial). requireAuth exige el token en la cabecera Authorization
+  // (N-07); el frontend descarga con ella y abre el archivo ya recibido.
+  // requireAccesoUploads además
   // entrega cada archivo solo a quien puede ver su acción, vacación o
   // permiso. Antes de ambas, denegarCertificadosHttp impide entregar
   // certificados .p12 a nadie (SEC-01). Cadena completa en uploadsProtegidos.js.

@@ -802,10 +802,7 @@ router.get(
       }
 
       if (tipo === "base") {
-        const token = req.query.token
-          ? `?token=${encodeURIComponent(req.query.token)}`
-          : "";
-        return res.redirect(`/api/permisos/${id}/pdf-vacacion${token}`);
+        return res.redirect(`/api/permisos/${id}/pdf-vacacion`);
       }
 
       const col = colMap[tipo];

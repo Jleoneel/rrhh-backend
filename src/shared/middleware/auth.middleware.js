@@ -11,19 +11,21 @@ import { CODIGO_CREDENCIAL, MENSAJE_CREDENCIAL } from "../autorizacion/credencia
 // activa con la misma versión de sesión, y req.user se construye con el
 // estado vigente de la BD (cargo, administrador, jefatura, unidad). Sin caché.
 // Si la verificación no puede completarse → 503 (fallo seguro).
+//
+// N-07: el token solo se acepta en la cabecera Authorization. En la URL quedaba
+// en el historial del navegador y en los registros del proxy.
 async function autenticar(req, res) {
   const header = req.headers.authorization || "";
   const [type, token] = header.split(" ");
-  const finalToken = type === "Bearer" && token ? token : req.query.token;
 
-  if (!finalToken) {
+  if (type !== "Bearer" || !token) {
     res.status(401).json({ message: "Token requerido" });
     return false;
   }
 
   let resultado;
   try {
-    resultado = await verificarSesion(finalToken);
+    resultado = await verificarSesion(token);
   } catch (err) {
     if (!(err instanceof SesionNoVerificable)) console.error("[AUTH] Error verificando la sesión:", err);
     else console.error(`[AUTH] Sesión no verificable (${err.causa ?? "sin detalle"})`);
@@ -46,7 +48,7 @@ async function autenticar(req, res) {
 
 // 01B.4C (D-08, N-05): DENEGACIÓN POR DEFECTO. Una sesión cuya cuenta debe
 // cambiar la contraseña (restringida) no opera en ninguna ruta, incluidos los
-// SSE y las descargas con ?token=: 403 sin efectos ni datos. Solo las dos
+// SSE y las descargas: 403 sin efectos ni datos. Solo las dos
 // rutas montadas con requireAuthCambioPassword la admiten.
 export async function requireAuth(req, res, next) {
   if (!(await autenticar(req, res))) return undefined;

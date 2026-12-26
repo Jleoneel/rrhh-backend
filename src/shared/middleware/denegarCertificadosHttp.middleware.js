@@ -52,7 +52,7 @@ export function esRutaMaterialCriptografico(rutaCruda) {
 }
 
 export function denegarCertificadosHttp(req, res, next) {
-  // req.path no incluye la query string (donde puede venir ?token=), así
+  // req.path no incluye la query string, así
   // que no se evalúa ni se registra el token.
   const { invalida, privada } = esRutaMaterialCriptografico(req.path);
 
