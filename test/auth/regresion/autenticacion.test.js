@@ -110,10 +110,33 @@ describe("02C.1 autenticación — regresión", () => {
     assert.equal((await e.pedir("POST", "/api/auth/login", { body: { password: CLAVE } })).status, 400);
   });
 
-  test("cédula inexistente: sin token (el 404 actual se documenta como SEC-11)", { skip: sinPg }, async () => {
-    const r = await e.login("9999999999");
-    assert.notEqual(r.status, 200);
-    assert.equal(r.token, undefined);
+  test("N-10: sin contraseña correcta, la respuesta no revela si la cuenta existe ni su estado", { skip: sinPg }, async () => {
+    const respuestas = [];
+    for (const quien of ["9999999999", ID.responsable, ID.servidor1, ID.firmanteInactivo, ID.servidorCuentaInactiva, ID.servidorBaja]) {
+      const r = await e.login(quien, "Incorrecta#2026");
+      assert.equal(r.token, undefined);
+      respuestas.push([r.status, r.texto]);
+    }
+    assert.equal(respuestas[0][0], 401);
+    for (const r of respuestas) assert.deepEqual(r, respuestas[0]);
+  });
+
+  test("N-10: la cédula sin cuenta también compara un hash (no responde antes)", { skip: sinPg }, async () => {
+    const medir = async (quien) => {
+      const t = process.hrtime.bigint();
+      await e.login(quien, "Incorrecta#2026");
+      return Number(process.hrtime.bigint() - t) / 1e6;
+    };
+    await medir("9999999990"); // calcula el hash de relleno
+    const sinCuenta = Math.min(await medir("9999999991"), await medir("9999999992"));
+    const conCuenta = Math.min(await medir(ID.gerente), await medir(ID.gerente));
+    assert.ok(sinCuenta > conCuenta / 3, `sin cuenta ${sinCuenta} ms; con cuenta ${conCuenta} ms`);
+  });
+
+  test("login con tipos inesperados: 400, no error interno", { skip: sinPg }, async () => {
+    for (const body of [{ cedula: 5, password: "x" }, { cedula: "9999999999", password: ["x"] }]) {
+      assert.equal((await e.pedir("POST", "/api/auth/login", { body })).status, 400);
+    }
   });
 
   test("límite por cédula: tras 5 fallos, el 6.º intento se rechaza con 429 aunque la clave sea correcta", { skip: sinPg }, async () => {

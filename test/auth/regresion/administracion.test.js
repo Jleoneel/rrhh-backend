@@ -314,7 +314,7 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
     const cuentas = async () => (await uno("SELECT count(*)::int AS n FROM core.usuario_servidor WHERE servidor_id = $1", [sv.id])).n;
     await denegadoA("POST", "/api/permisos/usuarios-servidor", { servidor_id: sv.id });
     assert.equal(await cuentas(), 0);
-    assert.equal((await e.login("9999999941", CLAVE_NUEVA)).status, 404, "sin cuenta: no hay sesión posible");
+    assert.equal((await e.login("9999999941", CLAVE_NUEVA)).status, 401, "sin cuenta: no hay sesión posible");
 
     assert.equal(await status("POST", "/api/permisos/usuarios-servidor", t.responsable, { servidor_id: sv.id }), 201);
     assert.equal(await cuentas(), 1);
@@ -329,7 +329,7 @@ describe("01B.1 administración — regresión de seguridad (D-01/D-02/D-03)", (
     const n0 = await total();
     await denegadoA("POST", "/api/auth/crear-cuentas-masivo", {});
     assert.equal(await total(), n0);
-    assert.equal((await e.login("9999999942", "9999999942")).status, 404, "sin cuenta: no hay sesión posible");
+    assert.equal((await e.login("9999999942", "9999999942")).status, 401, "sin cuenta: no hay sesión posible");
 
     const r = await pedir("POST", "/api/auth/crear-cuentas-masivo", t.responsable, {});
     assert.equal(r.status, 200);

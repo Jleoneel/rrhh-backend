@@ -180,7 +180,7 @@ test("app real: rechazos de login (clave errónea, inactivo, baja, inexistente)"
   const baja = await login("9999999913");
   assert.equal(baja.status, 403);
   assert.match(baja.json.message, /dado de baja/);
-  assert.equal((await login("9999999999")).status, 404);
+  assert.equal((await login("9999999999")).status, 401);
 });
 
 test("app real: consulta autenticada devuelve los catálogos ficticios", { skip: sinPg }, async () => {

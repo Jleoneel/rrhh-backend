@@ -9,6 +9,7 @@ import {
 import { cerrarConexionesDeSesion } from "../../shared/utils/sseManager.js";
 import {
   CODIGO_CREDENCIAL,
+  hashNoEntregable,
   MENSAJE_CREDENCIAL,
   sqlCredencialCaducada,
 } from "../../shared/autorizacion/credenciales.js";
@@ -35,11 +36,34 @@ function esHashValido(hash) {
   );
 }
 
+// N-10: cédula sin cuenta, contraseña incorrecta y cuenta sin contraseña
+// utilizable reciben la misma respuesta y tardan lo mismo (siempre se compara
+// un hash). El estado de la cuenta (inactiva, baja, credencial no vigente) solo
+// se informa a quien acertó la contraseña.
+const credencialesIncorrectas = (res) =>
+  res.status(401).json({
+    message: "Cédula o contraseña incorrecta. Si no recuerda su contraseña, contacte a UATH.",
+    code: "INVALID_CREDENTIALS",
+  });
+
+let hashDeRelleno;
+async function passwordCorrecta(password, hashGuardado) {
+  hashDeRelleno ??= hashNoEntregable();
+  const relleno = await hashDeRelleno;
+  const hash = hashGuardado?.trim();
+  const utilizable = esHashValido(hash);
+  const coincide = await bcrypt.compare(password.trim(), utilizable ? hash : relleno);
+  return utilizable && coincide;
+}
+
 export async function loginByCedula(req, res) {
-  const { cedula, password } = req.body;
+  const { cedula, password } = req.body ?? {};
 
   if (!cedula || !password) {
     return res.status(400).json({ message: "Cédula y contraseña son requeridas" });
+  }
+  if (typeof cedula !== "string" || typeof password !== "string") {
+    return res.status(400).json({ message: "Datos inválidos" });
   }
 
   try {
@@ -61,31 +85,12 @@ export async function loginByCedula(req, res) {
     if (rFirmante.rowCount > 0) {
       const firmante = rFirmante.rows[0];
 
+      if (!(await passwordCorrecta(password, firmante.password_hash))) {
+        return credencialesIncorrectas(res);
+      }
+
       if (!firmante.activo) {
         return res.status(403).json({ message: "Usuario inactivo" });
-      }
-
-      if (!firmante.password_hash || firmante.password_hash.trim() === "") {
-        return res.status(403).json({
-          message: "Este usuario no tiene contraseña configurada",
-          code: "NO_PASSWORD_SET",
-        });
-      }
-
-      const hash = firmante.password_hash.trim();
-      if (!esHashValido(hash)) {
-        return res.status(500).json({
-          message: "Formato de contraseña inválido",
-          code: "INVALID_HASH_FORMAT",
-        });
-      }
-
-      const passwordValida = await bcrypt.compare(password.trim(), hash);
-      if (!passwordValida) {
-        return res.status(401).json({
-          message: "Contraseña incorrecta, vuelva a intentarlo",
-          code: "INVALID_PASSWORD",
-        });
       }
 
       if (firmante.credencial_caducada) return credencialCaducada(res);
@@ -150,11 +155,10 @@ export async function loginByCedula(req, res) {
     `;
     const rServidor = await pool.query(qServidor, [cedula.trim()]);
 
-    if (rServidor.rowCount === 0) {
-      return res.status(404).json({ message: "Usuario no encontrado" });
-    }
-
     const servidor = rServidor.rows[0];
+    if (!(await passwordCorrecta(password, servidor?.password_hash))) {
+      return credencialesIncorrectas(res);
+    }
 
     if (!servidor.activo) {
       return res.status(403).json({ message: "Usuario inactivo" });
@@ -163,22 +167,6 @@ export async function loginByCedula(req, res) {
     if (!servidor.servidor_activo) {
       return res.status(403).json({
         message: "Este servidor fue dado de baja del sistema",
-      });
-    }
-
-    const hash = servidor.password_hash?.trim();
-    if (!esHashValido(hash)) {
-      return res.status(500).json({
-        message: "Formato de contraseña inválido",
-        code: "INVALID_HASH_FORMAT",
-      });
-    }
-
-    const passwordValida = await bcrypt.compare(password.trim(), hash);
-    if (!passwordValida) {
-      return res.status(401).json({
-        message: "Contraseña incorrecta, vuelva a intentarlo",
-        code: "INVALID_PASSWORD",
       });
     }
 
