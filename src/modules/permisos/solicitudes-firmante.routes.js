@@ -15,6 +15,7 @@ import {
   nombreArchivoEvidencia,
   TAMANO_MAXIMO_EVIDENCIA,
 } from "../../shared/utils/evidenciaUpload.js";
+import { conManejoErrorMulter } from "../../shared/middleware/manejarErrorMulter.middleware.js";
 import { bloquearSaldo } from "../../shared/utils/saldoVacaciones.js";
 
 const router = Router();
@@ -78,7 +79,7 @@ router.post(
   "/solicitar-firmante",
   requireAuth,
   requireFirmante,
-  upload.single("archivo_evidencia"),
+  conManejoErrorMulter(upload.single("archivo_evidencia")),
   async (req, res) => {
     const { firmante_id } = req.user;
     const { permiso_tipo_id, fecha, hora_salida, hora_regreso, motivo } =

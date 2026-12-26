@@ -8,6 +8,8 @@ import {
   firmaPendienteAccion,
 } from "./firmas.controller.js";
 import { firmarPdfAccionConP12 } from "../../../shared/utils/firmarPdf.service.js";
+import { esPkcs12 } from "../../../shared/utils/formatoPkcs12.js";
+import { conManejoErrorMulter } from "../../../shared/middleware/manejarErrorMulter.middleware.js";
 import { cedulaDeUsuario } from "../../../shared/utils/certificadoFirma.js";
 import { generarPdfAccionBuffer } from "../accionesPdf.controller.js";
 import { requireAccesoAccionRecurso } from "../acciones.routes.js";
@@ -79,14 +81,18 @@ const storage = multer.diskStorage({
   },
 });
 
+// N-15: un .p12 ocupa unos pocos KB; 1 MB deja margen para cadenas largas.
+const TAMANO_MAXIMO_P12 = 1024 * 1024;
+
 const upload = multer({
   storage,
   fileFilter: (req, file, cb) => {
-    if (!file.originalname.endsWith(".p12")) {
+    if (!file.originalname.toLowerCase().endsWith(".p12")) {
       return cb(new Error("Solo se permiten archivos .p12"));
     }
     cb(null, true);
   },
+  limits: { fileSize: TAMANO_MAXIMO_P12, files: 1 },
 });
 
 // Temporales de subida (`<id>.subida-<uuid>.p12`) con más antigüedad que
@@ -180,7 +186,7 @@ async function retirarSinReferencia(db, uploadsBase, archivos) {
 router.post(
   "/subir-p12",
   requireAuth,
-  upload.single("file"),
+  conManejoErrorMulter(upload.single("file")),
   async (req, res) => {
     const { tabla, id } = tablaCertificado(req);
     const temporal = req.file?.path ?? null;
@@ -190,6 +196,10 @@ router.post(
     }
     if (!req.file)
       return res.status(400).json({ message: "Archivo .p12 requerido" });
+    if (!esPkcs12(fs.readFileSync(temporal))) {
+      descartarNoPublicado(temporal);
+      return res.status(400).json({ message: "El archivo no es un certificado .p12 válido" });
+    }
 
     const uploadsBase = path.resolve(process.env.UPLOADS_DIR || "uploads");
     const dir = path.dirname(temporal);

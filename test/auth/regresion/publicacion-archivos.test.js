@@ -237,6 +237,23 @@ describe("01B.3 — F-01/F-01.1/F-02: certificados versionados y publicación re
     assert.deepEqual(propios(), [path.basename(r2.json.p12_path)]);
   });
 
+  test("N-15 un archivo que no es PKCS#12, o de más de 1 MB → rechazado en JSON; el vigente intacto y sin temporales", { skip: sinPg }, async () => {
+    await prepararCertificado();
+    const bd0 = await estadoBd();
+    for (const [contenido, status] of [
+      [Buffer.from("no es un certificado"), 400],
+      [Buffer.from("%PDF-1.4\n"), 400],
+      [Buffer.from([0x30, 0x03, 0x02, 0x01, 0x03]), 400], // versión 3 sin contenido
+      [Buffer.concat([p12, Buffer.alloc(1024 * 1024)]), 413],
+    ]) {
+      const r = await subir(contenido);
+      assert.equal(r.status, status, r.texto);
+      assert.ok(r.json?.message, "respuesta JSON");
+      assert.deepEqual(await estadoBd(), bd0);
+      assert.deepEqual(propios(), [`${TITULAR().id}.p12`]);
+    }
+  });
+
   test("F-01 versión de certificado por HTTP → 404 (SEC-01 se mantiene para el nombre nuevo)", { skip: sinPg }, async () => {
     await prepararCertificado();
     const r = await subir(NUEVO());
