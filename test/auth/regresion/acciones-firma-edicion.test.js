@@ -40,6 +40,19 @@ const ESPERA_PUBLICAR_FIRMA = "FROM core.accion_firma WHERE id = $1 AND accion_i
 const ESPERA_EDICION_ACCION = "elaborado_por FROM core.accion_personal WHERE id = $1 FOR UPDATE";
 const ESPERA_RECLONADO = "INSERT INTO core.accion_firma";
 
+async function p12Ficticio({ hasta }) {
+  const { default: forge } = await import("node-forge");
+  const k = forge.pki.rsa.generateKeyPair(2048);
+  const c = forge.pki.createCertificate();
+  c.publicKey = k.publicKey;
+  c.validity.notBefore = new Date(hasta - 30 * 86_400_000);
+  c.validity.notAfter = new Date(hasta);
+  c.setSubject([{ name: "commonName", value: "FICTICIO" }]);
+  c.setIssuer([{ name: "commonName", value: "FICTICIO" }]);
+  c.sign(k.privateKey, forge.md.sha256.create());
+  return Buffer.from(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(k.privateKey, [c], P12_CLAVE, { algorithm: "3des" })).getBytes(), "binary");
+}
+
 const sha = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 
 describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
@@ -334,6 +347,23 @@ describe("01B.2 / B2-01 — firma y edición coordinadas", () => {
     assert.equal(documentos(antes.fila.codigo_elaboracion).length, 0);
     assert.equal((await firmar("asistente", id)).status, 200);
     assert.equal((await firmar("responsable", id)).status, 200);
+  });
+
+  test("N-03: certificado vencido → 400 con el motivo y sin efectos", { skip: sinPg }, async () => {
+    const id = await crear();
+    const antes = await estado(id);
+    const ruta = path.join(UP, "certificados", `${ID.asistente.id}.p12`);
+    const bueno = fs.readFileSync(ruta);
+    fs.writeFileSync(ruta, await p12Ficticio({ hasta: Date.now() - 86_400_000 }));
+    try {
+      const r = await firmar("asistente", id);
+      assert.equal(r.status, 400, r.texto);
+      assert.match(r.json.message, /venció el \d{2}\/\d{2}\/\d{4}/);
+      assert.deepEqual(await estado(id), antes);
+    } finally {
+      fs.writeFileSync(ruta, bueno);
+    }
+    assert.equal((await firmar("asistente", id)).status, 200);
   });
 
   test("B2-01: eliminación del borrador durante la firma → 404; nada publicado ni huérfano", { skip: sinPg }, async () => {

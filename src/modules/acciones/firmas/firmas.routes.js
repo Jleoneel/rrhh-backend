@@ -8,6 +8,7 @@ import {
   firmaPendienteAccion,
 } from "./firmas.controller.js";
 import { firmarPdfAccionConP12 } from "../../../shared/utils/firmarPdf.service.js";
+import { cedulaDeUsuario } from "../../../shared/utils/certificadoFirma.js";
 import { generarPdfAccionBuffer } from "../accionesPdf.controller.js";
 import { requireAccesoAccionRecurso } from "../acciones.routes.js";
 import { avisoNotificacionFirma } from "./firmaNotificacion.controller.js";
@@ -435,6 +436,7 @@ router.post(
           pdfInputBuffer: pdfBuffer,
           p12Path: p12FullPath,
           p12Password: password,
+          cedulaTitular: await cedulaDeUsuario(req.user),
           firmante: nombre,
           cargo,
           posicion: mapeo.posicion,
@@ -447,7 +449,7 @@ router.post(
         if (err.tipoFirma === "certificado_invalido")
           return res.status(400).json({
             message:
-              "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
+              err.mensajeUsuario ?? "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
           });
         if (err.tipoFirma === "certificado_no_encontrado")
           return res.status(400).json({
@@ -732,6 +734,7 @@ router.post(
           pdfInputBuffer: pdfBuffer,
           p12Path: p12FullPath,
           p12Password: password,
+          cedulaTitular: await cedulaDeUsuario(req.user),
           firmante: nombreServidor,
           cargo: "Servidor Público",
           posicion: "recibido",
@@ -744,7 +747,7 @@ router.post(
         if (err.tipoFirma === "certificado_invalido")
           return res.status(400).json({
             message:
-              "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
+              err.mensajeUsuario ?? "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
           });
         if (err.tipoFirma === "certificado_no_encontrado")
           return res.status(400).json({

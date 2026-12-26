@@ -28,6 +28,7 @@ import signerPkg from "@signpdf/signer-p12";
 import fs from "fs";
 import moment from "moment-timezone";
 import QRCode from "qrcode";
+import { comprobarCertificado } from "./certificadoFirma.js";
 
 const { default: signpdf } = pkg;
 const { P12Signer } = signerPkg;
@@ -274,6 +275,9 @@ const PATRONES_CERTIFICADO_INVALIDO = [
 export function clasificarErrorFirmaP12(error) {
   const mensaje = error?.message || "";
 
+  if (error?.certificadoRechazado) {
+    return { tipo: "certificado_invalido", mensajeLog: `Certificado rechazado: ${mensaje}` };
+  }
   if (error?.code === "ENOENT") {
     return {
       tipo: "certificado_no_encontrado",
@@ -301,6 +305,7 @@ export const firmarPdfConP12 = async ({
   pdfInputBuffer,
   p12Path,
   p12Password,
+  cedulaTitular,
   firmante,
   cargo,
   posicion = "jefe",
@@ -358,6 +363,7 @@ export const firmarPdfConP12 = async ({
     });
 
     const p12Buffer = fs.readFileSync(p12Path);
+    comprobarCertificado({ p12Buffer, password: p12Password, cedulaTitular });
     const signatureLength = await calcularSignatureLength(
       p12Buffer,
       p12Password,
@@ -392,6 +398,7 @@ export const firmarPdfConP12 = async ({
     }
     const errorClasificado = new Error(`Error en firma digital: ${error.message}`);
     errorClasificado.tipoFirma = tipo;
+    errorClasificado.mensajeUsuario = error.mensajeUsuario;
     throw errorClasificado;
   }
 };
@@ -401,6 +408,7 @@ export const firmarPdfAccionConP12 = async ({
   pdfInputBuffer,
   p12Path,
   p12Password,
+  cedulaTitular,
   firmante,
   cargo,
   posicion,
@@ -481,6 +489,7 @@ export const firmarPdfAccionConP12 = async ({
     }
 
     const p12Buffer = fs.readFileSync(p12Path);
+    comprobarCertificado({ p12Buffer, password: p12Password, cedulaTitular });
     const signatureLength = await calcularSignatureLength(
       p12Buffer,
       p12Password,
@@ -514,6 +523,7 @@ export const firmarPdfAccionConP12 = async ({
     }
     const errorClasificado = new Error(`Error firmando acción: ${error.message}`);
     errorClasificado.tipoFirma = tipo;
+    errorClasificado.mensajeUsuario = error.mensajeUsuario;
     throw errorClasificado;
   }
 };

@@ -8,6 +8,7 @@ import {
 import { notifyCargoId } from "../../../shared/utils/sseManager.js";
 import { enviarCorreo } from "../../../shared/utils/email.service.js";
 import { firmarPdfConP12 } from "../../../shared/utils/firmarPdf.service.js";
+import { cedulaDeUsuario } from "../../../shared/utils/certificadoFirma.js";
 import { generarPdfVacacionBuffer } from "./vacacionesPdf.controller.js";
 import { guardarPdfFirmado } from "./vac-firmas.routes.js";
 import { resolverServidorPropio } from "../../../shared/utils/resolverServidorPropio.js";
@@ -294,6 +295,7 @@ router.post(
             pdfInputBuffer: pdfBuffer,
             p12Path: p12FullPath,
             p12Password: password,
+            cedulaTitular: await cedulaDeUsuario(req.user),
             firmante: p12Info.nombre,
             cargo: "Solicitante",
             posicion: "solicitante",
@@ -317,7 +319,7 @@ router.post(
             err.tipoFirma === "contrasena_incorrecta"
               ? "Contraseña del certificado incorrecta"
               : err.tipoFirma === "certificado_invalido"
-                ? "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado."
+                ? err.mensajeUsuario ?? "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado."
                 : err.tipoFirma === "certificado_no_encontrado"
                   ? "No se encontró tu certificado digital en el servidor. Vuelve a subirlo en Mi Certificado."
                   : "Error firmando la solicitud: " + err.message;

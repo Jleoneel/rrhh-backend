@@ -10,6 +10,7 @@ import {
   firmarPdfConP12,
   marcarAprobadoEnPdf,
 } from "../../../shared/utils/firmarPdf.service.js";
+import { cedulaDeUsuario } from "../../../shared/utils/certificadoFirma.js";
 import { generarPdfVacacionBuffer } from "../vacaciones/vacacionesPdf.controller.js";
 import path from "path";
 import fs from "fs";
@@ -143,6 +144,7 @@ router.post(
           pdfInputBuffer: pdfBuffer,
           p12Path: p12FullPath,
           p12Password: password,
+          cedulaTitular: await cedulaDeUsuario(req.user),
           firmante: solicitud.jefe_nombre,
           cargo: solicitud.jefe_cargo,
           posicion: "jefe",
@@ -157,7 +159,7 @@ router.post(
         if (err.tipoFirma === "certificado_invalido") {
           return res.status(400).json({
             message:
-              "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
+              err.mensajeUsuario ?? "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
           });
         }
         if (err.tipoFirma === "certificado_no_encontrado") {
@@ -393,6 +395,7 @@ router.post(
           pdfInputBuffer: pdfBuffer,
           p12Path: p12FullPath,
           p12Password: password,
+          cedulaTitular: await cedulaDeUsuario(req.user),
           firmante: solicitud.gerente_nombre,
           cargo: solicitud.gerente_cargo,
           posicion: "superior",
@@ -407,7 +410,7 @@ router.post(
         if (err.tipoFirma === "certificado_invalido") {
           return res.status(400).json({
             message:
-              "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
+              err.mensajeUsuario ?? "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
           });
         }
         if (err.tipoFirma === "certificado_no_encontrado") {
@@ -615,6 +618,7 @@ router.post(
           pdfInputBuffer: pdfBuffer,
           p12Path: p12FullPath,
           p12Password: password,
+          cedulaTitular: await cedulaDeUsuario(req.user),
           firmante: solicitud.uath_nombre,
           cargo: solicitud.uath_cargo,
           posicion: "uath",
@@ -626,7 +630,7 @@ router.post(
         if (err.tipoFirma === "certificado_invalido")
           return res.status(400).json({
             message:
-              "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
+              err.mensajeUsuario ?? "Tu certificado digital (.p12) parece estar dañado o no es válido. Vuelve a subirlo en Mi Certificado.",
           });
         if (err.tipoFirma === "certificado_no_encontrado")
           return res.status(400).json({
