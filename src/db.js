@@ -16,6 +16,9 @@ dotenv.config({ path: path.resolve(__dirname, "../.env"), override: true });
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  // Hora de Ecuador en toda conexión, sin depender de la configuración del
+  // servidor PostgreSQL: afecta a now(), CURRENT_DATE y to_char.
+  options: "-c timezone=America/Guayaquil",
 });
 
 // Una conexión inactiva que se corta (reinicio de la base o de la red) emite

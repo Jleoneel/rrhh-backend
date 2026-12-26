@@ -90,9 +90,9 @@ test("CORS responde la verificación previa (OPTIONS) de un origen permitido", a
   assert.match(r.headers["access-control-allow-methods"] ?? "", /PUT/);
 });
 
-test("CORS rechaza un origen externo sin cabeceras de acceso (contrato actual: 500)", async () => {
+test("CORS rechaza un origen externo sin cabeceras de acceso (403, sin detalle interno)", async () => {
   const r = await peticion(srv.port, { path: "/health", headers: { Origin: "https://externo.example" } });
-  assert.equal(r.status, 500);
+  assert.equal(r.status, 403);
   assert.equal(r.headers["access-control-allow-origin"], undefined);
 });
 

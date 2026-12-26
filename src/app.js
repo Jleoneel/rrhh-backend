@@ -75,7 +75,7 @@ export function crearApp() {
         ) {
           callback(null, true);
         } else {
-          callback(new Error("No permitido por CORS"));
+          callback(Object.assign(new Error("No permitido por CORS"), { status: 403 }));
         }
       },
       credentials: true,
@@ -128,6 +128,16 @@ export function crearApp() {
   app.use("/api/cronograma-vacaciones", cronogramaVacacionesRoutes);
   app.use("/api/onboarding", onboardingRoutes);
   app.use("/api/auditoria", auditoriaRoutes);
+
+  // Errores que ninguna ruta atendió (JSON mal formado, origen no permitido, un
+  // fallo inesperado): respuesta JSON sin detalle interno; el detalle, al registro.
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+    if (status === 500) console.error(`[ERROR] ${req.method} ${req.path}:`, err);
+    const mensajes = { 403: "Origen no permitido", 413: "La solicitud es demasiado grande", 500: "Error interno del servidor" };
+    return res.status(status).json({ message: mensajes[status] ?? "Solicitud no válida" });
+  });
 
   return app;
 }
