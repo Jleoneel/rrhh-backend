@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
 // Rate limiting de login en dos capas (igual que recomienda OWASP para
@@ -20,12 +21,23 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutos
 
+// N-11: detrás de nginx todas las peticiones llegan desde la dirección del
+// proxy y el límite por red se compartía entre todo el hospital. nginx envía la
+// dirección real en X-Real-IP (sobrescribe la que mande el cliente); solo se
+// acepta si la conexión viene de un proxy de confianza («trust proxy», app.js),
+// porque cualquiera podría inventarla.
+export function ipDelCliente(req) {
+  const real = req.get("x-real-ip")?.trim();
+  const confiable = req.app.get("trust proxy fn")(req.socket.remoteAddress, 0);
+  return ipKeyGenerator(confiable && isIP(real ?? "") ? real : req.socket.remoteAddress);
+}
+
 function keyPorCedula(req) {
   const cedula = String(req.body?.cedula ?? "").trim();
   // Sin cédula en el body (payload malformado) cae al límite por IP como
   // respaldo, para no dejar un bucket sin límite. ipKeyGenerator normaliza
   // IPv6 (si no, variar cómo se escribe la misma IP evade el límite).
-  return cedula || ipKeyGenerator(req.ip);
+  return cedula || ipDelCliente(req);
 }
 
 export const loginLimitPorCedula = rateLimit({
@@ -44,6 +56,7 @@ export const loginLimitPorCedula = rateLimit({
 export const loginLimitPorIp = rateLimit({
   windowMs: WINDOW_MS,
   max: 30,
+  keyGenerator: ipDelCliente,
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,

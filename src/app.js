@@ -34,6 +34,10 @@ import auditoriaRoutes from "./modules/auditoria/auditoria.routes.js";
 export function crearApp() {
   const app = express();
 
+  // Proxy cuya cabecera X-Real-IP se acepta (N-11). En el servidor y en el pod,
+  // nginx llega por localhost; con otra red, TRUST_PROXY (IP, CIDR o lista).
+  app.set("trust proxy", process.env.TRUST_PROXY || "loopback");
+
   // Cabeceras de seguridad HTTP (X-Content-Type-Options, HSTS, X-Frame-Options,
   // etc). Este backend es solo API JSON + archivos estáticos protegidos
   // (/uploads), sin páginas HTML propias, así que el CSP por defecto de
