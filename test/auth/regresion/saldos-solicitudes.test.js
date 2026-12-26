@@ -18,7 +18,7 @@ describe("saldos: cada solicitud mueve el saldo una sola vez", () => {
   before(async () => {
     if (sinPg) return;
     e = await iniciarEscenario();
-    await e.sql(`INSERT INTO core.permiso_tipo (nombre) VALUES ('Personal')`);
+    await e.sql(`INSERT INTO core.permiso_tipo (nombre) VALUES ('Personal'), ('Enfermedad'), ('Calamidad Doméstica')`);
     barrera = await conectar(e.bd.nombre);
     monitor = await conectar(e.bd.nombre);
     for (const k of ["servidor3", "jefeArea", "gerente"]) t[k] = await e.sesion(ID[k]);
@@ -146,5 +146,63 @@ describe("saldos: cada solicitud mueve el saldo una sola vez", () => {
     assert.equal(diasCalendario("2028-02-28", "2028-03-01"), 3);
     assert.equal(diasCalendario("2026-12-31", "2027-01-01"), 2);
     assert.equal(diasCalendario("2026-08-04", "2026-08-03"), null);
+  });
+
+  // Decisión del PO (2026-12-26): solo «Personal» descuenta, así que solo él
+  // exige saldo; igual para el servidor y para quien tiene cuenta de firmante.
+  const pedirPermiso = async (tipo, quien = "servidor", hora = "08:00") => {
+    const tipoId = (await uno(`SELECT id FROM core.permiso_tipo WHERE nombre = $1 LIMIT 1`, [tipo])).id;
+    const [ruta, token] = quien === "servidor"
+      ? ["/api/permisos/solicitar", t.servidor3]
+      : ["/api/permisos/solicitar-firmante", t.jefeArea];
+    return pedir("POST", ruta, token, {
+      permiso_tipo_id: tipoId, fecha: "2026-09-07", hora_salida: hora, hora_regreso: `${hora.slice(0, 2)}:59`, motivo: "Prueba ficticia",
+    });
+  };
+
+  test("permisos sin saldo: Enfermedad y Calamidad se admiten; Personal no", { skip: sinPg }, async () => {
+    await e.sql(`UPDATE core.saldo_permiso SET horas_usadas = horas_totales WHERE servidor_id = $1`, [SV]);
+    assert.equal((await pedirPermiso("Enfermedad", "servidor", "08:00")).status, 201);
+    assert.equal((await pedirPermiso("Calamidad Doméstica", "servidor", "09:00")).status, 201);
+    const r = await pedirPermiso("Personal", "servidor", "10:00");
+    assert.equal(r.status, 400);
+    assert.match(r.json.message, /Saldo insuficiente/);
+    assert.equal(await cuantas("permiso_solicitud"), 2);
+  });
+
+  test("permisos sin fila de saldo: Enfermedad se admite (una sola vez con doble envío); Personal no", { skip: sinPg }, async () => {
+    await e.sql(`DELETE FROM core.saldo_permiso WHERE servidor_id = $1`, [SV]);
+    const [a, b] = await Promise.all([pedirPermiso("Enfermedad"), pedirPermiso("Enfermedad")]);
+    assert.deepEqual([a.status, b.status].sort(), [201, 409]);
+    const r = await pedirPermiso("Personal", "servidor", "10:00");
+    assert.equal(r.status, 400);
+    assert.match(r.json.message, /No tiene saldo asignado/);
+  });
+
+  test("permisos sin saldo: misma regla para quien tiene cuenta de firmante", { skip: sinPg }, async () => {
+    // La cuenta de firmante se vincula a la persona por la cédula.
+    const vincular = (cedula) => e.sql(`UPDATE core.firmante SET numero_identificacion = $1 WHERE id = $2`, [cedula, ID.jefeArea.id]);
+    await e.sql(`UPDATE core.saldo_permiso SET horas_usadas = horas_totales WHERE servidor_id = $1`, [SV]);
+    await vincular(ID.servidor3.cedula);
+    try {
+      const ok = await pedirPermiso("Enfermedad", "firmante", "08:00");
+      assert.equal(ok.status, 201, ok.texto);
+      const r = await pedirPermiso("Personal", "firmante", "10:00");
+      assert.equal(r.status, 400);
+      assert.match(r.json.message, /Saldo insuficiente/);
+    } finally {
+      await vincular(ID.jefeArea.cedula);
+    }
+  });
+
+  test("permiso de quien no tiene puesto asignado → 409 con motivo, no error interno", { skip: sinPg }, async () => {
+    await e.sql(`UPDATE core.asignacion_puesto SET estado = 'CERRADA', fecha_fin = '2026-01-01' WHERE servidor_id = $1`, [SV]);
+    try {
+      const r = await pedirPermiso("Enfermedad");
+      assert.equal(r.status, 409, r.texto);
+      assert.match(r.json.message, /puesto asignado/);
+    } finally {
+      await e.sql(`UPDATE core.asignacion_puesto SET estado = 'ACTIVA', fecha_fin = NULL WHERE servidor_id = $1`, [SV]);
+    }
   });
 });

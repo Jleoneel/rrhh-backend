@@ -9,6 +9,7 @@ import { enviarCorreo, formatearFecha } from "../../shared/utils/email.service.j
 import { registrarAuditoria } from "../../shared/utils/auditoria.service.js";
 import { ACCION_AUDITORIA } from "../../shared/constants/auditoria.js";
 import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../shared/autorizacion/sesiones.js";
+import { permisoDescuentaSaldo } from "../../shared/utils/saldoVacaciones.js";
 
 const router = Router();
 
@@ -96,14 +97,7 @@ router.put("/:id/responder", requireAuth, requireFirmante, async (req, res) => {
     );
 
     if (estado === "APROBADO") {
-      const tipoR = await client.query(
-        `SELECT nombre FROM core.permiso_tipo WHERE id = $1`,
-        [solicitud.permiso_tipo_id],
-      );
-
-      const tipoNombre = tipoR.rows[0]?.nombre || "";
-
-      if (tipoNombre === "Personal") {
+      if (await permisoDescuentaSaldo(client, solicitud.permiso_tipo_id)) {
         await client.query(
           `
           UPDATE core.saldo_permiso

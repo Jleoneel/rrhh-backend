@@ -16,7 +16,7 @@ import {
   TAMANO_MAXIMO_EVIDENCIA,
 } from "../../shared/utils/evidenciaUpload.js";
 import { conManejoErrorMulter } from "../../shared/middleware/manejarErrorMulter.middleware.js";
-import { bloquearSaldo } from "../../shared/utils/saldoVacaciones.js";
+import { bloquearSaldo, faltaSaldoParaPermiso } from "../../shared/utils/saldoVacaciones.js";
 
 const router = Router();
 
@@ -141,6 +141,14 @@ router.post(
 
       const { fecha, hora_salida, hora_regreso } = req.body;
 
+      // La solicitud se asocia a la unidad del puesto vigente.
+      if (!unidad_organica_id) {
+        await client.query("ROLLBACK");
+        return res
+          .status(409)
+          .json({ message: "No tiene un puesto asignado. Contacte a UATH." });
+      }
+
       await bloquearSaldo(client, servidor_id);
       const duplicadoR = await client.query(
         `
@@ -163,38 +171,14 @@ router.post(
         });
       }
 
-      // Verificar saldo
-      const saldoR = await client.query(
-        `
-      SELECT horas_totales, horas_usadas
-      FROM core.saldo_permiso
-      WHERE servidor_id = $1
-    `,
-        [servidor_id],
-      );
-
-      if (!saldoR.rows.length) {
+      const faltaSaldo = await faltaSaldoParaPermiso(client, {
+        servidorId: servidor_id,
+        permisoTipoId: permiso_tipo_id,
+        horas: horas_solicitadas,
+      });
+      if (faltaSaldo) {
         await client.query("ROLLBACK");
-        return res
-          .status(400)
-          .json({ message: "No tiene saldo asignado. Contacte a UATH." });
-      }
-      // Verificar saldo SOLO si es permiso Personal
-      const tipoR = await client.query(
-        `SELECT nombre FROM core.permiso_tipo WHERE id = $1`,
-        [permiso_tipo_id],
-      );
-      const tipoNombre = tipoR.rows[0]?.nombre || "";
-
-      if (tipoNombre === "Personal") {
-        const disponibles =
-          saldoR.rows[0].horas_totales - saldoR.rows[0].horas_usadas;
-        if (horas_solicitadas > disponibles) {
-          await client.query("ROLLBACK");
-          return res.status(400).json({
-            message: `Saldo insuficiente. Disponible: ${disponibles}h, Solicitado: ${horas_solicitadas}h`,
-          });
-        }
+        return res.status(400).json({ message: faltaSaldo });
       }
 
       const unidadR = await client.query(
@@ -267,6 +251,11 @@ router.post(
           [jefe_firmante_id],
         );
 
+        const tipoR = await pool.query(
+          `SELECT nombre FROM core.permiso_tipo WHERE id = $1`,
+          [permiso_tipo_id],
+        );
+
         const firmanteSvR = await pool.query(
           `
     SELECT sv.nombres, sv.numero_identificacion FROM core.servidor sv
@@ -283,7 +272,7 @@ router.post(
             cedula: firmanteSvR.rows[0]?.numero_identificacion || "",
             unidad: unidadR.rows[0]?.nombre || "",
             fecha,
-            tipo: tipoNombre,
+            tipo: tipoR.rows[0]?.nombre || "",
             horario: `${hora_salida} - ${hora_regreso}`,
             horas: `${horas_solicitadas}h`,
             motivo: motivo || "",

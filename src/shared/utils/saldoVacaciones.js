@@ -49,8 +49,36 @@ export async function reingresarSaldoSiYaDescontado(
 // N-16: serializa las solicitudes de una misma persona. Sin esto, dos envíos
 // simultáneos (doble clic) pasan ambos la comprobación de solicitud en curso,
 // de solapamiento y de saldo.
-export const bloquearSaldo = (client, servidorId) =>
-  client.query(`SELECT 1 FROM core.saldo_permiso WHERE servidor_id = $1 FOR UPDATE`, [servidorId]);
+// Quien aún no tiene fila de saldo (puede pedir permisos que no descuentan) se
+// serializa con un bloqueo por persona, también hasta el fin de la transacción.
+export async function bloquearSaldo(client, servidorId) {
+  const r = await client.query(
+    `SELECT 1 FROM core.saldo_permiso WHERE servidor_id = $1 FOR UPDATE`, [servidorId]);
+  if (r.rowCount === 0) {
+    await client.query(`SELECT pg_advisory_xact_lock(hashtextextended('saldo:' || $1::text, 0))`, [servidorId]);
+  }
+}
+
+// Único tipo de permiso que descuenta saldo al aprobarse (bandeja.routes.js) y,
+// por eso, el único que exige tenerlo al solicitarlo.
+export const TIPO_PERMISO_CON_SALDO = "Personal";
+
+export async function permisoDescuentaSaldo(client, permisoTipoId) {
+  const { rows } = await client.query(`SELECT nombre FROM core.permiso_tipo WHERE id = $1`, [permisoTipoId]);
+  return rows[0]?.nombre === TIPO_PERMISO_CON_SALDO;
+}
+
+/** Motivo por el que el saldo no alcanza para este permiso, o null si se puede solicitar. */
+export async function faltaSaldoParaPermiso(client, { servidorId, permisoTipoId, horas }) {
+  if (!(await permisoDescuentaSaldo(client, permisoTipoId))) return null;
+  const { rows } = await client.query(
+    `SELECT horas_totales, horas_usadas FROM core.saldo_permiso WHERE servidor_id = $1`, [servidorId]);
+  if (!rows.length) return "No tiene saldo asignado. Contacte a UATH.";
+  const disponibles = rows[0].horas_totales - rows[0].horas_usadas;
+  return horas > disponibles
+    ? `Saldo insuficiente. Disponible: ${disponibles}h, Solicitado: ${horas}h`
+    : null;
+}
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const aUtc = (texto) => {
