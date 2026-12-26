@@ -27,6 +27,8 @@ import {
 } from "./autoriaAccion.js";
 import { ACCION_NO_ENCONTRADA, predicadoAlcanceAccion, puedeVerAccion } from "./alcanceAccion.js";
 import { perfilDeAlcance, parametros } from "../../shared/autorizacion/alcance.js";
+import { actorDe, copiaDeAccion, registrarAuditoria } from "../../shared/utils/auditoria.service.js";
+import { ACCION_AUDITORIA } from "../../shared/constants/auditoria.js";
 
 const router = Router();
 const CARGO_ASISTENTE_UATH = CARGO_IDS.ASISTENTE_UATH;
@@ -141,6 +143,13 @@ router.put(
       // transacción.
       const nuevoProximo = await getProximoNumeroElaboracion(client);
 
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.NUMERACION_CONFIGURADA,
+        ...actorDe(req),
+        recursoTipo: "numeracion",
+        detalle: { anterior: anteriorProximo, nuevo: nuevoProximo },
+        descripcion: `Próximo número de elaboración: de ${anteriorProximo} a ${nuevoProximo}`,
+      });
       await client.query("COMMIT");
 
       console.log(
@@ -363,6 +372,15 @@ router.post(
         `;
       await client.query(propuestaQ, [accion_id]);
 
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.ACCION_CREADA,
+        ...actorDe(req),
+        servidorAfectadoId: servidor_id,
+        recursoTipo: "accion_personal",
+        recursoId: accion_id,
+        detalle: { codigo: acc.rows[0].codigo_elaboracion, tipo: String(tipoAccionNombre).trim() },
+        descripcion: `Acción de Personal ${acc.rows[0].codigo_elaboracion} creada`,
+      });
       await client.query("COMMIT");
 
       return res.status(201).json({
@@ -559,7 +577,7 @@ router.delete(
 
       const accionR = await client.query(
         `
-        SELECT id, estado, codigo_elaboracion, numero_elaboracion
+        SELECT id, estado, codigo_elaboracion, numero_elaboracion, servidor_id
         FROM core.accion_personal
         WHERE id = $1
         FOR UPDATE;
@@ -582,6 +600,16 @@ router.delete(
           message: "No se puede eliminar una Acción de Personal completada",
         });
       }
+
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.ACCION_ELIMINADA,
+        ...actorDe(req),
+        servidorAfectadoId: accion.servidor_id,
+        recursoTipo: "accion_personal",
+        recursoId: id,
+        detalle: await copiaDeAccion(client, id),
+        descripcion: `Acción de Personal ${accion.codigo_elaboracion} eliminada (estaba en ${accion.estado})`,
+      });
 
       // Dependencias sin ON DELETE CASCADE hacia core.accion_personal.
       // (accion_firma, accion_personal_anexo y accion_situacion_propuesta
@@ -950,7 +978,8 @@ router.put(
 
       // Verificar que existe
       const accionR = await client.query(
-        `SELECT id, estado, numero_elaboracion FROM core.accion_personal WHERE id = $1`,
+        `SELECT id, estado, numero_elaboracion, codigo_elaboracion, servidor_id
+           FROM core.accion_personal WHERE id = $1 FOR UPDATE`,
         [id],
       );
 
@@ -979,6 +1008,15 @@ router.put(
         [motivo || null, id],
       );
 
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.ACCION_INSUBSISTENTE,
+        ...actorDe(req),
+        servidorAfectadoId: accion.servidor_id,
+        recursoTipo: "accion_personal",
+        recursoId: id,
+        detalle: { estado_anterior: accion.estado, motivo: motivo || null },
+        descripcion: `Acción de Personal ${accion.codigo_elaboracion} marcada como insubsistente`,
+      });
       await client.query("COMMIT");
       return res.json({
         message: `Acción ${accion.numero_elaboracion} marcada como insubsistente correctamente`,

@@ -415,12 +415,6 @@
     },
     {
       "tabla": "core.auditoria",
-      "nombre": "auditoria_firmante_id_not_null",
-      "tipo": "n",
-      "definicion": "NOT NULL firmante_id"
-    },
-    {
-      "tabla": "core.auditoria",
       "nombre": "auditoria_id_not_null",
       "tipo": "n",
       "definicion": "NOT NULL id"
@@ -433,6 +427,12 @@
     },
     {
       "tabla": "core.auditoria",
+      "nombre": "auditoria_servidor_actor_id_fkey",
+      "tipo": "f",
+      "definicion": "FOREIGN KEY (servidor_actor_id) REFERENCES core.servidor(id)"
+    },
+    {
+      "tabla": "core.auditoria",
       "nombre": "auditoria_servidor_afectado_id_fkey",
       "tipo": "f",
       "definicion": "FOREIGN KEY (servidor_afectado_id) REFERENCES core.servidor(id)"
@@ -441,7 +441,13 @@
       "tabla": "core.auditoria",
       "nombre": "ck_auditoria_accion",
       "tipo": "c",
-      "definicion": "CHECK ((accion = ANY (ARRAY['SALDO_ASIGNADO'::text, 'SALDO_CORREGIDO'::text, 'VACACION_APROBADA_JEFE'::text, 'VACACION_APROBADA_SUPERIOR'::text, 'VACACION_APROBADA_UATH'::text, 'VACACION_NEGADA'::text, 'PERMISO_APROBADO'::text, 'PERMISO_RECHAZADO'::text, 'CREDENCIAL_TEMPORAL_EMITIDA'::text])))"
+      "definicion": "CHECK ((accion = ANY (ARRAY['SALDO_ASIGNADO'::text, 'SALDO_CORREGIDO'::text, 'VACACION_APROBADA_JEFE'::text, 'VACACION_APROBADA_SUPERIOR'::text, 'VACACION_APROBADA_UATH'::text, 'VACACION_NEGADA'::text, 'PERMISO_APROBADO'::text, 'PERMISO_RECHAZADO'::text, 'CREDENCIAL_TEMPORAL_EMITIDA'::text, 'ACCION_CREADA'::text, 'ACCION_EDITADA'::text, 'ACCION_FIRMADA'::text, 'ACCION_RECEPCION_FIRMADA'::text, 'ACCION_INSUBSISTENTE'::text, 'ACCION_ELIMINADA'::text, 'ACCION_ANEXO_AGREGADO'::text, 'ACCION_ANEXO_ELIMINADO'::text, 'NUMERACION_CONFIGURADA'::text, 'PERMISO_CANCELADO'::text, 'VACACION_CANCELADA'::text, 'CRONOGRAMA_ELIMINADO'::text, 'CERTIFICADO_REGISTRADO'::text])))"
+    },
+    {
+      "tabla": "core.auditoria",
+      "nombre": "ck_auditoria_actor",
+      "tipo": "c",
+      "definicion": "CHECK ((num_nonnulls(firmante_id, servidor_actor_id) = 1))"
     },
     {
       "tabla": "core.biometrico_comando",
@@ -3392,7 +3398,7 @@
       {
         "columna": "firmante_id",
         "tipo": "uuid",
-        "no_nulo": true,
+        "no_nulo": false,
         "por_defecto": null
       },
       {
@@ -3430,6 +3436,12 @@
         "tipo": "timestamp with time zone",
         "no_nulo": true,
         "por_defecto": "now()"
+      },
+      {
+        "columna": "servidor_actor_id",
+        "tipo": "uuid",
+        "no_nulo": false,
+        "por_defecto": null
       }
     ],
     "core.biometrico_comando": [

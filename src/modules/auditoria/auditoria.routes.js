@@ -61,13 +61,14 @@ router.get("/", requireAuth, requireAdmin, async (req, res) => {
   if (q && q.trim()) {
     params.push(`%${q.trim()}%`);
     condiciones.push(
-      `(f.nombre ILIKE $${params.length} OR sv.nombres ILIKE $${params.length} OR sv.numero_identificacion ILIKE $${params.length})`,
+      `(f.nombre ILIKE $${params.length} OR act.nombres ILIKE $${params.length} OR sv.nombres ILIKE $${params.length} OR sv.numero_identificacion ILIKE $${params.length})`,
     );
   }
 
   const where = condiciones.length ? `WHERE ${condiciones.join(" AND ")}` : "";
   const joins = `
-      JOIN core.firmante f ON f.id = a.firmante_id
+      LEFT JOIN core.firmante f ON f.id = a.firmante_id
+      LEFT JOIN core.servidor act ON act.id = a.servidor_actor_id
       LEFT JOIN core.cargo c ON c.id = f.cargo_id
       LEFT JOIN core.servidor sv ON sv.id = a.servidor_afectado_id
   `;
@@ -92,7 +93,8 @@ router.get("/", requireAuth, requireAdmin, async (req, res) => {
       SELECT
         a.id, a.accion, a.descripcion, a.detalle,
         a.recurso_tipo, a.recurso_id, a.created_at,
-        f.id AS firmante_id, f.nombre AS firmante_nombre, c.nombre AS firmante_cargo,
+        f.id AS firmante_id, COALESCE(f.nombre, act.nombres) AS firmante_nombre,
+        CASE WHEN act.id IS NOT NULL THEN 'Servidor' ELSE c.nombre END AS firmante_cargo,
         sv.id AS servidor_afectado_id, sv.nombres AS servidor_afectado_nombre,
         sv.numero_identificacion AS servidor_afectado_cedula
       FROM core.auditoria a

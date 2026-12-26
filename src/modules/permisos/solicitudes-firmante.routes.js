@@ -17,6 +17,8 @@ import {
 } from "../../shared/utils/evidenciaUpload.js";
 import { conManejoErrorMulter } from "../../shared/middleware/manejarErrorMulter.middleware.js";
 import { bloquearSaldo, faltaSaldoParaPermiso } from "../../shared/utils/saldoVacaciones.js";
+import { actorDe, copiaDeRegistro, registrarAuditoria } from "../../shared/utils/auditoria.service.js";
+import { ACCION_AUDITORIA } from "../../shared/constants/auditoria.js";
 
 const router = Router();
 
@@ -352,6 +354,16 @@ router.put(
           .status(409)
           .json({ message: "Solo se pueden cancelar solicitudes PENDIENTE" });
       }
+
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.PERMISO_CANCELADO,
+        ...actorDe(req),
+        servidorAfectadoId: solicitud.servidor_id,
+        recursoTipo: "permiso_solicitud",
+        recursoId: id,
+        detalle: { registro: await copiaDeRegistro(client, "permiso_solicitud", id) },
+        descripcion: `Permiso #${id} cancelado por quien lo solicitó`,
+      });
 
       await client.query(
         `DELETE FROM core.notificacion_permiso WHERE solicitud_id = $1`,

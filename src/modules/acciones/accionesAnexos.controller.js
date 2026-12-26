@@ -1,3 +1,5 @@
+import { actorDe, registrarAuditoria } from "../../shared/utils/auditoria.service.js";
+import { ACCION_AUDITORIA } from "../../shared/constants/auditoria.js";
 import fs from "fs";
 import path from "path";
 import { pool } from "../../db.js";
@@ -14,16 +16,6 @@ const baseUploads = path.resolve(process.env.UPLOADS_DIR || "uploads");
 // APROBADO e INSUBSISTENTE quedan en solo lectura (los anexos siguen
 // siendo consultables vía listar/descargar en cualquier estado).
 const ESTADOS_ANEXOS_EDITABLES = ["BORRADOR", "EN_FIRMA"];
-
-// Función helper para obtener ruta con código
-async function getAnexosDir(accionId) {
-  const { rows } = await pool.query(
-    `SELECT codigo_elaboracion FROM core.accion_personal WHERE id = $1`,
-    [accionId]
-  );
-  const codigo = rows[0]?.codigo_elaboracion || accionId;
-  return path.join(baseUploads, "acciones", codigo, "anexos");
-}
 
 // Listar anexos: disponible para cualquier estado de la acción
 export const listar = async (req, res) => {
@@ -71,7 +63,7 @@ export const subir = async (req, res) => {
     await verificarSesionEnTransaccion(client, req);
 
     const { rows: accion } = await client.query(
-      `SELECT estado, codigo_elaboracion FROM core.accion_personal WHERE id = $1`,
+      `SELECT estado, codigo_elaboracion, servidor_id FROM core.accion_personal WHERE id = $1`,
       [accionId]
     );
 
@@ -101,6 +93,15 @@ export const subir = async (req, res) => {
       ]
     );
 
+    await registrarAuditoria(client, {
+      accion: ACCION_AUDITORIA.ACCION_ANEXO_AGREGADO,
+      ...actorDe(req),
+      servidorAfectadoId: accion[0].servidor_id,
+      recursoTipo: "accion_personal",
+      recursoId: accionId,
+      detalle: { anexo: rows[0] },
+      descripcion: `Anexo agregado a la Acción de Personal ${accion[0].codigo_elaboracion}`,
+    });
     enCommit = true;
     await confirmarTransaccion(client);
     res.status(201).json({
@@ -144,7 +145,7 @@ export const eliminar = async (req, res) => {
     await verificarSesionEnTransaccion(client, req);
 
     ({ rows: accion } = await client.query(
-      `SELECT estado, codigo_elaboracion FROM core.accion_personal WHERE id = $1`,
+      `SELECT estado, codigo_elaboracion, servidor_id FROM core.accion_personal WHERE id = $1`,
       [accionId]
     ));
 
@@ -164,7 +165,7 @@ export const eliminar = async (req, res) => {
       `
       DELETE FROM core.accion_personal_anexo
       WHERE id = $1 AND accion_personal_id = $2
-      RETURNING nombre_archivo
+      RETURNING *
       `,
       [anexoId, accionId]
     ));
@@ -173,6 +174,15 @@ export const eliminar = async (req, res) => {
       await client.query("ROLLBACK");
       return res.status(404).json({ message: "Anexo no encontrado" });
     }
+    await registrarAuditoria(client, {
+      accion: ACCION_AUDITORIA.ACCION_ANEXO_ELIMINADO,
+      ...actorDe(req),
+      servidorAfectadoId: accion[0].servidor_id,
+      recursoTipo: "accion_personal",
+      recursoId: accionId,
+      detalle: { anexo: rows[0] },
+      descripcion: `Anexo eliminado de la Acción de Personal ${accion[0].codigo_elaboracion}`,
+    });
     enCommit = true;
     await confirmarTransaccion(client);
   } catch (e) {

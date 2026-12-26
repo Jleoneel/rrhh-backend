@@ -27,6 +27,8 @@
 // como está aprobada: el ADM edita las acciones que él elaboró. Si el ADM
 // edita acciones ajenas es una decisión pendiente (A-03); mientras tanto no se
 // le concede.
+import { actorDe, cambiosEntre, copiaDeAccion, registrarAuditoria } from "../../shared/utils/auditoria.service.js";
+import { ACCION_AUDITORIA } from "../../shared/constants/auditoria.js";
 import { pool } from "../../db.js";
 import { CARGO_IDS, cargoPuedeActuarComo } from "../../shared/constants/cargos.js";
 import { RespuestaControlada, esUuid, esCargoAdmin } from "../../shared/autorizacion/jerarquiaCuentas.js";
@@ -109,7 +111,24 @@ export async function ejecutarEdicionAccion(req, accionId, fn) {
       );
       if (!rows.length) throw new RespuestaControlada(404, "Acción no encontrada");
       decidirEdicion(rows[0], actor.id);
+      const antes = await copiaDeAccion(client, accionId);
       const resultado = await fn({ client, accion: rows[0], actor });
+      const despues = await copiaDeAccion(client, accionId);
+      const cambios = {
+        ...cambiosEntre(antes.accion, despues.accion),
+        ...cambiosEntre(antes.propuesta, despues.propuesta),
+      };
+      if (Object.keys(cambios).length) {
+        await registrarAuditoria(client, {
+          accion: ACCION_AUDITORIA.ACCION_EDITADA,
+          ...actorDe(req),
+          servidorAfectadoId: despues.accion.servidor_id,
+          recursoTipo: "accion_personal",
+          recursoId: accionId,
+          detalle: { cambios },
+          descripcion: `Acción de Personal ${despues.accion.codigo_elaboracion} editada`,
+        });
+      }
       await client.query("COMMIT");
       return resultado;
     } catch (e) {

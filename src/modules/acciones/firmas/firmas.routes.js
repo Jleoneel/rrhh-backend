@@ -42,6 +42,8 @@ import {
   confirmarTransaccion,
   responderResultadoIncierto,
 } from "../../../shared/utils/publicacionArchivos.js";
+import { actorDe, registrarAuditoria } from "../../../shared/utils/auditoria.service.js";
+import { ACCION_AUDITORIA } from "../../../shared/constants/auditoria.js";
 
 const router = Router();
 // 01B.4B (D-07, SEC-10): las firmas de una acción, con el mismo acceso que la
@@ -232,6 +234,14 @@ router.post(
         `UPDATE ${tabla} SET p12_path = $1, p12_activo = true WHERE id = $2`,
         [p12Path, id],
       );
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.CERTIFICADO_REGISTRADO,
+        ...actorDe(req),
+        recursoTipo: "certificado",
+        recursoId: id,
+        detalle: { reemplaza_anterior: vigente !== null },
+        descripcion: vigente ? "Certificado de firma reemplazado" : "Certificado de firma registrado",
+      });
       enCommit = true;
       await confirmarTransaccion(client);
       if (anterior) {
@@ -800,6 +810,15 @@ router.post(
         [firma.id],
       );
 
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.ACCION_RECEPCION_FIRMADA,
+        ...actorDe(req),
+        servidorAfectadoId: servidor_id,
+        recursoTipo: "accion_personal",
+        recursoId: accionId,
+        detalle: { archivo: archivoPath },
+        descripcion: `Recepción de la Acción de Personal ${codigo} firmada`,
+      });
       enCommit = true;
       await confirmarTransaccion(client);
       confirmado = true;

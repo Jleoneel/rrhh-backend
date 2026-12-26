@@ -32,6 +32,8 @@
 // publicarse. Tras la primera firma la acción queda EN_FIRMA y D-04 impide
 // editarla. Orden de bloqueo: acción → firma (el mismo de la edición y del
 // re-clonado), sin ciclos.
+import { actorDe, registrarAuditoria } from "../../../shared/utils/auditoria.service.js";
+import { ACCION_AUDITORIA } from "../../../shared/constants/auditoria.js";
 import { pool } from "../../../db.js";
 import { lockTimeoutMs, INTENTOS } from "../../../shared/autorizacion/transaccionAdministrativa.js";
 import { RespuestaControlada } from "../../../shared/autorizacion/jerarquiaCuentas.js";
@@ -115,13 +117,13 @@ export async function publicarFirma({ accionId, firmaId, firmanteId, columna, ar
       await verificarSesionEnTransaccion(client, req);
 
       const accion = await client.query(
-        `SELECT id FROM core.accion_personal WHERE id = $1 FOR UPDATE`,
+        `SELECT id, servidor_id, codigo_elaboracion FROM core.accion_personal WHERE id = $1 FOR UPDATE`,
         [accionId],
       );
       if (!accion.rowCount) throw new RespuestaControlada(404, "Acción no encontrada");
 
       const firma = await client.query(
-        `SELECT estado, orden FROM core.accion_firma WHERE id = $1 AND accion_id = $2 FOR UPDATE`,
+        `SELECT estado, orden, rol_firma FROM core.accion_firma WHERE id = $1 AND accion_id = $2 FOR UPDATE`,
         [firmaId, accionId],
       );
       if (!firma.rowCount || firma.rows[0].estado !== "PENDIENTE") {
@@ -169,6 +171,15 @@ export async function publicarFirma({ accionId, firmaId, firmanteId, columna, ar
           RETURNING estado`,
         [accionId],
       );
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.ACCION_FIRMADA,
+        ...actorDe(req),
+        servidorAfectadoId: accion.rows[0].servidor_id,
+        recursoTipo: "accion_personal",
+        recursoId: accionId,
+        detalle: { paso: firma.rows[0].rol_firma, archivo: archivoPath, estado: estado.rows[0]?.estado },
+        descripcion: `Acción de Personal ${accion.rows[0].codigo_elaboracion} firmada (${firma.rows[0].rol_firma})`,
+      });
       enCommit = true;
       await client.query("COMMIT");
       return estado.rows[0]?.estado;

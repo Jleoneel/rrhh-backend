@@ -17,6 +17,8 @@ import {
   firmaEsObligatoria,
   MENSAJE_FIRMA_OBLIGATORIA,
 } from "../../../shared/utils/regimenLaboral.js";
+import { actorDe, copiaDeRegistro, registrarAuditoria } from "../../../shared/utils/auditoria.service.js";
+import { ACCION_AUDITORIA } from "../../../shared/constants/auditoria.js";
 
 const router = Router();
 
@@ -394,6 +396,16 @@ router.put(
       await reingresarSaldoSiYaDescontado(client, solicitud, {
         creadoPor: null,
         descripcion: `Vacación #${id} cancelada por el propio servidor tras la aprobación del jefe inmediato — se reingresan las horas ya descontadas`,
+      });
+
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.VACACION_CANCELADA,
+        ...actorDe(req),
+        servidorAfectadoId: solicitud.servidor_id,
+        recursoTipo: "vacacion_solicitud",
+        recursoId: id,
+        detalle: { registro: await copiaDeRegistro(client, "vacacion_solicitud", id) },
+        descripcion: `Vacación #${id} cancelada por quien la solicitó`,
       });
 
       await client.query(

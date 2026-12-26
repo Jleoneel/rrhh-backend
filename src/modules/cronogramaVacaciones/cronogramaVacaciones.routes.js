@@ -1,11 +1,13 @@
 import { Router } from "express";
 import { accesoGlobalUath, perfilDeAlcance } from "../../shared/autorizacion/alcance.js";
-import { pool } from "../../db.js";
+import { pool, withTransaction } from "../../db.js";
 import {
   requireAuth,
   requireFirmante,
   requireServidor,
 } from "../../shared/middleware/auth.middleware.js";
+import { actorDe, copiaDeRegistro, registrarAuditoria } from "../../shared/utils/auditoria.service.js";
+import { ACCION_AUDITORIA } from "../../shared/constants/auditoria.js";
 
 const router = Router();
 
@@ -612,14 +614,27 @@ router.delete("/:id", requireAuth, requireFirmante, async (req, res) => {
     // La notificación "tienes vacaciones programadas" pierde sentido si el
     // bloque se elimina, y además bloquea el DELETE por la FK que agregamos
     // en notificacion_permiso.cronograma_bloque_id.
-    await pool.query(
-      `DELETE FROM core.notificacion_permiso WHERE cronograma_bloque_id = $1`,
-      [id],
-    );
-    await pool.query(
-      `DELETE FROM core.cronograma_vacaciones_bloque WHERE id = $1`,
-      [id],
-    );
+    await withTransaction(async (client) => {
+      const registro = await copiaDeRegistro(client, "cronograma_vacaciones_bloque", id);
+      await client.query(
+        `DELETE FROM core.notificacion_permiso WHERE cronograma_bloque_id = $1`,
+        [id],
+      );
+      const borrado = await client.query(
+        `DELETE FROM core.cronograma_vacaciones_bloque WHERE id = $1`,
+        [id],
+      );
+      if (borrado.rowCount === 0) return; // eliminado a la vez por otra persona
+      await registrarAuditoria(client, {
+        accion: ACCION_AUDITORIA.CRONOGRAMA_ELIMINADO,
+        ...actorDe(req),
+        servidorAfectadoId: bloqueR.rows[0].servidor_id,
+        recursoTipo: "cronograma_vacaciones_bloque",
+        recursoId: id,
+        detalle: { registro },
+        descripcion: "Bloque del cronograma de vacaciones eliminado",
+      });
+    });
     return res.json({ ok: true });
   } catch (err) {
     console.error("Error eliminando bloque de vacaciones:", err);
