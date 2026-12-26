@@ -5,15 +5,18 @@ const LOGO_URL =
   "https://static.wixstatic.com/media/1e340b_5d822741e4b34742956a8816352a1bdb~mv2.png/v1/fill/w_308,h_160,al_c,q_85,usm_0.66_1.00_0.01,enc_avif,quality_auto/Image-empty-state.png";
 //  CONFIGURACIÓN
 const smtpConfig = {
-  host: process.env.SMTP_HOST || "mail.hpvc.gob.ec",
+  host: process.env.SMTP_HOST,
   port: parseInt(process.env.SMTP_PORT) || 25,
   secure: process.env.SMTP_SECURE === "true" || false,
   auth: {
     user: process.env.SMTP_USER || "noreply@hpvc.gob.ec",
     pass: process.env.SMTP_PASS || "",
   },
+  // N-19: con SMTP_VALIDAR_CERTIFICADO=true se exige un certificado válido al
+  // servidor de correo. Apagado por defecto: un servidor institucional con
+  // certificado propio dejaría de recibir los correos sin otro aviso que el log.
   tls: {
-    rejectUnauthorized: false,
+    rejectUnauthorized: process.env.SMTP_VALIDAR_CERTIFICADO === "true",
   },
 };
 
@@ -21,11 +24,16 @@ const smtpConfig = {
 // valores de host/puerto/secure quedaron realmente activos, ya que un
 // puerto STARTTLS (587) con secure=true (o uno de TLS implícito, 465, con
 // secure=false) produce el error OpenSSL "wrong version number".
+// N-19: sin SMTP_HOST no se envía nada. Antes se usaba el servidor de correo del
+// hospital, y un entorno de desarrollo sin configurar escribía a personas reales.
+const correoConfigurado = Boolean(smtpConfig.host);
 console.log(
-  `[EMAIL] Transporter SMTP: host=${smtpConfig.host} port=${smtpConfig.port} secure=${smtpConfig.secure} user=${smtpConfig.auth.user} from=${process.env.SMTP_FROM || "noreply@hpvc.gob.ec"}`,
+  correoConfigurado
+    ? `[EMAIL] Transporter SMTP: host=${smtpConfig.host} port=${smtpConfig.port} secure=${smtpConfig.secure} validar_certificado=${smtpConfig.tls.rejectUnauthorized} user=${smtpConfig.auth.user} from=${process.env.SMTP_FROM || "noreply@hpvc.gob.ec"}`
+    : "[EMAIL] SMTP_HOST sin configurar: NO se enviarán correos.",
 );
 
-const transporter = nodemailer.createTransport(smtpConfig);
+const transporter = correoConfigurado ? nodemailer.createTransport(smtpConfig) : null;
 
 //  COLORES INSTITUCIONALES
 const COLORS = {
@@ -793,6 +801,8 @@ export const enviarCorreo = async (destinatario, plantilla, datos) => {
       console.log(`[EMAIL] Sin correo para: ${destinatario}`);
       return false;
     }
+
+    if (!transporter) return false; // avisado al arrancar
 
     const { subject, html } = plantillas[plantilla](datos);
 

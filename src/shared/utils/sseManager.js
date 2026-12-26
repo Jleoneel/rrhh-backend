@@ -124,6 +124,11 @@ export function abrirStream(req, res, key) {
   return con;
 }
 
+/** Cierra todas (N-24: al detener el servidor); los clientes reconectan solos. */
+export function cerrarTodasLasConexiones() {
+  for (const con of [...todas]) cerrar(con, EVENTO_SSE.NO_DISPONIBLE);
+}
+
 /** Cierra de inmediato las conexiones de una sesión (logout en este proceso). */
 export function cerrarConexionesDeSesion(sid, evento = EVENTO_SSE.REVOCADA) {
   for (const con of [...todas]) if (con.sid === sid) cerrar(con, evento);

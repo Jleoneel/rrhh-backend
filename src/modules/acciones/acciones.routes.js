@@ -506,6 +506,7 @@ router.get("/:id", requireAuth, requireAccesoAccion, async (req, res) => {
         ap.tipo_accion_otro_detalle,
         ap.presento_declaracion_jurada,
         ap.numero_elaboracion,
+        ap.codigo_elaboracion,
         ap.fecha_elaboracion,
         ap.proceso_institucional_id,
         ap.nivel_gestion_id,
@@ -555,9 +556,10 @@ router.get("/:id", requireAuth, requireAccesoAccion, async (req, res) => {
       propuesta: propR.rows[0] || null,
     });
   } catch (e) {
+    console.error("Error cargando el detalle de la acción:", e);
     return res
       .status(500)
-      .json({ message: "Error cargando detalle", error: e.message });
+      .json({ message: "Error cargando detalle" });
   }
 });
 

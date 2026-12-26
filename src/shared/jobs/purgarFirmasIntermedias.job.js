@@ -114,9 +114,27 @@ export const purgarFirmasIntermedias = async () => {
   }
 };
 
-// Corre todos los días a las 02:00
-cron.schedule("0 2 * * *", () => {
-  purgarFirmasIntermedias();
-});
+// N-22: las sesiones vencidas no sirven para nada y core.sesion crecía sin fin.
+// Se conservan 30 días por si hay que revisar un acceso.
+export const purgarSesionesVencidas = async () => {
+  try {
+    const r = await pool.query(`DELETE FROM core.sesion WHERE expira_en < now() - interval '30 days'`);
+    console.log(`[PURGE] Sesiones vencidas eliminadas: ${r.rowCount}`);
+    return r.rowCount;
+  } catch (err) {
+    console.error("[PURGE] Error eliminando sesiones vencidas:", err.message);
+    return 0;
+  }
+};
+
+// Corre todos los días a las 02:00, hora de Ecuador
+cron.schedule(
+  "0 2 * * *",
+  async () => {
+    await purgarFirmasIntermedias();
+    await purgarSesionesVencidas();
+  },
+  { timezone: "America/Guayaquil" },
+);
 
 console.log("[PURGE] Job de purga de firmas iniciado");

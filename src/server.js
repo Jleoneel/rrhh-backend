@@ -4,6 +4,7 @@
 import dotenv from "dotenv";
 
 import { crearApp } from "./app.js";
+import { instalarCierreOrdenado } from "./shared/utils/cierreOrdenado.js";
 import { iniciarCronAcumularSaldos } from "./shared/jobs/acumularSaldos.job.js";
 // Import con efecto: programa la purga diaria de firmas intermedias (02:00).
 import "./shared/jobs/purgarFirmasIntermedias.job.js";
@@ -20,5 +21,6 @@ dotenv.config({ override: true });
 const app = crearApp();
 
 const port = process.env.PORT || 3001;
-app.listen(port, () => console.log(`API running on http://localhost:${port}`));
+const servidor = app.listen(port, () => console.log(`API running on http://localhost:${port}`));
+instalarCierreOrdenado(servidor);
 iniciarCronAcumularSaldos();

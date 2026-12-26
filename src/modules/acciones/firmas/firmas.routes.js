@@ -19,7 +19,7 @@ import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import { pool } from "../../../db.js";
-import { notifyCargoId, notifyServidorId } from "../../../shared/utils/sseManager.js";
+import { notifyCargoId } from "../../../shared/utils/sseManager.js";
 import { cargoIdsEquivalentes } from "../../../shared/constants/cargos.js";
 import { resolverServidorPropio } from "../../../shared/utils/resolverServidorPropio.js";
 import { notificarRecepcionPendiente } from "../../../shared/utils/notificarRecepcion.js";

@@ -126,6 +126,10 @@ test("entrypoint src/server.js: arranca, programa los jobs y la app real niega c
     const salud = await peticion(port, { path: "/health" });
     assert.equal(salud.status, 200);
     assert.deepEqual(salud.json, { ok: true });
+    // N-23: sin base, /health sigue bien (no se reinicia en bucle) y /health/bd avisa.
+    const saludBd = await peticion(port, { path: "/health/bd" });
+    assert.equal(saludBd.status, 503);
+    assert.deepEqual(saludBd.json, { ok: false });
 
     for (const pet of [
       { path: `/uploads/certificados/${idCert}.p12` },
@@ -149,7 +153,34 @@ test("entrypoint src/server.js: arranca, programa los jobs y la app real niega c
     assert.ok(!stderr.includes("[AISLAMIENTO]"), stderr);
   } finally {
     hijo.kill("SIGTERM");
-    await cerrado;
+    const codigo = await cerrado;
+    if (stdout.includes("API running")) {
+      assert.equal(codigo, 0, "N-24: cierre ordenado"); // con SIGTERM sin atender sería null
+      assert.ok(stdout.includes("[CIERRE] Backend detenido."), stdout);
+    }
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("N-24: al recibir SIGTERM termina la petición en curso y rechaza las nuevas; si no acaba, sale al vencer el plazo", async () => {
+  const guion = (plazoMs, demoraMs) => `
+    import http from "node:http";
+    const { instalarCierreOrdenado } = await import(${JSON.stringify(pathToFileURL(path.join(RAIZ, "src/shared/utils/cierreOrdenado.js")).href)});
+    const srv = http.createServer((req, res) => setTimeout(() => res.end("completa"), ${demoraMs}));
+    srv.listen(0, "127.0.0.1", async () => {
+      instalarCierreOrdenado(srv, { plazoMs: ${plazoMs} });
+      const url = "http://127.0.0.1:" + srv.address().port;
+      const enCurso = fetch(url).then((r) => r.text()).then((t) => console.log("RESPUESTA " + t), () => {});
+      setTimeout(() => {
+        process.kill(process.pid, "SIGTERM");
+        setTimeout(() => fetch(url).then(() => console.log("NUEVA aceptada"), () => console.log("NUEVA rechazada")), 50);
+      }, 100);
+    });`;
+  const bien = await ejecutar(["--input-type=module", "-e", guion(5000, 400)]);
+  assert.equal(bien.code, 0, bien.stderr);
+  assert.ok(bien.stdout.includes("RESPUESTA completa"), bien.stdout);
+  assert.ok(bien.stdout.includes("NUEVA rechazada"), bien.stdout);
+  const colgada = await ejecutar(["--input-type=module", "-e", guion(300, 60000)]);
+  assert.equal(colgada.code, 1);
+  assert.ok(colgada.stderr.includes("Plazo agotado"), colgada.stderr);
 });

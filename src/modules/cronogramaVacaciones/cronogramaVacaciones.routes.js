@@ -541,7 +541,7 @@ router.put("/:id", requireAuth, requireFirmante, async (req, res) => {
     if (!bloqueR.rows.length) {
       return res.status(404).json({ message: "Bloque no encontrado" });
     }
-    const { servidor_id, anio } = bloqueR.rows[0];
+    const { servidor_id } = bloqueR.rows[0];
 
     if (!(await puedeGestionarServidor(req, servidor_id))) {
       return res.status(403).json({

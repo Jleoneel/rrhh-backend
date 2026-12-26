@@ -18,6 +18,10 @@ export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
+// Una conexión inactiva que se corta (reinicio de la base o de la red) emite
+// "error" en el pool; sin este oyente, Node termina el proceso entero.
+pool.on("error", (err) => console.error("[BD] Conexión inactiva perdida:", err.message));
+
 // Helper: ejecutar en transacción
 export async function withTransaction(fn) {
   const client = await pool.connect();

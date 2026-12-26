@@ -12,6 +12,7 @@ import helmet from "helmet";
 import fs from "fs";
 import path from "path";
 
+import { consultaConLimite } from "./shared/autorizacion/sesiones.js";
 import { uploadsProtegidos } from "./shared/middleware/uploadsProtegidos.js";
 import accionesRoutes from "./modules/acciones/acciones.routes.js";
 import servidoresRoutes from "./modules/servidores/servidores.routes.js";
@@ -97,7 +98,18 @@ export function crearApp() {
   // certificados .p12 a nadie (SEC-01). Cadena completa en uploadsProtegidos.js.
   app.use("/uploads", ...uploadsProtegidos(uploadsDir));
 
+  // /health: el proceso responde. No mira la base a propósito: el contenedor se
+  // reinicia si falla, y reiniciar el backend no arregla una base caída.
   app.get("/health", (req, res) => res.json({ ok: true }));
+  // /health/bd (N-23): además, la base responde. Para vigilancia y despliegues.
+  app.get("/health/bd", async (req, res) => {
+    try {
+      await consultaConLimite("SELECT 1", []);
+      return res.json({ ok: true });
+    } catch {
+      return res.status(503).json({ ok: false });
+    }
+  });
 
   app.use("/api/auth", authRoutes);
   app.use("/api/acciones", accionesRoutes);

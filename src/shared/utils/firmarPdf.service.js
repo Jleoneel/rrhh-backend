@@ -336,7 +336,6 @@ export const firmarPdfConP12 = async ({
     const qrY = pos.y + 2;
 
     const textX = qrX + qrSize + 4;
-    const textWidth = pos.width - qrSize - 8;
 
     // QR
     page.drawImage(qrImage, {
@@ -442,7 +441,6 @@ export const firmarPdfAccionConP12 = async ({
     const qrY = pos.y + 2;
 
     const textX = qrX + qrSize + 4;
-    const textWidth = pos.width - qrSize - 8;
 
     // QR
     page.drawImage(qrImage, {

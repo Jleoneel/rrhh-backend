@@ -3,6 +3,8 @@
 // solicitudes-firmante.routes.js — un solo lugar para no repetir el mismo
 // límite/lista de formatos con valores que se puedan desincronizar.
 
+import { nombreUnico } from "./publicacionArchivos.js";
+
 export const MIMETYPES_EVIDENCIA_PERMITIDOS = {
   "application/pdf": ".pdf",
   "image/jpeg": ".jpg",
@@ -20,5 +22,5 @@ export const filtroArchivoEvidencia = (req, file, cb) => {
 
 export const nombreArchivoEvidencia = (file) => {
   const extension = MIMETYPES_EVIDENCIA_PERMITIDOS[file.mimetype] || "";
-  return `evidencia_${Date.now()}${extension}`;
+  return nombreUnico("evidencia", extension); // N-25: la hora sola se repetía
 };

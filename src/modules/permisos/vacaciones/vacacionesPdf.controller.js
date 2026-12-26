@@ -92,7 +92,6 @@ const _generarPdfBytes = async (id) => {
     const uath_cargo = v.uath_cargo || v.uath_cargo_fallback || "";
     const aprobado = v.estado === "APROBADO";
     const negado = v.estado === "NEGADO";
-    const diasTomados = (parseFloat(v.horas_usadas || 0) / 8).toFixed(1);
     const diasDisponibles = (parseFloat(v.horas_disponibles || 0) / 8).toFixed(
       1,
     );

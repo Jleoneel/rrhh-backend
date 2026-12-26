@@ -18,6 +18,7 @@ import { enviarCorreo } from "../../../shared/utils/email.service.js";
 import { registrarAuditoria } from "../../../shared/utils/auditoria.service.js";
 import { ACCION_AUDITORIA } from "../../../shared/constants/auditoria.js";
 import { verificarSesionEnTransaccion, responderSesionNoValida } from "../../../shared/autorizacion/sesiones.js";
+import { nombreUnico } from "../../../shared/utils/publicacionArchivos.js";
 
 const router = Router();
 
@@ -41,9 +42,9 @@ export const guardarPdfFirmado = (signedPdf, solicitudId, tipo) => {
     tipo,
   );
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  const filename = `firmado_${Date.now()}.pdf`;
+  const filename = nombreUnico("firmado", ".pdf");
   const filePath = path.join(dir, filename);
-  fs.writeFileSync(filePath, signedPdf);
+  fs.writeFileSync(filePath, signedPdf, { flag: "wx" });
   const uploadsBase = path.resolve(process.env.UPLOADS_DIR || "uploads");
   return `/uploads/${path.relative(uploadsBase, filePath).replaceAll("\\", "/")}`;
 };
