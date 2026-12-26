@@ -8,6 +8,7 @@ import { describe, test, before, after, beforeEach, afterEach } from "node:test"
 import assert from "node:assert/strict";
 import { sinPg, conectar } from "../../support/bd.js";
 import { iniciarEscenario, ID, UNIDAD } from "../../support/escenario-auth.js";
+import { peticion } from "../../support/http.js";
 
 const SV = ID.servidor3.servidorId;
 
@@ -150,13 +151,22 @@ describe("saldos: cada solicitud mueve el saldo una sola vez", () => {
 
   // Decisión del PO (2026-12-26): solo «Personal» descuenta, así que solo él
   // exige saldo; igual para el servidor y para quien tiene cuenta de firmante.
-  const pedirPermiso = async (tipo, quien = "servidor", hora = "08:00") => {
+  const pedirPermiso = async (tipo, quien = "servidor", hora = "08:00", conDocumento = tipo !== "Personal") => {
     const tipoId = (await uno(`SELECT id FROM core.permiso_tipo WHERE nombre = $1 LIMIT 1`, [tipo])).id;
     const [ruta, token] = quien === "servidor"
       ? ["/api/permisos/solicitar", t.servidor3]
       : ["/api/permisos/solicitar-firmante", t.jefeArea];
-    return pedir("POST", ruta, token, {
+    const datos = {
       permiso_tipo_id: tipoId, fecha: "2026-09-07", hora_salida: hora, hora_regreso: `${hora.slice(0, 2)}:59`, motivo: "Prueba ficticia",
+    };
+    if (!conDocumento) return pedir("POST", ruta, token, datos);
+    // Formulario con adjunto, como lo envía el navegador.
+    const SEP = "sith-prueba";
+    const partes = Object.entries(datos).map(([k, v]) => `--${SEP}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`);
+    partes.push(`--${SEP}\r\nContent-Disposition: form-data; name="archivo_evidencia"; filename="prueba.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4 ficticio\r\n--${SEP}--\r\n`);
+    return peticion(e.port, {
+      method: "POST", path: ruta, body: partes.join(""),
+      headers: { authorization: `Bearer ${token}`, "content-type": `multipart/form-data; boundary=${SEP}` },
     });
   };
 
@@ -168,6 +178,29 @@ describe("saldos: cada solicitud mueve el saldo una sola vez", () => {
     assert.equal(r.status, 400);
     assert.match(r.json.message, /Saldo insuficiente/);
     assert.equal(await cuantas("permiso_solicitud"), 2);
+  });
+
+  // Decisión del PO (2026-12-26): sin documento no hay permiso por Enfermedad.
+  test("Enfermedad y Calamidad exigen el documento; Personal no", { skip: sinPg }, async () => {
+    const vincular = (cedula) => e.sql(`UPDATE core.firmante SET numero_identificacion = $1 WHERE id = $2`, [cedula, ID.jefeArea.id]);
+    await vincular(ID.servidor3.cedula);
+    try {
+      for (const quien of ["servidor", "firmante"]) {
+        for (const tipo of ["Enfermedad", "Calamidad Doméstica"]) {
+          const r = await pedirPermiso(tipo, quien, "08:00", false);
+          assert.equal(r.status, 400, `${quien}/${tipo}: ${r.texto}`);
+          assert.match(r.json.message, /documento de evidencia: es obligatorio/);
+        }
+      }
+      assert.equal(await cuantas("permiso_solicitud"), 0);
+      assert.equal((await pedirPermiso("Personal", "servidor", "08:00", false)).status, 201);
+      assert.equal((await pedirPermiso("Enfermedad", "firmante", "10:00")).status, 201);
+      const { archivo_evidencia } = await uno(
+        `SELECT archivo_evidencia FROM core.permiso_solicitud WHERE servidor_id = $1 AND hora_salida = '10:00'`, [SV]);
+      assert.match(archivo_evidencia, /^\/uploads\/evidencias\/.+\.pdf$/);
+    } finally {
+      await vincular(ID.jefeArea.cedula);
+    }
   });
 
   test("permisos sin fila de saldo: Enfermedad se admite (una sola vez con doble envío); Personal no", { skip: sinPg }, async () => {
