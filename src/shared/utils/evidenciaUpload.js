@@ -24,3 +24,16 @@ export const nombreArchivoEvidencia = (file) => {
   const extension = MIMETYPES_EVIDENCIA_PERMITIDOS[file.mimetype] || "";
   return nombreUnico("evidencia", extension); // N-25: la hora sola se repetía
 };
+
+// Permisos que se justifican con un documento: sin él no se registran.
+export const TIPOS_PERMISO_CON_EVIDENCIA = ["Enfermedad", "Calamidad Doméstica"];
+
+/** Motivo por el que falta el documento obligatorio de este permiso, o null si se puede solicitar. */
+export async function faltaEvidenciaParaPermiso(client, { permisoTipoId, archivo }) {
+  if (archivo) return null;
+  const { rows } = await client.query(`SELECT nombre FROM core.permiso_tipo WHERE id = $1`, [permisoTipoId]);
+  const nombre = rows[0]?.nombre;
+  return TIPOS_PERMISO_CON_EVIDENCIA.includes(nombre)
+    ? `Adjunte el documento de evidencia: es obligatorio para el permiso por ${nombre}.`
+    : null;
+}

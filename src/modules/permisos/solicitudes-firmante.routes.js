@@ -11,6 +11,7 @@ import fs from "fs";
 import { enviarCorreo } from "../../shared/utils/email.service.js";
 import { calcularHorasPermiso } from "../../shared/utils/calcularHorasPermiso.js";
 import {
+  faltaEvidenciaParaPermiso,
   filtroArchivoEvidencia,
   nombreArchivoEvidencia,
   TAMANO_MAXIMO_EVIDENCIA,
@@ -171,6 +172,15 @@ router.post(
           message:
             "Ya tienes un permiso en ese horario. Los permisos no pueden solaparse.",
         });
+      }
+
+      const faltaEvidencia = await faltaEvidenciaParaPermiso(client, {
+        permisoTipoId: permiso_tipo_id,
+        archivo: req.file,
+      });
+      if (faltaEvidencia) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ message: faltaEvidencia });
       }
 
       const faltaSaldo = await faltaSaldoParaPermiso(client, {
