@@ -4232,5 +4232,61 @@
     "incompatibilidad": null,
     "aclaracion": null,
     "fuente": "src/modules/biometricos/biometricos.routes.js"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/notificaciones/stream",
+    "cadena": [
+      "requireAuth"
+    ],
+    "acceso_actual": "Cualquier sesión autenticada (FIRMANTE o SERVIDOR). UNA sola conexión, suscrita a varias claves propias a la vez (antes había que abrir un stream por categoría): FIRMANTE no Jefe de Área → firma-<cargo vigente> + permiso-firmante-<firmante_id>; FIRMANTE Jefe de Área → solo permiso-firmante-<firmante_id> (sin avisos de firma por cargo, igual que con el stream dedicado); SERVIDOR → permiso-servidor-<servidor_id>. Además, si la sesión tiene un servidor propio (servidor puro, o firmante que también existe como servidor con la misma cédula) → recepcion-<servidor propio>.",
+    "control_objeto_estado": "Mismas claves y mismo criterio de destinatario que los streams por categoría (firma-notificaciones/stream, permisos/notificaciones/stream-firmante y stream-servidor, recepcion-notificaciones/stream): canal propio de la cuenta de la sesión. Cada aviso llega con `categoria` (FIRMA | PERMISO | VACACION | RECEPCION), calculada en sseManager a partir de la clave publicada (y de `es_vacacion` para distinguir PERMISO de VACACION), para que el cliente lo enrute sin depender de por cuál conexión llegó.",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/notificaciones-stream"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas: un cambio concurrente durante la propia petición no se observa; SSE: revalidado cada 30 s y cerrado al revocar, expirar, cambiar de cargo o ante un fallo de verificación; 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "Destinatario propio de cada categoría, igual que los streams que reemplaza. SSE revalidado y cerrado ante revocación (D-05).",
+    "decisiones": [
+      "D-05",
+      "D-07"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/notificaciones/notificaciones.routes.js:20"
+  },
+  {
+    "metodo": "GET",
+    "ruta": "/api/permisos/saldos/:servidorId/historial",
+    "cadena": [
+      "requireAuth",
+      "requireCargo"
+    ],
+    "acceso_actual": "ASISTENTE_UATH (+AUXILIAR_UATH, ANALISTA_TH), RESPONSABLE_UATH + admin (bypass explícito) — misma autorización que GET /api/permisos/saldos.",
+    "control_objeto_estado": "Detalle de movimientos de UN servidor puntual, separado del listado (fase de rendimiento 2026-12-29: el listado dejó de traer el historial completo de todos los servidores en cada carga). Identificador inválido → 404; identificador válido sin movimientos → 200 con lista vacía (no distingue servidor inexistente de servidor sin historial, sin revelar cuál es el caso).",
+    "clasificacion": "comprobado",
+    "hallazgos": [],
+    "hallazgos_corregidos": [],
+    "pruebas": [
+      "regresion/saldos-historial"
+    ],
+    "revalidacion_actual": "sí (01B.3): en cada petición se revalidan con la BD la sesión (no revocada, no expirada, versión de la cuenta vigente) y la cuenta (activa; servidor no dado de baja); req.user con tipo, cargo, administrador, jefatura y unidad vigentes; sin caché; 503 si no es verificable. Sin bloqueo de filas (lectura); 01B.4C: también el estado de la credencial de la cuenta (cambio pendiente → sesión restringida: 403 salvo cambiar-password y logout)",
+    "politica_objetivo": "P4-01 (ratificada): misma política que la consulta de saldos — ADM, RESP, ASIS y equivalentes consultan el historial ajeno; JEFE, GER y FIRM sin acceso.",
+    "decisiones": [
+      "D-02",
+      "D-06",
+      "D-05"
+    ],
+    "conformidad": "conforme",
+    "implementacion": "no-requerida",
+    "prioridad": null,
+    "incompatibilidad": null,
+    "aclaracion": null,
+    "fuente": "src/modules/permisos/saldos.routes.js:84"
   }
 ]

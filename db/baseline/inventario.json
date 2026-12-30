@@ -2516,6 +2516,10 @@
       "definicion": "CREATE INDEX idx_biometrico_comando_pendientes ON core.biometrico_comando USING btree (dispositivo_id) WHERE (estado = 'PENDIENTE'::text)"
     },
     {
+      "nombre": "core.idx_biometrico_marcacion_dispositivo_pin",
+      "definicion": "CREATE INDEX idx_biometrico_marcacion_dispositivo_pin ON core.biometrico_marcacion USING btree (dispositivo_id, pin)"
+    },
+    {
       "nombre": "core.idx_biometrico_marcacion_fecha",
       "definicion": "CREATE INDEX idx_biometrico_marcacion_fecha ON core.biometrico_marcacion USING btree (fecha_hora)"
     },
@@ -2540,6 +2544,10 @@
       "definicion": "CREATE INDEX idx_notificacion_firma_lectura_firmante ON core.notificacion_firma_lectura USING btree (firmante_id)"
     },
     {
+      "nombre": "core.idx_permiso_movimiento_servidor",
+      "definicion": "CREATE INDEX idx_permiso_movimiento_servidor ON core.permiso_movimiento USING btree (servidor_id)"
+    },
+    {
       "nombre": "core.idx_proceso_institucional_nombre",
       "definicion": "CREATE INDEX idx_proceso_institucional_nombre ON core.proceso_institucional USING btree (nombre)"
     },
@@ -2550,6 +2558,18 @@
     {
       "nombre": "core.idx_sesion_usuario_servidor_id",
       "definicion": "CREATE INDEX idx_sesion_usuario_servidor_id ON core.sesion USING btree (usuario_servidor_id)"
+    },
+    {
+      "nombre": "core.idx_vacacion_solicitud_gerente",
+      "definicion": "CREATE INDEX idx_vacacion_solicitud_gerente ON core.vacacion_solicitud USING btree (gerente_id)"
+    },
+    {
+      "nombre": "core.idx_vacacion_solicitud_jefe_firmante",
+      "definicion": "CREATE INDEX idx_vacacion_solicitud_jefe_firmante ON core.vacacion_solicitud USING btree (jefe_firmante_id)"
+    },
+    {
+      "nombre": "core.idx_vacacion_solicitud_uath",
+      "definicion": "CREATE INDEX idx_vacacion_solicitud_uath ON core.vacacion_solicitud USING btree (uath_id)"
     },
     {
       "nombre": "core.ix_notificacion_recibido_servidor",

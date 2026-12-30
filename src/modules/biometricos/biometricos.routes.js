@@ -462,9 +462,10 @@ router.put("/dispositivos/:id", requireAuth, requireBiometricos, async (req, res
   }
 });
 
-// GET /api/biometricos/usuarios?estado=sin_mapear|mapeado&dispositivo_id=&search=
+// GET /api/biometricos/usuarios?estado=sin_mapear|mapeado&dispositivo_id=&search=&page=&limit=
 // PINs vistos en los equipos con su mapeo actual.
 router.get("/usuarios", requireAuth, requireBiometricos, async (req, res) => {
+  const { page, limit, offset } = paginacion(req);
   const cond = [];
   const values = [];
   if (req.query.estado === "sin_mapear") cond.push("bu.servidor_id IS NULL");
@@ -479,7 +480,17 @@ router.get("/usuarios", requireAuth, requireBiometricos, async (req, res) => {
     cond.push(`(bu.pin ILIKE $${i} OR bu.nombre_en_dispositivo ILIKE $${i}
                 OR s.nombres ILIKE $${i} OR s.numero_identificacion ILIKE $${i})`);
   }
+  const where = cond.length ? `WHERE ${cond.join(" AND ")}` : "";
   try {
+    const resumen = await pool.query(
+      `SELECT COUNT(*)::int AS total
+       FROM core.biometrico_usuario bu
+       JOIN core.biometrico_dispositivo d ON d.id = bu.dispositivo_id
+       LEFT JOIN core.servidor s ON s.id = bu.servidor_id
+       ${where}`,
+      values,
+    );
+    const n = values.length;
     const { rows } = await pool.query(
       `SELECT bu.id, bu.pin, bu.nombre_en_dispositivo, bu.mapeo_origen, bu.updated_at,
               d.id AS dispositivo_id, COALESCE(d.nombre, d.numero_serie) AS dispositivo,
@@ -492,11 +503,19 @@ router.get("/usuarios", requireAuth, requireBiometricos, async (req, res) => {
        FROM core.biometrico_usuario bu
        JOIN core.biometrico_dispositivo d ON d.id = bu.dispositivo_id
        LEFT JOIN core.servidor s ON s.id = bu.servidor_id
-       ${cond.length ? `WHERE ${cond.join(" AND ")}` : ""}
-       ORDER BY (bu.servidor_id IS NULL) DESC, dispositivo, bu.pin`,
-      values,
+       ${where}
+       ORDER BY (bu.servidor_id IS NULL) DESC, dispositivo, bu.pin
+       LIMIT $${n + 1} OFFSET $${n + 2}`,
+      [...values, limit, offset],
     );
-    return res.json(rows);
+    const total = resumen.rows[0].total;
+    return res.json({
+      data: rows,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    });
   } catch (err) {
     console.error("Error listando usuarios de dispositivos:", err);
     return res.status(500).json({ message: "Error listando usuarios" });

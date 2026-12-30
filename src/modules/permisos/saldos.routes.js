@@ -47,7 +47,7 @@ router.get("/saldos", requireAuth, requireConsultaSaldos, async (req, res) => {
           COALESCE(sv.dias_vacacion_anual, 30) AS dias_vacacion_anual,
           rl.codigo AS codigo_regimen,
           u.nombre AS unidad_organica,
-          COALESCE(mov.movimientos, '[]'::json) AS movimientos
+          COALESCE(mov.movimientos_count, 0) AS movimientos_count
         FROM core.saldo_permiso sp
         JOIN core.servidor sv ON sv.id = sp.servidor_id
         LEFT JOIN core.asignacion_puesto ap ON ap.servidor_id = sv.id AND ap.estado = 'ACTIVA'
@@ -55,14 +55,7 @@ router.get("/saldos", requireAuth, requireConsultaSaldos, async (req, res) => {
         LEFT JOIN core.unidad_organica u ON u.id = p.unidad_organica_id
         LEFT JOIN core.regimen_laboral rl ON rl.id = p.regimen_laboral_id
         LEFT JOIN LATERAL (
-          SELECT json_agg(
-            json_build_object(
-              'tipo', pm.tipo,
-              'descripcion', pm.descripcion,
-              'horas', pm.horas,
-              'created_at', pm.created_at
-            ) ORDER BY pm.created_at DESC
-          ) AS movimientos
+          SELECT COUNT(*)::int AS movimientos_count
           FROM core.permiso_movimiento pm
           WHERE pm.servidor_id = sp.servidor_id
         ) mov ON true
@@ -81,6 +74,30 @@ router.get("/saldos", requireAuth, requireConsultaSaldos, async (req, res) => {
   } catch (err) {
     console.error("Error obteniendo saldos:", err);
     return res.status(500).json({ message: "Error obteniendo saldos" });
+  }
+});
+
+// El detalle de movimientos (antes incluido en GET /saldos vía json_agg) se
+// pide aparte, solo para el servidor puntual cuyo historial se abre en el
+// modal — así el listado completo no carga todo el historial de todos los
+// servidores en cada visita a la pantalla.
+router.get("/saldos/:servidorId/historial", requireAuth, requireConsultaSaldos, async (req, res) => {
+  const { servidorId } = req.params;
+  if (!esUuid(servidorId)) {
+    return res.status(404).json({ message: "Servidor no encontrado" });
+  }
+  try {
+    const { rows } = await pool.query(
+      `SELECT tipo, descripcion, horas, created_at
+       FROM core.permiso_movimiento
+       WHERE servidor_id = $1
+       ORDER BY created_at DESC`,
+      [servidorId],
+    );
+    return res.json(rows);
+  } catch (err) {
+    console.error("Error obteniendo historial de movimientos:", err);
+    return res.status(500).json({ message: "Error obteniendo el historial" });
   }
 });
 

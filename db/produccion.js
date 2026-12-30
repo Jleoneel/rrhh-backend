@@ -19,6 +19,7 @@ import { marcarRolesCargo } from "../src/shared/autorizacion/rolesCargo.js";
 const columna = (tabla, nombre) => `EXISTS (SELECT 1 FROM information_schema.columns
   WHERE table_schema = 'core' AND table_name = '${tabla}' AND column_name = '${nombre}')`;
 const tabla = (nombre) => `to_regclass('core.${nombre}') IS NOT NULL`;
+const indice = (nombre) => `to_regclass('core.${nombre}') IS NOT NULL`;
 
 /** Objeto que demuestra que cada migración ya está aplicada. */
 export const MARCAS = {
@@ -31,6 +32,10 @@ export const MARCAS = {
   "0007": columna("auditoria", "servidor_actor_id"),
   "0008": columna("cargo", "rol_sistema"),
   "0009": ["dispositivo", "usuario", "marcacion", "comando", "horario_config"].map((n) => tabla(`biometrico_${n}`)).join(" AND "),
+  "0010": indice("idx_biometrico_marcacion_dispositivo_pin"),
+  "0011": indice("idx_permiso_movimiento_servidor"),
+  "0012": ["idx_vacacion_solicitud_jefe_firmante", "idx_vacacion_solicitud_gerente", "idx_vacacion_solicitud_uath"]
+    .map(indice).join(" AND "),
 };
 
 /** Migraciones de esta versión que la base aún no tiene. No modifica nada. */

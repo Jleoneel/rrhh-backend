@@ -110,47 +110,142 @@ const COLUMNA_POR_ESTADO = {
   APROBADO: "archivo_uath",
 };
 
-// GET /api/permisos/bandeja-vacaciones
-//
-// Incluye tanto lo pendiente de este firmante como su HISTORIAL: toda
-// solicitud en la que ya participó (ya respondió en su paso), sin
+// Participación propia del firmante: toda solicitud en la que ya participó
+// (ya respondió en su paso) o que está esperando su turno ahora mismo, sin
 // importar qué pasó después en pasos posteriores — igual que
 // bandeja.routes.js (permisos por horas), que no filtra por estado, solo
-// por jefe_firmante_id.
+// por jefe_firmante_id. Es la base FIJA de la bandeja (nunca se quita);
+// los filtros de pantalla (estado/unidad/fecha/búsqueda) se agregan encima.
+const PARTICIPACION_PROPIA = `(
+  (vs.jefe_firmante_id = $1 AND (vs.estado = 'PENDIENTE_JEFE' OR vs.fecha_respuesta_jefe IS NOT NULL)) OR
+  (vs.gerente_id = $1 AND (vs.estado = 'PENDIENTE_GERENTE' OR vs.fecha_respuesta_gerente IS NOT NULL)) OR
+  (vs.uath_id = $1 AND (vs.estado = 'PENDIENTE_UATH' OR vs.fecha_respuesta_uath IS NOT NULL))
+)`;
+
+// GET /api/permisos/bandeja-vacaciones?estado=&unidad_organica_id=&search=&fecha_desde=&fecha_hasta=&page=&limit=
+//
+// Fase de rendimiento (2026-12-29): antes traía TODA la participación
+// histórica del firmante sin paginar ni filtrar en el backend (el filtrado
+// y la paginación eran 100% en el cliente, sobre el array completo). Para
+// quien pasa por UATH esto crece con cada solicitud de vacaciones del
+// hospital que llega a su paso, para siempre. Ahora pagina y filtra en el
+// servidor, igual que /reporte-vacaciones.
 router.get("/bandeja-vacaciones", requireAuth, requireFirmante, async (req, res) => {
   const { firmante_id } = req.user;
+  const { estado, unidad_organica_id, search, fecha_desde, fecha_hasta, page = 1, limit = 20 } = req.query;
+  const offset = (parseInt(page) - 1) * parseInt(limit);
+
   try {
-    const { rows } = await pool.query(`
-      SELECT
-        vs.id, vs.tipo, vs.dias_solicitados, vs.estado, vs.created_at,
-        vs.archivo_solicitante, vs.archivo_jefe, vs.archivo_superior, vs.archivo_uath,
-        vs.observacion_jefe, vs.observacion_gerente, vs.observacion_uath,
-        (
-          (vs.jefe_firmante_id = $1 AND vs.estado = 'PENDIENTE_JEFE') OR
-          (vs.gerente_id = $1 AND vs.estado = 'PENDIENTE_GERENTE') OR
-          (vs.uath_id = $1 AND vs.estado = 'PENDIENTE_UATH')
-        ) AS es_mi_turno,
-        TO_CHAR(vs.fecha_solicitud, 'YYYY-MM-DD') AS fecha_solicitud,
-        TO_CHAR(vs.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio,
-        TO_CHAR(vs.fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
-        sv.nombres AS servidor_nombre,
-        sv.numero_identificacion AS cedula,
-        u.nombre AS unidad_organica
-      FROM core.vacacion_solicitud vs
-      JOIN core.servidor sv ON sv.id = vs.servidor_id
-      JOIN core.asignacion_puesto ap ON ap.servidor_id = sv.id AND ap.estado = 'ACTIVA'
-      JOIN core.puesto p ON p.id = ap.puesto_id
-      JOIN core.unidad_organica u ON u.id = p.unidad_organica_id
-      WHERE (
-        (vs.jefe_firmante_id = $1 AND (vs.estado = 'PENDIENTE_JEFE' OR vs.fecha_respuesta_jefe IS NOT NULL)) OR
-        (vs.gerente_id = $1 AND (vs.estado = 'PENDIENTE_GERENTE' OR vs.fecha_respuesta_gerente IS NOT NULL)) OR
-        (vs.uath_id = $1 AND (vs.estado = 'PENDIENTE_UATH' OR vs.fecha_respuesta_uath IS NOT NULL))
-      )
-      ORDER BY
-        CASE WHEN vs.estado IN ('PENDIENTE_JEFE', 'PENDIENTE_GERENTE', 'PENDIENTE_UATH') THEN 1 ELSE 2 END,
-        vs.created_at DESC
-    `, [firmante_id]);
-    return res.json(rows);
+    // Resumen: sobre TODA la participación propia, sin los demás filtros de
+    // pantalla — así las tarjetas de arriba no cambian al filtrar la lista.
+    const resumenResult = await pool.query(
+      `SELECT
+         CASE WHEN vs.estado LIKE 'PENDIENTE%' THEN 'PENDIENTE' ELSE vs.estado END AS grupo,
+         COUNT(*) AS n
+       FROM core.vacacion_solicitud vs
+       WHERE ${PARTICIPACION_PROPIA}
+       GROUP BY grupo`,
+      [firmante_id],
+    );
+    const resumen = { total: 0, PENDIENTE: 0, APROBADO: 0, NEGADO: 0 };
+    for (const r of resumenResult.rows) {
+      resumen[r.grupo] = parseInt(r.n);
+      resumen.total += parseInt(r.n);
+    }
+
+    // Unidades para el filtro de pantalla: las de TODA la participación
+    // propia (no solo la página actual), para no esconder opciones que
+    // existen en páginas que todavía no se cargaron.
+    const unidadesResult = await pool.query(
+      `SELECT DISTINCT u.id, u.nombre
+       FROM core.vacacion_solicitud vs
+       JOIN core.servidor sv ON sv.id = vs.servidor_id
+       JOIN core.asignacion_puesto ap ON ap.servidor_id = sv.id AND ap.estado = 'ACTIVA'
+       JOIN core.puesto p ON p.id = ap.puesto_id
+       JOIN core.unidad_organica u ON u.id = p.unidad_organica_id
+       WHERE ${PARTICIPACION_PROPIA}
+       ORDER BY u.nombre`,
+      [firmante_id],
+    );
+
+    const values = [firmante_id];
+    let where = `WHERE ${PARTICIPACION_PROPIA}`;
+    let i = 2;
+    if (estado === "PENDIENTE") {
+      where += ` AND vs.estado LIKE 'PENDIENTE%'`;
+    } else if (estado && estado !== "TODOS") {
+      where += ` AND vs.estado = $${i}`;
+      values.push(estado);
+      i++;
+    }
+    if (fecha_desde && fecha_hasta) {
+      where += ` AND vs.fecha_solicitud BETWEEN $${i} AND $${i + 1}`;
+      values.push(fecha_desde, fecha_hasta);
+      i += 2;
+    }
+    if (unidad_organica_id) {
+      where += ` AND u.id = $${i}`;
+      values.push(unidad_organica_id);
+      i++;
+    }
+    if (search) {
+      where += ` AND (sv.nombres ILIKE $${i} OR sv.numero_identificacion ILIKE $${i})`;
+      values.push(`%${search}%`);
+      i++;
+    }
+
+    const countResult = await pool.query(
+      `SELECT COUNT(*) AS total
+       FROM core.vacacion_solicitud vs
+       JOIN core.servidor sv ON sv.id = vs.servidor_id
+       JOIN core.asignacion_puesto ap ON ap.servidor_id = sv.id AND ap.estado = 'ACTIVA'
+       JOIN core.puesto p ON p.id = ap.puesto_id
+       JOIN core.unidad_organica u ON u.id = p.unidad_organica_id
+       ${where}`,
+      values,
+    );
+    const total = parseInt(countResult.rows[0].total);
+    const limite = parseInt(limit);
+
+    const { rows } = await pool.query(
+      `SELECT
+         vs.id, vs.tipo, vs.dias_solicitados, vs.estado, vs.created_at,
+         vs.archivo_solicitante, vs.archivo_jefe, vs.archivo_superior, vs.archivo_uath,
+         vs.observacion_jefe, vs.observacion_gerente, vs.observacion_uath,
+         (
+           (vs.jefe_firmante_id = $1 AND vs.estado = 'PENDIENTE_JEFE') OR
+           (vs.gerente_id = $1 AND vs.estado = 'PENDIENTE_GERENTE') OR
+           (vs.uath_id = $1 AND vs.estado = 'PENDIENTE_UATH')
+         ) AS es_mi_turno,
+         TO_CHAR(vs.fecha_solicitud, 'YYYY-MM-DD') AS fecha_solicitud,
+         TO_CHAR(vs.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio,
+         TO_CHAR(vs.fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
+         sv.nombres AS servidor_nombre,
+         sv.numero_identificacion AS cedula,
+         u.id AS unidad_organica_id,
+         u.nombre AS unidad_organica
+       FROM core.vacacion_solicitud vs
+       JOIN core.servidor sv ON sv.id = vs.servidor_id
+       JOIN core.asignacion_puesto ap ON ap.servidor_id = sv.id AND ap.estado = 'ACTIVA'
+       JOIN core.puesto p ON p.id = ap.puesto_id
+       JOIN core.unidad_organica u ON u.id = p.unidad_organica_id
+       ${where}
+       ORDER BY
+         CASE WHEN vs.estado IN ('PENDIENTE_JEFE', 'PENDIENTE_GERENTE', 'PENDIENTE_UATH') THEN 1 ELSE 2 END,
+         vs.created_at DESC
+       LIMIT $${i} OFFSET $${i + 1}`,
+      [...values, limite, offset],
+    );
+
+    return res.json({
+      data: rows,
+      resumen,
+      unidades: unidadesResult.rows,
+      total,
+      page: parseInt(page),
+      limit: limite,
+      totalPages: Math.max(1, Math.ceil(total / limite)),
+    });
   } catch (err) {
     console.error("Error obteniendo bandeja:", err);
     return res.status(500).json({ message: "Error obteniendo bandeja" });
