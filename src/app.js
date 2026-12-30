@@ -26,6 +26,7 @@ import firmantesRoutes from "./modules/firmantes/firmantes.routes.js";
 import distributivoRoutes from "./modules/distributivo/distributivo.routes.js";
 import firmaNotificacionRoutes from "./modules/acciones/firmas/firmaNotificacion.routes.js";
 import recepcionNotificacionRoutes from "./modules/acciones/firmas/recepcionNotificacion.routes.js";
+import notificacionesRoutes from "./modules/notificaciones/notificaciones.routes.js";
 import permisosRoutes from "./modules/permisos/permisos.routes.js"
 import distributivoposicionalRoutes from "./modules/distributivo/distributivo-posicional.routes.js";
 import cronogramaVacacionesRoutes from "./modules/cronogramaVacaciones/cronogramaVacaciones.routes.js";
@@ -127,6 +128,7 @@ export function crearApp() {
   app.use("/api/distributivo", distributivoRoutes);
   app.use("/api/firma-notificaciones", firmaNotificacionRoutes);
   app.use("/api/recepcion-notificaciones", recepcionNotificacionRoutes);
+  app.use("/api/notificaciones", notificacionesRoutes);
   app.use("/api/permisos", permisosRoutes);
   app.use("/api/distributivo", distributivoposicionalRoutes);
   app.use("/api/cronograma-vacaciones", cronogramaVacacionesRoutes);

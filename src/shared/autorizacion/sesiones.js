@@ -163,6 +163,7 @@ export function evaluarSesion(fila, claims) {
         servidor_id: null,
         unidad_organica_id: null,
         es_jefe: fila.es_jefe === true,
+        es_jefe_area: fila.cargo_rol === ROLES_SISTEMA.JEFE_AREA,
       },
     };
   }

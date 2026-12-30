@@ -53,10 +53,12 @@ function cerrar(con, evento) {
   con.cerrada = true;
   clearInterval(con.ping);
   clearTimeout(con.expira);
-  const grupo = connections.get(con.key);
-  if (grupo) {
-    grupo.delete(con);
-    if (!grupo.size) connections.delete(con.key);
+  for (const key of con.keys) {
+    const grupo = connections.get(key);
+    if (grupo) {
+      grupo.delete(con);
+      if (!grupo.size) connections.delete(key);
+    }
   }
   todas.delete(con);
   if (!todas.size && revalidador) {
@@ -90,9 +92,13 @@ async function revalidar() {
 
 /**
  * Abre un flujo SSE para la sesión autenticada de `req` (requireAuth) y lo
- * registra bajo `key`. Devuelve la conexión (para pruebas).
+ * registra bajo `keys` (una clave, o varias: así UNA sola conexión recibe
+ * avisos de varias categorías, sin abrir una por cada una — el navegador
+ * limita a 6 conexiones por origen, y cada stream abierto las ocupa todas
+ * la sesión). Devuelve la conexión (para pruebas).
  */
-export function abrirStream(req, res, key) {
+export function abrirStream(req, res, keys) {
+  const keyList = Array.isArray(keys) ? keys : [keys];
   const s = req.sesion;
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
@@ -102,7 +108,7 @@ export function abrirStream(req, res, key) {
 
   const con = {
     res,
-    key,
+    keys: keyList,
     sid: s.sid,
     cerrada: false,
     ping: null,
@@ -112,8 +118,10 @@ export function abrirStream(req, res, key) {
   const restante = new Date(s.expiraEn).getTime() - Date.now();
   con.expira = setTimeout(() => cerrar(con, EVENTO_SSE.EXPIRADA), Math.max(0, Math.min(restante, 2 ** 31 - 1)));
 
-  if (!connections.has(key)) connections.set(key, new Set());
-  connections.get(key).add(con);
+  for (const key of keyList) {
+    if (!connections.has(key)) connections.set(key, new Set());
+    connections.get(key).add(con);
+  }
   todas.add(con);
   if (!revalidador) {
     revalidador = setInterval(revalidar, revalidacionMs());
@@ -140,10 +148,24 @@ export function conexionesAbiertas() {
   return todas.size;
 }
 
+// Categoría del aviso según el prefijo de su clave — así el stream único de
+// /api/notificaciones/stream (una conexión, varias claves) puede distinguir
+// de qué trata cada mensaje sin depender de por cuál stream llegó (ya no hay
+// uno por categoría). permiso-* es PERMISO salvo que la solicitud marque
+// `es_vacacion` (todas las de vacaciones lo hacen, ver vac-*.routes.js).
+function categoriaDeClave(key, data) {
+  if (key.startsWith("firma-")) return "FIRMA";
+  if (key.startsWith("recepcion-")) return "RECEPCION";
+  if (key.startsWith("permiso-")) return data?.es_vacacion ? "VACACION" : "PERMISO";
+  return null;
+}
+
 function notificarClave(key, data) {
   const grupo = connections.get(key);
   if (!grupo) return;
-  const texto = `data: ${JSON.stringify(data)}\n\n`;
+  const categoria = categoriaDeClave(key, data);
+  const payload = categoria ? { ...data, categoria } : data;
+  const texto = `data: ${JSON.stringify(payload)}\n\n`;
   for (const con of [...grupo]) escribir(con, texto);
 }
 
