@@ -20,8 +20,26 @@ export function esCedula(valor) {
 
 const gruposDe10 = (texto) => String(texto ?? "").match(/(?<!\d)\d{10}(?!\d)/g) ?? [];
 
-/** Certificado que corresponde a la clave privada del .p12 (el que firma). */
-function certificadoFirmante(p12Buffer, password) {
+const coincide = (cert, key) =>
+  Boolean(cert?.publicKey?.n && key?.n && cert.publicKey.n.equals(key.n));
+
+/**
+ * Si el .p12 trae más de un par clave+certificado (certificados viejos que
+ * quedaron en el mismo archivo junto con el vigente, típico de gente que
+ * renovó varias veces sin limpiar su .p12), tanto esta validación como
+ * @signpdf/signer-p12 eligen el par según el ORDEN en que aparece en el
+ * archivo (el primero que calce una, el último la otra) — no el que esté
+ * vigente. Confirmado con un .p12 real que traía 3 pares (dos vencidos +
+ * uno vigente) con el vencido primero en el archivo.
+ *
+ * Esta función arma, cuando hace falta, un .p12 nuevo en memoria con SOLO
+ * el par vigente (o el de vencimiento más reciente si ninguno lo está, para
+ * poder reportar una fecha de vencimiento con sentido) + la cadena de CA,
+ * re-encriptado con la misma contraseña — así cualquier código que lo
+ * parsee después (esta misma validación, @signpdf/signer-p12) no tiene
+ * forma de equivocarse de certificado, porque ya no hay ambigüedad.
+ */
+function normalizarP12(p12Buffer, password) {
   const p12 = forge.pkcs12.pkcs12FromAsn1(
     forge.asn1.fromDer(p12Buffer.toString("binary"), { parseAllBytes: false }),
     false,
@@ -33,7 +51,30 @@ function certificadoFirmante(p12Buffer, password) {
     ...bolsas(forge.pki.oids.keyBag),
   ].map((b) => b.key).filter(Boolean);
   const certs = bolsas(forge.pki.oids.certBag).map((b) => b.cert).filter(Boolean);
-  return certs.find((c) => claves.some((k) => c.publicKey?.n && k.n && c.publicKey.n.equals(k.n))) ?? null;
+
+  if (claves.length <= 1) return { p12Buffer, cert: certs.find((c) => coincide(c, claves[0])) ?? null };
+
+  const pares = claves
+    .map((k) => ({ key: k, cert: certs.find((c) => coincide(c, k)) }))
+    .filter((p) => p.cert);
+  if (!pares.length) return { p12Buffer, cert: null };
+  if (pares.length === 1) return { p12Buffer, cert: pares[0].cert };
+
+  const ahora = new Date();
+  const vigentes = pares.filter((p) => ahora >= p.cert.validity.notBefore && ahora <= p.cert.validity.notAfter);
+  const elegido = (vigentes.length ? vigentes : pares)
+    .slice()
+    .sort((a, b) => b.cert.validity.notAfter - a.cert.validity.notAfter)[0];
+
+  const cadena = certs.filter((c) => !pares.some((p) => p.cert === c));
+  const nuevoAsn1 = forge.pkcs12.toPkcs12Asn1(elegido.key, [elegido.cert, ...cadena], password, {
+    algorithm: "3des",
+  });
+  const nuevoBuffer = Buffer.from(forge.asn1.toDer(nuevoAsn1).getBytes(), "binary");
+  console.warn(
+    `[SIGN] .p12 con ${pares.length} pares clave+certificado — usando el de CN="${elegido.cert.subject.getField("CN")?.value}" vence=${elegido.cert.validity.notAfter.toISOString().slice(0, 10)}`,
+  );
+  return { p12Buffer: nuevoBuffer, cert: elegido.cert };
 }
 
 /** Cédulas que el certificado declara, y todo número de 10 dígitos que contenga. */
@@ -77,9 +118,14 @@ const fecha = (d) => d.toLocaleDateString("es-EC", { timeZone: "America/Guayaqui
  * declara la cédula de otra persona. Si no declara ninguna cédula reconocible
  * no se puede comprobar el titular: se admite y se deja constancia en el log.
  * Una contraseña incorrecta o un archivo dañado producen el error de node-forge.
+ *
+ * Devuelve el p12Buffer a usar para firmar de verdad (ver normalizarP12):
+ * cuando el .p12 original trae un solo par clave+certificado es el mismo
+ * buffer de entrada; si trae varios, es uno nuevo con solo el vigente, para
+ * que @signpdf/signer-p12 no pueda firmar con uno distinto al validado acá.
  */
 export function comprobarCertificado({ p12Buffer, password, cedulaTitular, ahora = new Date() }) {
-  const cert = certificadoFirmante(p12Buffer, password);
+  const { p12Buffer: p12BufferNormalizado, cert } = normalizarP12(p12Buffer, password);
   if (!cert) {
     rechazar(
       "Tu archivo .p12 no contiene un certificado con su clave de firma. Vuelve a exportarlo y súbelo en Mi Certificado.",
@@ -99,7 +145,7 @@ export function comprobarCertificado({ p12Buffer, password, cedulaTitular, ahora
     );
   }
   const { declaradas, todas } = identificacionesDe(cert);
-  if (cedulaTitular && todas.includes(cedulaTitular)) return;
+  if (cedulaTitular && todas.includes(cedulaTitular)) return p12BufferNormalizado;
   if (cedulaTitular && declaradas.length) {
     rechazar(
       "El certificado digital registrado pertenece a otra persona. Sube tu propio certificado en Mi Certificado.",
@@ -107,4 +153,5 @@ export function comprobarCertificado({ p12Buffer, password, cedulaTitular, ahora
     );
   }
   console.warn("[SIGN] El certificado no declara una cédula reconocible: no se pudo comprobar su titular");
+  return p12BufferNormalizado;
 }

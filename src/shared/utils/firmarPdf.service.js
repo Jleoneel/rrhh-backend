@@ -361,8 +361,11 @@ export const firmarPdfConP12 = async ({
       color: rgb(0, 0, 0),
     });
 
-    const p12Buffer = fs.readFileSync(p12Path);
-    comprobarCertificado({ p12Buffer, password: p12Password, cedulaTitular });
+    const p12Buffer = comprobarCertificado({
+      p12Buffer: fs.readFileSync(p12Path),
+      password: p12Password,
+      cedulaTitular,
+    });
     const signatureLength = await calcularSignatureLength(
       p12Buffer,
       p12Password,
@@ -486,8 +489,11 @@ export const firmarPdfAccionConP12 = async ({
       }
     }
 
-    const p12Buffer = fs.readFileSync(p12Path);
-    comprobarCertificado({ p12Buffer, password: p12Password, cedulaTitular });
+    const p12Buffer = comprobarCertificado({
+      p12Buffer: fs.readFileSync(p12Path),
+      password: p12Password,
+      cedulaTitular,
+    });
     const signatureLength = await calcularSignatureLength(
       p12Buffer,
       p12Password,
